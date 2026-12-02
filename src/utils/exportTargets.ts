@@ -10,7 +10,10 @@ import {
   type BitcoinAccountDescriptor,
 } from './cryptoAccount';
 import { buildCryptoHdKeyUR } from './cryptoHdKey';
-import { buildCryptoMultiAccountsUR } from './cryptoMultiAccounts';
+import {
+  buildCryptoMultiAccountsUR,
+  buildEthereumLeafAccountsUR,
+} from './cryptoMultiAccounts';
 import type {
   ExportedKey,
   ExportKeysResult,
@@ -26,6 +29,7 @@ export type ExportTargetId =
   | 'bitcoin-multisig'
   | 'bitcoin-testnet'
   | 'bitget'
+  | 'backpack'
   | 'ledger-live'
   | 'ledger-legacy';
 
@@ -154,6 +158,25 @@ const BITGET_TARGET: ExportTarget = {
     ),
 };
 
+const BACKPACK_ADDRESS_COUNT = 10;
+
+// Backpack derives no address from an account xpub, so it gets the address keys themselves.
+const BACKPACK_TARGET: ExportTarget = {
+  id: 'backpack',
+  label: 'Backpack',
+  icon: Icons.ethereum,
+  // The parent fingerprint is unused, and 'm' costs no extra card read.
+  keys: [{ derivationPath: "m/44'/60'/0'", parentPath: 'm' }],
+  buildUr: ({ masterFingerprint, keys: [key] }) =>
+    buildEthereumLeafAccountsUR(
+      masterFingerprint,
+      key.exportRespData,
+      key.entry.derivationPath,
+      BACKPACK_ADDRESS_COUNT,
+      'account.standard',
+    ),
+};
+
 export const EXPORT_TARGETS: readonly ExportTarget[] = [
   ethereumTarget('ethereum', 'Ethereum', 'account.standard'),
   bitcoinTarget('bitcoin', 'Bitcoin', [
@@ -204,6 +227,7 @@ export const EXPORT_TARGETS: readonly ExportTarget[] = [
     },
   ]),
   BITGET_TARGET,
+  BACKPACK_TARGET,
   ethereumTarget('ledger-live', 'Ledger Live', 'account.ledger_live'),
   ethereumTarget('ledger-legacy', 'Ledger Legacy', 'account.ledger_legacy'),
 ];

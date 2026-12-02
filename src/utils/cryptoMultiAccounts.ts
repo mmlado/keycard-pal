@@ -46,6 +46,43 @@ export function buildCryptoMultiAccountsUR(
     });
   });
 
+  return encodeMultiAccounts(masterFingerprint, hdKeys);
+}
+
+export function buildEthereumLeafAccountsUR(
+  masterFingerprint: number,
+  accountRespData: Uint8Array,
+  accountPath: string,
+  count: number,
+  source: string,
+): string {
+  const external =
+    Keycard.BIP32KeyPair.extendedKey(accountRespData).deriveChild(0);
+  const parentFingerprint = numberToFingerprintBuffer(external.fingerprint);
+
+  const hdKeys = Array.from(
+    { length: count },
+    (_, index) =>
+      new CryptoHDKey({
+        isMaster: false,
+        key: Buffer.from(external.deriveChild(index).publicKey!),
+        origin: derivationPathToKeypath(
+          `${accountPath}/0/${index}`,
+          masterFingerprint,
+        ),
+        parentFingerprint,
+        name: APP_NAME,
+        note: source,
+      }),
+  );
+
+  return encodeMultiAccounts(masterFingerprint, hdKeys);
+}
+
+function encodeMultiAccounts(
+  masterFingerprint: number,
+  hdKeys: CryptoHDKey[],
+): string {
   const deviceId = numberToFingerprintBuffer(masterFingerprint)
     .toString('hex')
     .toUpperCase();

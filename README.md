@@ -56,7 +56,7 @@ On iOS there is one app, Keycard Pal, with the same opt-in online features; ther
 - Sign personal messages (EIP-191 / SIWE)
 - Sign Bitcoin transactions via PSBT
 - Sign Bitcoin messages (BIP-322)
-- Export wallet keys to MetaMask, Rabby, Ledger Live, Sparrow, BlueWallet, and Bitget
+- Export wallet keys to MetaMask, Rabby, Ledger Live, Sparrow, BlueWallet, Bitget, and Backpack
 - Generate and load key pairs directly onto the Keycard
 - Import a recovery phrase (BIP-39, 12 or 24 words, with optional passphrase)
 - Import SLIP-39 Shamir Secret Sharing shares

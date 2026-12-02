@@ -30,13 +30,14 @@ beforeEach(() => {
 });
 
 describe('export plans', () => {
-  it('declares seven targets in menu order', () => {
+  it('declares eight targets in menu order', () => {
     expect(EXPORT_TARGETS.map(t => t.id)).toEqual([
       'ethereum',
       'bitcoin',
       'bitcoin-multisig',
       'bitcoin-testnet',
       'bitget',
+      'backpack',
       'ledger-live',
       'ledger-legacy',
     ]);
