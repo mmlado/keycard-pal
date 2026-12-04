@@ -4,6 +4,7 @@ import {
 } from '@keystonehq/bc-ur-registry';
 
 import { Icons, type IconComponent } from '@/assets/icons';
+import { BACKPACK_EXPLAINER } from '@/constants/exportKey';
 
 import {
   buildCryptoAccountUR,
@@ -50,6 +51,8 @@ export type ExportTarget = {
   label: string;
   /** Leading icon for the row: the chain's currency mark where it has one. */
   icon: IconComponent;
+  /** Shown above the QR code in place of the xpub explainer. */
+  description?: string;
   keys: readonly ExportPlanEntry[];
   buildUr: (result: ExportKeysResult) => string;
 };
@@ -165,6 +168,7 @@ const BACKPACK_TARGET: ExportTarget = {
   id: 'backpack',
   label: 'Backpack',
   icon: Icons.ethereum,
+  description: BACKPACK_EXPLAINER,
   // The parent fingerprint is unused, and 'm' costs no extra card read.
   keys: [{ derivationPath: "m/44'/60'/0'", parentPath: 'm' }],
   buildUr: ({ masterFingerprint, keys: [key] }) =>

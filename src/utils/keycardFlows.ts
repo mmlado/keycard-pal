@@ -179,7 +179,7 @@ function prepareExportKey(params: ExportKeyParams): KeycardFlowRun {
       kind: 'ur',
       urString: target.buildUr(result),
       title: 'Show key to the wallet',
-      description: XPUB_EXPLAINER,
+      description: target.description ?? XPUB_EXPLAINER,
       doneNavigation: 'export',
     }),
     successMessage: 'Key exported',
