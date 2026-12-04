@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The bundled clear-signing registry adds Aave V4, Circle CCTP V2 on more chains, Uniswap Permit2 approvals, WETH on Base and Optimism, USDT OFT transfers, and Arbitrum, Polygon, Railgun, Blur and Pendle contracts
+- Updated ws, terser, fast-xml-parser, typescript-eslint and minimatch, flagged by Dependabot
 
 ### Fixed
 
