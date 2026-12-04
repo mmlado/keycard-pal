@@ -223,6 +223,40 @@ jobs:
           tracks: ${{ vars.PLAY_TRACK || 'beta' }}
           whatsNewDirectory: play/whatsnew
 
+  zapstore:
+    name: Publish to Zapstore
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: read
+    env:
+      HAS_ZAPSTORE_KEY: ${{ secrets.ZAPSTORE_DELEGATE_NSEC != '' }}
+      ZSP_VERSION: 2.1.0
+      ZSP_SHA256: 28160de61594c12d1d84ebd1dce8aa72ce6ff1be79375d90daa7f94ff8345125
+
+    steps:
+      - uses: actions/checkout@v6
+        if: env.HAS_ZAPSTORE_KEY == 'true'
+
+      - name: Install zsp
+        if: env.HAS_ZAPSTORE_KEY == 'true'
+        run: |
+          curl -fsSL -o zsp "https://github.com/zapstore/zsp/releases/download/v${ZSP_VERSION}/zsp-${ZSP_VERSION}-linux-amd64"
+          echo "${ZSP_SHA256}  zsp" | sha256sum -c
+          sudo install -m 755 zsp /usr/local/bin/zsp
+          rm zsp
+
+      - name: Publish both apps
+        if: env.HAS_ZAPSTORE_KEY == 'true'
+        env:
+          SIGN_WITH: ${{ secrets.ZAPSTORE_DELEGATE_NSEC }}
+          GITHUB_TOKEN: ${{ github.token }}
+        # zsp caches "source unchanged" per repository, not per config: with a
+        # shared cache the second app finds no new APKs.
+        run: |
+          XDG_CACHE_HOME="$RUNNER_TEMP/zsp-full" zsp publish zapstore.yaml -q --skip-preview --commit "$GITHUB_SHA"
+          XDG_CACHE_HOME="$RUNNER_TEMP/zsp-offline" zsp publish zapstore-offline.yaml -q --skip-preview --commit "$GITHUB_SHA"
+
   fdroid:
     name: Publish F-Droid Repository
     runs-on: ubuntu-latest

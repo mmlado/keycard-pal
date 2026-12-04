@@ -1,0 +1,12 @@
+repository: https://github.com/mmlado/keycard-pal
+release_filter: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+match: 'keycard-pal-offline-release-arm64-v8a\.apk$'
+
+name: Keycard Pal Offline
+summary: Air-gapped Ethereum and Bitcoin signing with a Keycard NFC smart card
+license: MIT
+website: https://keycardpal.com
+tags: [bitcoin, ethereum, wallet, hardware-wallet, nfc, keycard, air-gapped]
+
+release_notes: ./CHANGELOG.md
+metadata_sources: [fastlane]

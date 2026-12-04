@@ -1,0 +1,11 @@
+repository: https://github.com/mmlado/keycard-pal
+release_filter: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+match: 'keycard-pal-full-release-arm64-v8a\.apk$'
+
+name: Keycard Pal
+license: MIT
+website: https://keycardpal.com
+tags: [bitcoin, ethereum, wallet, hardware-wallet, nfc, keycard]
+
+release_notes: ./CHANGELOG.md
+metadata_sources: [fastlane]
