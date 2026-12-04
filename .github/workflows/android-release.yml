@@ -251,11 +251,15 @@ jobs:
         env:
           SIGN_WITH: ${{ secrets.ZAPSTORE_DELEGATE_NSEC }}
           GITHUB_TOKEN: ${{ github.token }}
-        # zsp caches "source unchanged" per repository, not per config: with a
-        # shared cache the second app finds no new APKs.
+          TAG: ${{ needs.build.outputs.release_tag }}
+        # zsp takes the newest release and, per repository rather than per
+        # config, caches "source unchanged": pin the tag, one cache per app.
         run: |
-          XDG_CACHE_HOME="$RUNNER_TEMP/zsp-full" zsp publish zapstore.yaml -q --skip-preview --commit "$GITHUB_SHA"
-          XDG_CACHE_HOME="$RUNNER_TEMP/zsp-offline" zsp publish zapstore-offline.yaml -q --skip-preview --commit "$GITHUB_SHA"
+          git fetch --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+          COMMIT=$(git rev-list -n 1 "$TAG")
+          FILTER="^$(printf '%s' "$TAG" | sed 's/\./\\./g')\$"
+          XDG_CACHE_HOME="$RUNNER_TEMP/zsp-full" zsp publish zapstore.yaml -q --skip-preview --release-filter "$FILTER" --commit "$COMMIT"
+          XDG_CACHE_HOME="$RUNNER_TEMP/zsp-offline" zsp publish zapstore-offline.yaml -q --skip-preview --release-filter "$FILTER" --commit "$COMMIT"
 
   fdroid:
     name: Publish F-Droid Repository
