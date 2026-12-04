@@ -51,50 +51,57 @@ export function encodeToUR(type: string, cbor: Buffer): string {
   ).nextPart();
 }
 
+function readEthSignRequest(cbor: Buffer): ScanResult {
+  try {
+    return { kind: 'eth-sign-request', request: parseEthSignRequest(cbor) };
+  } catch (e: any) {
+    return {
+      kind: 'error',
+      message: `Failed to parse sign request: ${e.message}`,
+    };
+  }
+}
+
+function readCryptoPsbt(cbor: Buffer): ScanResult {
+  try {
+    const request = parseCryptoPsbtRequest(cbor);
+    // Inspected once: the review and the signing flow take this summary.
+    return {
+      kind: 'crypto-psbt',
+      request,
+      summary: inspectBtcPsbt(request.psbtHex),
+    };
+  } catch (e: any) {
+    return {
+      kind: 'error',
+      message:
+        e instanceof BtcPsbtRefusedError
+          ? e.message
+          : `Failed to parse PSBT: ${e.message}`,
+    };
+  }
+}
+
+function readBtcSignRequest(cbor: Buffer): ScanResult {
+  try {
+    return { kind: 'btc-sign-request', request: parseBtcSignRequest(cbor) };
+  } catch (e: any) {
+    return {
+      kind: 'error',
+      message: `Failed to parse BTC sign request: ${e.message}`,
+    };
+  }
+}
+
+const INBOUND_READERS = new Map<string, (cbor: Buffer) => ScanResult>([
+  ['eth-sign-request', readEthSignRequest],
+  ['crypto-psbt', readCryptoPsbt],
+  ['btc-sign-request', readBtcSignRequest],
+]);
+
+/** The link filter in the app manifest lists the same types. */
+export const INBOUND_UR_TYPES = [...INBOUND_READERS.keys()];
+
 export function handleUR(type: string, cbor: Buffer): ScanResult {
-  if (type === 'eth-sign-request') {
-    try {
-      return { kind: 'eth-sign-request', request: parseEthSignRequest(cbor) };
-    } catch (e: any) {
-      return {
-        kind: 'error',
-        message: `Failed to parse sign request: ${e.message}`,
-      };
-    }
-  }
-
-  if (type === 'crypto-psbt') {
-    try {
-      const request = parseCryptoPsbtRequest(cbor);
-      // Parse once at entry: an unparseable PSBT, or one the app will not sign,
-      // becomes kind:'error' here — the review and the signing flow consume the
-      // attached summary and never re-decide whether the bytes are acceptable.
-      return {
-        kind: 'crypto-psbt',
-        request,
-        summary: inspectBtcPsbt(request.psbtHex),
-      };
-    } catch (e: any) {
-      return {
-        kind: 'error',
-        message:
-          e instanceof BtcPsbtRefusedError
-            ? e.message
-            : `Failed to parse PSBT: ${e.message}`,
-      };
-    }
-  }
-
-  if (type === 'btc-sign-request') {
-    try {
-      return { kind: 'btc-sign-request', request: parseBtcSignRequest(cbor) };
-    } catch (e: any) {
-      return {
-        kind: 'error',
-        message: `Failed to parse BTC sign request: ${e.message}`,
-      };
-    }
-  }
-
-  return { kind: 'unsupported', type };
+  return INBOUND_READERS.get(type)?.(cbor) ?? { kind: 'unsupported', type };
 }

@@ -9,7 +9,7 @@ import {
 import { EthSignRequest } from '@keystonehq/bc-ur-registry-eth';
 import { URDecoder } from '@ngraveio/bc-ur';
 
-import { encodeToUR, handleUR } from '../src/utils/ur';
+import { INBOUND_UR_TYPES, encodeToUR, handleUR } from '../src/utils/ur';
 
 const VALID_EIP1559_TX_HEX =
   '02e80180843b9aca008504a817c8008252089400000000000000000000000000000000000000010180c0';
@@ -97,6 +97,29 @@ function buildBtcSignRequestCbor(
 // ---------------------------------------------------------------------------
 // handleUR
 // ---------------------------------------------------------------------------
+
+describe('INBOUND_UR_TYPES', () => {
+  it('lists the types handleUR reads', () => {
+    expect(INBOUND_UR_TYPES).toEqual([
+      'eth-sign-request',
+      'crypto-psbt',
+      'btc-sign-request',
+    ]);
+    for (const type of INBOUND_UR_TYPES) {
+      expect(handleUR(type, Buffer.from([0xff])).kind).toBe('error');
+    }
+  });
+
+  it.each(['eth-signature', 'psbt', 'constructor', 'toString'])(
+    'leaves out %s',
+    type => {
+      expect(handleUR(type, Buffer.from([0xff]))).toEqual({
+        kind: 'unsupported',
+        type,
+      });
+    },
+  );
+});
 
 describe('handleUR', () => {
   it('returns unsupported for an unrecognised UR type', () => {

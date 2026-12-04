@@ -15,6 +15,7 @@ import theme from '@/theme';
 
 import { useDeveloperCardOptionsAutoOn } from '@/hooks/useDeveloperCardOptionsAutoOn';
 import { usePreferences } from '@/hooks/usePreferences';
+import { useUrLinks } from '@/hooks/useUrLinks';
 
 import { restorePersistedIndex } from '@/utils/eip7730/lookup';
 
@@ -45,21 +46,18 @@ export default function App() {
   );
 }
 
-/**
- * Mounts only once the preferences are in, so the first route can be Welcome
- * without ever flashing the Dashboard.
- */
+/** Mounts once the preferences are in: Welcome must not flash the Dashboard. */
 function Navigator() {
   const { preferences } = usePreferences();
   useDeveloperCardOptionsAutoOn();
-  // Read once: the initial route only matters at mount, and Get started
-  // flipping the flag afterwards must not change anything here.
+  const openInitialUrLink = useUrLinks();
+  // Read once: Get started flipping the flag must not change the route.
   const [initialRouteName] = useState<'Welcome' | 'Dashboard'>(() =>
     preferences.welcomeSeen ? 'Dashboard' : 'Welcome',
   );
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} onReady={openInitialUrLink}>
       <OnlineProviders>
         <Stack.Navigator
           initialRouteName={initialRouteName}

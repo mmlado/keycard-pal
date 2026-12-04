@@ -3,9 +3,7 @@ import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
 
-/// theme.ts `background`. LaunchScreen.storyboard and the Android splash paint
-/// the same colour, so every hand-over on the way to the first JS frame is
-/// invisible.
+/// theme.ts `background`, which the launch screen paints too.
 private let appBackground = UIColor(
   red: 0x12 / 255.0,
   green: 0x12 / 255.0,
@@ -33,8 +31,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
   }
 }
 
-/// iOS 27 refuses to launch an app built with its SDK that has no scene
-/// lifecycle, so the window lives here rather than on AppDelegate.
+/// iOS 27 refuses to launch an app built with its SDK that has no scene lifecycle.
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
 
@@ -50,19 +47,26 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     window = UIWindow(windowScene: windowScene)
 
+    // Linking.getInitialURL reads the launch options, and a scene gets its URL here.
+    var launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+    if let url = connectionOptions.urlContexts.first?.url {
+      launchOptions = [.url: url]
+    }
+
     factory.startReactNative(
       withModuleName: "KeycardPal",
       in: window,
-      launchOptions: nil
+      launchOptions: launchOptions
     )
 
-    // React Native paints its root view `systemBackground`, which is white on a
-    // phone set to light appearance. The app is dark only, so that white would
-    // show from the moment the launch screen goes away until JavaScript mounts
-    // its first component: the very gap the launch screen exists to cover. The
-    // window is not on screen until this method returns, so repainting it here
-    // is still ahead of the first frame.
+    // React Native's root view is white on a light-mode phone until JavaScript mounts;
+    // repainted here, ahead of the first frame.
     window?.rootViewController?.view.backgroundColor = appBackground
+  }
+
+  func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    guard let url = URLContexts.first?.url else { return }
+    RCTLinkingManager.application(UIApplication.shared, open: url, options: [:])
   }
 }
 

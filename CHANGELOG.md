@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A QR code of several parts shows a tip to hold both devices steady
 - Export of ten Ethereum addresses to Backpack, with a note that Backpack lists only the addresses that hold funds
 - Both Android apps are on Zapstore
+- A `ur:` link opens the request's review, and on Android so does a UR code shared as text from a scanner app; a code of several parts opens the scanner
 
 ### Changed
 
