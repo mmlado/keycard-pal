@@ -4,13 +4,17 @@ import {
 } from '@keystonehq/bc-ur-registry';
 
 import { Icons, type IconComponent } from '@/assets/icons';
+import { BACKPACK_EXPLAINER } from '@/constants/exportKey';
 
 import {
   buildCryptoAccountUR,
   type BitcoinAccountDescriptor,
 } from './cryptoAccount';
 import { buildCryptoHdKeyUR } from './cryptoHdKey';
-import { buildCryptoMultiAccountsUR } from './cryptoMultiAccounts';
+import {
+  buildCryptoMultiAccountsUR,
+  buildEthereumLeafAccountsUR,
+} from './cryptoMultiAccounts';
 import type {
   ExportedKey,
   ExportKeysResult,
@@ -26,6 +30,7 @@ export type ExportTargetId =
   | 'bitcoin-multisig'
   | 'bitcoin-testnet'
   | 'bitget'
+  | 'backpack'
   | 'ledger-live'
   | 'ledger-legacy';
 
@@ -46,6 +51,8 @@ export type ExportTarget = {
   label: string;
   /** Leading icon for the row: the chain's currency mark where it has one. */
   icon: IconComponent;
+  /** Shown above the QR code in place of the xpub explainer. */
+  description?: string;
   keys: readonly ExportPlanEntry[];
   buildUr: (result: ExportKeysResult) => string;
 };
@@ -154,6 +161,26 @@ const BITGET_TARGET: ExportTarget = {
     ),
 };
 
+const BACKPACK_ADDRESS_COUNT = 10;
+
+// Backpack derives no address from an account xpub, so it gets the address keys themselves.
+const BACKPACK_TARGET: ExportTarget = {
+  id: 'backpack',
+  label: 'Backpack',
+  icon: Icons.ethereum,
+  description: BACKPACK_EXPLAINER,
+  // The parent fingerprint is unused, and 'm' costs no extra card read.
+  keys: [{ derivationPath: "m/44'/60'/0'", parentPath: 'm' }],
+  buildUr: ({ masterFingerprint, keys: [key] }) =>
+    buildEthereumLeafAccountsUR(
+      masterFingerprint,
+      key.exportRespData,
+      key.entry.derivationPath,
+      BACKPACK_ADDRESS_COUNT,
+      'account.standard',
+    ),
+};
+
 export const EXPORT_TARGETS: readonly ExportTarget[] = [
   ethereumTarget('ethereum', 'Ethereum', 'account.standard'),
   bitcoinTarget('bitcoin', 'Bitcoin', [
@@ -204,6 +231,7 @@ export const EXPORT_TARGETS: readonly ExportTarget[] = [
     },
   ]),
   BITGET_TARGET,
+  BACKPACK_TARGET,
   ethereumTarget('ledger-live', 'Ledger Live', 'account.ledger_live'),
   ethereumTarget('ledger-legacy', 'Ledger Legacy', 'account.ledger_legacy'),
 ];

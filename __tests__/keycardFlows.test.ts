@@ -1,4 +1,4 @@
-import { XPUB_EXPLAINER } from '../src/constants/exportKey';
+import { BACKPACK_EXPLAINER, XPUB_EXPLAINER } from '../src/constants/exportKey';
 import { signingDigest, classifyEthPayload } from '../src/utils/ethPayload';
 import { prepareKeycardFlow } from '../src/utils/keycardFlows';
 
@@ -33,6 +33,11 @@ jest.mock('../src/utils/keycardExport', () => ({
 
 jest.mock('../src/utils/cryptoHdKey', () => ({
   buildCryptoHdKeyUR: jest.fn(() => 'ur:crypto-hdkey/mock'),
+}));
+
+jest.mock('../src/utils/cryptoMultiAccounts', () => ({
+  buildCryptoMultiAccountsUR: jest.fn(() => 'ur:crypto-multi-accounts/mock'),
+  buildEthereumLeafAccountsUR: jest.fn(() => 'ur:crypto-multi-accounts/mock'),
 }));
 
 const {
@@ -366,6 +371,22 @@ describe('export key flow', () => {
       description: XPUB_EXPLAINER,
       doneNavigation: 'export',
     });
+  });
+
+  it("buildOutput shows a target's own description in place of the xpub explainer", () => {
+    const flowRun = prepareKeycardFlow({ ...params, target: 'backpack' });
+    const outcome = flowRun.buildOutput({
+      masterFingerprint: 0xaa,
+      keys: [
+        {
+          entry: { derivationPath: "m/44'/60'/0'", parentPath: 'm' },
+          exportRespData: new Uint8Array([1]),
+          parentFingerprint: 0xaa,
+        },
+      ],
+    });
+
+    expect(outcome).toMatchObject({ description: BACKPACK_EXPLAINER });
   });
 });
 
