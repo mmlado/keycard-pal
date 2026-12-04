@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A signature or key QR code is shown at full brightness with the screen kept on
 - A QR code of several parts shows a tip to hold both devices steady
 - Export of ten Ethereum addresses to Backpack, with a note that Backpack lists only the addresses that hold funds
+- Both Android apps are on Zapstore
 
 ### Changed
 

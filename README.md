@@ -77,8 +77,8 @@ through it.
 ## Getting the app
 
 Both Android variants, including Keycard Pal Offline, are attached to every GitHub release,
-published on F-Droid and served from the developer's own F-Droid repository. Keycard Pal
-(`com.keycardpal`) is also on Google Play, and the iOS app is on the App Store. The same
+published on F-Droid and Zapstore and served from the developer's own F-Droid repository.
+Keycard Pal (`com.keycardpal`) is also on Google Play, and the iOS app is on the App Store. The same
 channels, with screenshots, are at [keycardpal.com](https://keycardpal.com).
 
 <p>
@@ -147,6 +147,14 @@ https://fdroid.keycardpal.com/repo/
 ```
 
 > The APK is built automatically by GitHub Actions on every version tag.
+
+### Install from Zapstore
+
+Both variants are on [Zapstore](https://zapstore.dev):
+[Keycard Pal](https://zapstore.dev/apps/com.keycardpal) and
+[Keycard Pal Offline](https://zapstore.dev/apps/com.keycardpal.offline). Zapstore serves the
+`arm64-v8a` APK of each GitHub release, with the same signature, so it updates an install from
+GitHub or F-Droid and the other way round.
 
 ### Install from Google Play
 
