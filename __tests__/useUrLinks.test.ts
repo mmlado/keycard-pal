@@ -1,19 +1,19 @@
 import { Linking } from 'react-native';
-import { StackActions } from '@react-navigation/native';
+import { CommonActions } from '@react-navigation/native';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { useUrLinks } from '../src/hooks/useUrLinks';
 import type { ScanResult } from '../src/types';
 
 const mockIsReady = jest.fn();
-const mockNavigate = jest.fn();
+const mockGetRootState = jest.fn();
 const mockDispatch = jest.fn();
 const mockReadUrLink = jest.fn();
 
 jest.mock('../src/navigation/navigationRef', () => ({
   navigationRef: {
     isReady: () => mockIsReady(),
-    navigate: (...args: unknown[]) => mockNavigate(...args),
+    getRootState: () => mockGetRootState(),
     dispatch: (...args: unknown[]) => mockDispatch(...args),
   },
 }));
@@ -23,7 +23,15 @@ jest.mock('../src/utils/urLink', () => ({
 }));
 
 const RESULT: ScanResult = { kind: 'unsupported', type: 'bytes' };
-const REVIEW = StackActions.push('TransactionDetail', { result: RESULT });
+const DASHBOARD = { key: 'dashboard-1', name: 'Dashboard' };
+const REVIEW_ROUTE = { name: 'TransactionDetail', params: { result: RESULT } };
+const REVIEW = CommonActions.reset({
+  index: 1,
+  routes: [DASHBOARD, REVIEW_ROUTE],
+});
+
+const stackOf = (...routes: { key: string; name: string }[]) =>
+  mockGetRootState.mockReturnValue({ index: routes.length - 1, routes });
 
 let urlListener: ((event: { url: string }) => void) | undefined;
 const remove = jest.fn();
@@ -32,6 +40,7 @@ let getInitialURL: jest.SpyInstance;
 beforeEach(() => {
   jest.clearAllMocks();
   mockIsReady.mockReturnValue(true);
+  stackOf(DASHBOARD);
   mockReadUrLink.mockReturnValue({ kind: 'request', result: RESULT });
   urlListener = undefined;
   jest
@@ -72,7 +81,6 @@ describe('useUrLinks', () => {
 
     expect(mockReadUrLink).not.toHaveBeenCalled();
     expect(mockDispatch).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('survives a start link that cannot be read', async () => {
@@ -84,13 +92,35 @@ describe('useUrLinks', () => {
     expect(mockDispatch).not.toHaveBeenCalled();
   });
 
-  it('pushes the review of a link that arrives while the app runs', () => {
+  it('opens the review of a link that arrives while the app runs', () => {
     renderHook(() => useUrLinks());
     urlListener?.({ url: 'UR:ETH-SIGN-REQUEST/ABC' });
 
     expect(mockReadUrLink).toHaveBeenCalledWith('UR:ETH-SIGN-REQUEST/ABC');
     expect(mockDispatch).toHaveBeenCalledWith(REVIEW);
-    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("drops an earlier link's review and the signing opened from it", () => {
+    stackOf(
+      DASHBOARD,
+      { key: 'review-1', name: 'TransactionDetail' },
+      { key: 'keycard-1', name: 'Keycard' },
+    );
+    renderHook(() => useUrLinks());
+    urlListener?.({ url: 'ur:eth-sign-request/def' });
+
+    expect(mockDispatch).toHaveBeenCalledWith(REVIEW);
+  });
+
+  it('keeps the first screen when it is not the Dashboard', () => {
+    const welcome = { key: 'welcome-1', name: 'Welcome' };
+    stackOf(welcome);
+    renderHook(() => useUrLinks());
+    urlListener?.({ url: 'ur:eth-sign-request/abc' });
+
+    expect(mockDispatch).toHaveBeenCalledWith(
+      CommonActions.reset({ index: 1, routes: [welcome, REVIEW_ROUTE] }),
+    );
   });
 
   it('opens the scanner for one part of several', () => {
@@ -98,8 +128,26 @@ describe('useUrLinks', () => {
     renderHook(() => useUrLinks());
     urlListener?.({ url: 'ur:eth-sign-request/1-3/abc' });
 
-    expect(mockNavigate).toHaveBeenCalledWith('QRScanner');
-    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(mockDispatch).toHaveBeenCalledWith(
+      CommonActions.reset({
+        index: 1,
+        routes: [DASHBOARD, { name: 'QRScanner' }],
+      }),
+    );
+  });
+
+  it('opens one scanner when the stack starts on the scanner', () => {
+    mockReadUrLink.mockReturnValue({ kind: 'multi-part' });
+    stackOf(
+      { key: 'scanner-1', name: 'QRScanner' },
+      { key: 'result-1', name: 'QRResult' },
+    );
+    renderHook(() => useUrLinks());
+    urlListener?.({ url: 'ur:eth-sign-request/1-3/abc' });
+
+    expect(mockDispatch).toHaveBeenCalledWith(
+      CommonActions.reset({ index: 0, routes: [{ name: 'QRScanner' }] }),
+    );
   });
 
   it('ignores a link that is not a UR', () => {
@@ -108,7 +156,6 @@ describe('useUrLinks', () => {
     urlListener?.({ url: 'https://keycard.tech' });
 
     expect(mockDispatch).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('opens nothing before the navigator is ready', () => {

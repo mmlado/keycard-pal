@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { Linking } from 'react-native';
-import { StackActions } from '@react-navigation/native';
+import { CommonActions } from '@react-navigation/native';
 
 import { navigationRef } from '@/navigation/navigationRef';
 import type { RootStackParamList } from '@/navigation/types';
@@ -13,16 +13,25 @@ function openUrLink(url?: string | null): void {
     return;
   }
 
-  if (link.kind === 'multi-part') {
-    navigationRef.navigate('QRScanner');
-    return;
-  }
-
-  const params: RootStackParamList['TransactionDetail'] = {
-    result: link.result,
-  };
-  // Pushed: `navigate` would replace a review already open, and its request.
-  navigationRef.dispatch(StackActions.push('TransactionDetail', params));
+  const target =
+    link.kind === 'multi-part'
+      ? { name: 'QRScanner' as const }
+      : {
+          name: 'TransactionDetail' as const,
+          params: {
+            result: link.result,
+          } satisfies RootStackParamList['TransactionDetail'],
+        };
+  // Over the stack's first screen, as when a link starts the app: Back never
+  // returns to an earlier link's review or the signing opened from it.
+  const root = navigationRef.getRootState()?.routes[0];
+  const routes =
+    root && root.name !== target.name
+      ? [{ key: root.key, name: root.name, params: root.params }, target]
+      : [target];
+  navigationRef.dispatch(
+    CommonActions.reset({ index: routes.length - 1, routes }),
+  );
 }
 
 /** Returns the opener of the link that started the app, for the container's `onReady`. */
