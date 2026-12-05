@@ -29,6 +29,26 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <!-- Not BROWSABLE: a web page would open the review, without a tap. -->
+            <category android:name="android.intent.category.DEFAULT" />
+            <!-- Matched by case, and wallets write the code in capitals. -->
+            <data android:scheme="ur" />
+            <data android:scheme="UR" />
+            <data android:sspPrefix="eth-sign-request/" />
+            <data android:sspPrefix="ETH-SIGN-REQUEST/" />
+            <data android:sspPrefix="crypto-psbt/" />
+            <data android:sspPrefix="CRYPTO-PSBT/" />
+            <data android:sspPrefix="btc-sign-request/" />
+            <data android:sspPrefix="BTC-SIGN-REQUEST/" />
+        </intent-filter>
+        <!-- A scanner that shows a code as text can still share it. -->
+        <intent-filter>
+            <action android:name="android.intent.action.SEND" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="text/plain" />
+        </intent-filter>
       </activity>
     </application>
 </manifest>
