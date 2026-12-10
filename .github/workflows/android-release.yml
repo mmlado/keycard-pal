@@ -231,8 +231,8 @@ jobs:
       contents: read
     env:
       HAS_ZAPSTORE_KEY: ${{ secrets.ZAPSTORE_DELEGATE_NSEC != '' }}
-      ZSP_VERSION: 2.1.0
-      ZSP_SHA256: 28160de61594c12d1d84ebd1dce8aa72ce6ff1be79375d90daa7f94ff8345125
+      ZSP_VERSION: 2.2.0
+      ZSP_SHA256: b5bb71a9a8e13d4ca1e6936ecdcc8a5ac67d3527eb209c8f396df6f8bbac7bb8
 
     steps:
       - uses: actions/checkout@v6
@@ -252,14 +252,13 @@ jobs:
           SIGN_WITH: ${{ secrets.ZAPSTORE_DELEGATE_NSEC }}
           GITHUB_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.release_tag }}
-        # zsp takes the newest release and, per repository rather than per
-        # config, caches "source unchanged": pin the tag, one cache per app.
+        # zsp takes the newest release otherwise.
         run: |
           git fetch --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
           COMMIT=$(git rev-list -n 1 "$TAG")
           FILTER="^$(printf '%s' "$TAG" | sed 's/\./\\./g')\$"
-          XDG_CACHE_HOME="$RUNNER_TEMP/zsp-full" zsp publish zapstore.yaml -q --skip-preview --release-filter "$FILTER" --commit "$COMMIT"
-          XDG_CACHE_HOME="$RUNNER_TEMP/zsp-offline" zsp publish zapstore-offline.yaml -q --skip-preview --release-filter "$FILTER" --commit "$COMMIT"
+          zsp publish zapstore.yaml -q --skip-preview --release-filter "$FILTER" --commit "$COMMIT"
+          zsp publish zapstore-offline.yaml -q --skip-preview --release-filter "$FILTER" --commit "$COMMIT"
 
   fdroid:
     name: Publish F-Droid Repository
