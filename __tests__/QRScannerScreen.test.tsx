@@ -41,20 +41,27 @@ jest.mock('../src/components/Camera', () => ({
 const mockReceivedPart = jest.fn();
 const mockEstimatedPercent = jest.fn();
 const mockIsComplete = jest.fn();
-const mockIsSuccess = jest.fn();
+const mockIsError = jest.fn();
 const mockResultUR = jest.fn();
-const mockResultError = jest.fn();
 
-jest.mock('@ngraveio/bc-ur', () => ({
-  URDecoder: jest.fn().mockImplementation(() => ({
-    receivePart: mockReceivedPart,
-    estimatedPercentComplete: mockEstimatedPercent,
-    isComplete: mockIsComplete,
-    isSuccess: mockIsSuccess,
-    resultUR: mockResultUR,
-    resultError: mockResultError,
-  })),
-}));
+let mockRealDecoder = false;
+
+jest.mock('@ngraveio/bc-ur', () => {
+  const actual = jest.requireActual('@ngraveio/bc-ur');
+  return {
+    URDecoder: jest.fn().mockImplementation(() =>
+      mockRealDecoder
+        ? new actual.URDecoder()
+        : {
+            receivePart: mockReceivedPart,
+            estimatedPercentComplete: mockEstimatedPercent,
+            isComplete: mockIsComplete,
+            isError: mockIsError,
+            resultUR: mockResultUR,
+          },
+    ),
+  };
+});
 
 // useFocusEffect — call the callback immediately (simulates screen focus).
 // useIsFocused — returns true by default so the Camera renders.
@@ -68,6 +75,7 @@ jest.mock('@react-navigation/native', () => ({
 const mockHandleUR = jest.fn();
 jest.mock('../src/utils/ur', () => ({
   handleUR: (...args: any[]) => mockHandleUR(...args),
+  INVALID_UR_MESSAGE: jest.requireActual('../src/utils/ur').INVALID_UR_MESSAGE,
 }));
 
 const mockDetectWcUri = jest.fn();
@@ -103,11 +111,11 @@ describe('QRScannerScreen', () => {
   beforeEach(() => {
     capturedOnReadCode = null;
     mockReceivedPart.mockReset();
+    mockReceivedPart.mockReturnValue(true);
     mockEstimatedPercent.mockReturnValue(0);
     mockIsComplete.mockReturnValue(false);
-    mockIsSuccess.mockReturnValue(false);
+    mockIsError.mockReturnValue(false);
     mockResultUR.mockReturnValue(undefined);
-    mockResultError.mockReturnValue('decode error');
     mockHandleUR.mockReset();
     mockDetectWcUri.mockReset();
     mockDetectWcUri.mockReturnValue(false);
@@ -221,7 +229,6 @@ describe('QRScannerScreen', () => {
       const fakeUR = { type: 'eth-sign-request', cbor: Buffer.alloc(0) };
       const fakeResult = { kind: 'eth-sign-request', request: {} };
       mockIsComplete.mockReturnValue(true);
-      mockIsSuccess.mockReturnValue(true);
       mockResultUR.mockReturnValue(fakeUR);
       mockHandleUR.mockReturnValue(fakeResult);
 
@@ -237,23 +244,20 @@ describe('QRScannerScreen', () => {
     });
 
     it('navigates to TransactionDetail with an error result on decode failure', async () => {
-      mockIsComplete.mockReturnValue(true);
-      mockIsSuccess.mockReturnValue(false);
-      mockResultError.mockReturnValue('bad checksum');
+      mockIsError.mockReturnValue(true);
 
       await renderScreen();
       await act(async () => {
-        scan('ur:eth-sign-request/baddata');
+        scan('ur:eth-sign-request/1-2/baddata');
       });
 
       expect(navigation.navigate).toHaveBeenCalledWith('TransactionDetail', {
-        result: { kind: 'error', message: 'bad checksum' },
+        result: { kind: 'error', message: 'The code is not a valid UR.' },
       });
     });
 
     it('ignores subsequent scan events after a complete scan', async () => {
       mockIsComplete.mockReturnValue(true);
-      mockIsSuccess.mockReturnValue(true);
       mockResultUR.mockReturnValue({
         type: 'eth-sign-request',
         cbor: Buffer.alloc(0),
@@ -267,6 +271,141 @@ describe('QRScannerScreen', () => {
       });
 
       expect(navigation.navigate).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('onCodeScanned — a code the decoder refuses', () => {
+    const { UR, UREncoder } = jest.requireActual('@ngraveio/bc-ur');
+    const { FountainEncoderPart } = jest.requireActual(
+      '@ngraveio/bc-ur/dist/fountainEncoder',
+    );
+    const Bytewords = jest.requireActual(
+      '@ngraveio/bc-ur/dist/bytewords',
+    ).default;
+    const { getCRC } = jest.requireActual('@ngraveio/bc-ur/dist/utils');
+
+    const goodPsbtCode: string = UREncoder.encodeSinglePart(
+      new UR(Buffer.from('4401020304', 'hex'), 'crypto-psbt'),
+    );
+
+    function partsOf(message: Buffer): string[] {
+      const encoder = new UREncoder(new UR(message, 'crypto-psbt'), 10, 0, 10);
+      return Array.from({ length: encoder.fragmentsLength }, () =>
+        encoder.nextPart(),
+      );
+    }
+
+    function partOf(
+      seqNum: number,
+      seqLength: number,
+      messageLength: number,
+      checksum: number,
+      fragment: Buffer,
+    ): string {
+      const cbor = new FountainEncoderPart(
+        seqNum,
+        seqLength,
+        messageLength,
+        checksum,
+        fragment,
+      ).cbor();
+      const body = Bytewords.encode(
+        cbor.toString('hex'),
+        Bytewords.STYLES.MINIMAL,
+      );
+      return `ur:crypto-psbt/${seqNum}-${seqLength}/${body}`;
+    }
+
+    beforeEach(() => {
+      mockRealDecoder = true;
+    });
+
+    afterEach(() => {
+      mockRealDecoder = false;
+    });
+
+    it.each([
+      'UR:FOO',
+      'UR:ETH-SIGN-REQUEST/ZZZZZZZZ',
+      'ur:eth-sign-request/0-3/lpadaxcs',
+    ])('does not throw on %s', async code => {
+      await renderScreen();
+      await act(async () => {
+        expect(() => scan(code)).not.toThrow();
+      });
+      expect(navigation.navigate).not.toHaveBeenCalled();
+    });
+
+    it('drops the decoder, so a good code read next decodes', async () => {
+      mockHandleUR.mockReturnValue({ kind: 'btc-psbt' });
+      await renderScreen();
+      await act(async () => {
+        scan('UR:ETH-SIGN-REQUEST/ZZZZZZZZ');
+        scan(goodPsbtCode);
+      });
+      expect(mockHandleUR).toHaveBeenCalledWith(
+        'crypto-psbt',
+        Buffer.from('4401020304', 'hex'),
+      );
+      expect(navigation.navigate).toHaveBeenCalledWith('TransactionDetail', {
+        result: { kind: 'btc-psbt' },
+      });
+    });
+
+    it('starts over when a part of another code arrives', async () => {
+      const first = partsOf(Buffer.alloc(20, 0xaa));
+      const second = Buffer.alloc(30, 0xbb);
+      const [b1, b2, b3] = partsOf(second);
+      mockHandleUR.mockReturnValue({ kind: 'btc-psbt' });
+      await renderScreen();
+      await act(async () => {
+        [first[0], b1, b2, b3, b1].forEach(scan);
+      });
+      expect(mockHandleUR).toHaveBeenCalledWith('crypto-psbt', second);
+    });
+
+    it('opens the error review for a code whose parts fail their checksum', async () => {
+      const message = Buffer.alloc(20, 0xcc);
+      const checksum = (getCRC(message) + 1) % 2 ** 32;
+      await renderScreen();
+      await act(async () => {
+        scan(partOf(1, 2, 20, checksum, message.subarray(0, 10)));
+        scan(partOf(2, 2, 20, checksum, message.subarray(10)));
+      });
+      expect(navigation.navigate).toHaveBeenCalledWith('TransactionDetail', {
+        result: { kind: 'error', message: 'The code is not a valid UR.' },
+      });
+    });
+
+    it('clears the progress of the decoder it drops', async () => {
+      mockRealDecoder = false;
+      mockEstimatedPercent.mockReturnValue(0.5);
+      const renderer = await renderScreen();
+      await act(async () => {
+        scan('ur:eth-sign-request/1-2/part1');
+      });
+      expect(renderer.queryByTestId('scan-progress')).not.toBeNull();
+      mockReceivedPart.mockImplementationOnce(() => {
+        throw new Error('Invalid Bytewords');
+      });
+      await act(async () => {
+        scan('ur:eth-sign-request/2-2/bad');
+      });
+      expect(renderer.queryByTestId('scan-progress')).toBeNull();
+    });
+
+    it('drops the decoder when it refuses a part without throwing', async () => {
+      mockRealDecoder = false;
+      mockEstimatedPercent.mockReturnValue(0.5);
+      const renderer = await renderScreen();
+      await act(async () => {
+        scan('ur:eth-sign-request/1-2/part1');
+      });
+      mockReceivedPart.mockReturnValueOnce(false);
+      await act(async () => {
+        scan('ur:crypto-psbt/1-3/other');
+      });
+      expect(renderer.queryByTestId('scan-progress')).toBeNull();
     });
   });
 

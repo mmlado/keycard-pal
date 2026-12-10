@@ -2,7 +2,7 @@ import { URDecoder } from '@ngraveio/bc-ur';
 
 import type { ScanResult } from '@/types';
 
-import { handleUR } from './ur';
+import { handleUR, INVALID_UR_MESSAGE } from './ur';
 
 export type UrLink =
   | { kind: 'request'; result: ScanResult }
@@ -10,7 +10,7 @@ export type UrLink =
 
 const INVALID_UR: UrLink = {
   kind: 'request',
-  result: { kind: 'error', message: 'The code is not a valid UR.' },
+  result: { kind: 'error', message: INVALID_UR_MESSAGE },
 };
 
 /** A `ur:` link read as the scanner reads that one code; null for any other URL. */

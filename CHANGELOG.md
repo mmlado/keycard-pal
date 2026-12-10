@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Android devices without host card emulation, and without Wi-Fi for the full flavor, can install the app
+- The scanner skips a QR code that starts with `ur:` but is not a valid UR, and keeps reading
+- The scanner starts over on a part of another animated code
+- An animated code whose parts fail their checksum opens an error
 
 ## [1.18.0] - 2026-11-19
 

@@ -4,17 +4,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { URDecoder } from '@ngraveio/bc-ur';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 
-import type { QRScannerScreenProps } from '../navigation/types';
-import theme from '../theme';
+import type { QRScannerScreenProps } from '@/navigation/types';
+import theme from '@/theme';
 
-import CameraView from '../components/CameraView';
-import { type ReadCodeEvent } from '../components/Camera';
+import { type ReadCodeEvent } from '@/components/Camera';
+import CameraView from '@/components/CameraView';
 
-import { handleUR } from '../utils/ur';
+import { handleUR, INVALID_UR_MESSAGE } from '@/utils/ur';
 import {
   detectWcUri,
   refreshWcDetection,
-} from '../utils/walletConnect/qrDetector.online';
+} from '@/utils/walletConnect/qrDetector.online';
 
 export default function QRScannerScreen({ navigation }: QRScannerScreenProps) {
   const isFocused = useIsFocused();
@@ -27,7 +27,6 @@ export default function QRScannerScreen({ navigation }: QRScannerScreenProps) {
   const decoderRef = useRef<URDecoder | null>(null);
   const scannedRef = useRef(false);
 
-  // Reset scanner state when screen comes back into focus
   useFocusEffect(
     useCallback(() => {
       scannedRef.current = false;
@@ -64,23 +63,31 @@ export default function QRScannerScreen({ navigation }: QRScannerScreenProps) {
       }
 
       const decoder = decoderRef.current;
-      decoder.receivePart(value);
+      if (!takesPart(decoder, value)) {
+        // The decoder stays bound to the first code it took, so start over.
+        decoderRef.current = null;
+        setProgress(0);
+        return;
+      }
 
-      const pct = decoder.estimatedPercentComplete();
-      setProgress(pct);
+      if (decoder.isError()) {
+        scannedRef.current = true;
+        decoderRef.current = null;
+        navigation.navigate('TransactionDetail', {
+          result: { kind: 'error', message: INVALID_UR_MESSAGE },
+        });
+        return;
+      }
+
+      setProgress(decoder.estimatedPercentComplete());
 
       if (decoder.isComplete()) {
         scannedRef.current = true;
-        if (decoder.isSuccess()) {
-          const ur = decoder.resultUR();
-          const result = handleUR(ur.type, ur.cbor);
-          navigation.navigate('TransactionDetail', { result });
-        } else {
-          navigation.navigate('TransactionDetail', {
-            result: { kind: 'error', message: decoder.resultError() },
-          });
-        }
         decoderRef.current = null;
+        const ur = decoder.resultUR();
+        navigation.navigate('TransactionDetail', {
+          result: handleUR(ur.type, ur.cbor),
+        });
       }
     },
     [navigation],
@@ -100,6 +107,14 @@ export default function QRScannerScreen({ navigation }: QRScannerScreenProps) {
       )}
     </CameraView>
   );
+}
+
+function takesPart(decoder: URDecoder, part: string): boolean {
+  try {
+    return decoder.receivePart(part);
+  } catch {
+    return false;
+  }
 }
 
 const styles = StyleSheet.create({

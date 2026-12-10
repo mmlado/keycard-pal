@@ -102,6 +102,8 @@ const INBOUND_READERS = new Map<string, (cbor: Buffer) => ScanResult>([
 /** The link filter in the app manifest lists the same types. */
 export const INBOUND_UR_TYPES = [...INBOUND_READERS.keys()];
 
+export const INVALID_UR_MESSAGE = 'The code is not a valid UR.';
+
 export function handleUR(type: string, cbor: Buffer): ScanResult {
   return INBOUND_READERS.get(type)?.(cbor) ?? { kind: 'unsupported', type };
 }
