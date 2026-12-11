@@ -1,0 +1,33 @@
+name: Deploy to GitHub Pages
+description: actions/deploy-pages, tried up to three times.
+
+outputs:
+  page_url:
+    description: URL of the deployed site
+    value: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url || steps.last.outputs.page_url }}
+
+runs:
+  using: composite
+  steps:
+    # deploy-pages can query the artifact before GitHub lists it (actions/deploy-pages#451), and a
+    # job rerun cannot recover: it uploads a second artifact. So the retry happens here.
+    - id: first
+      continue-on-error: true
+      uses: actions/deploy-pages@v5
+
+    - if: steps.first.outcome == 'failure'
+      shell: bash
+      run: sleep 30
+
+    - id: second
+      if: steps.first.outcome == 'failure'
+      continue-on-error: true
+      uses: actions/deploy-pages@v5
+
+    - if: steps.second.outcome == 'failure'
+      shell: bash
+      run: sleep 90
+
+    - id: last
+      if: steps.second.outcome == 'failure'
+      uses: actions/deploy-pages@v5
