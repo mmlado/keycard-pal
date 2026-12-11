@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-11
+
 ### Added
 
 - A clear-signing descriptor can take a value from one of its maps, such as Aave V4's token for a reserve
@@ -17,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- The bundled clear-signing registry adds Aave V4, Circle CCTP V2 on more chains, Uniswap Permit2 approvals, WETH on Base and Optimism, USDT OFT transfers, and Arbitrum, Polygon, Railgun, Blur and Pendle contracts
+- The bundled clear-signing registry adds Aave V4, Circle CCTP V2 on more chains, Uniswap Permit2 approvals, WETH on Base and Optimism, USDT OFT transfers, Tycho Router V3, Cleave, Socket, USD8 and CosmiX, and Arbitrum, Polygon, Railgun, Blur and Pendle contracts
 - Updated ws, terser, fast-xml-parser, typescript-eslint, minimatch and cross-spawn, flagged by Dependabot
 
 ### Fixed
@@ -598,7 +600,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Signing transaction with Keycard
 - Scan back result QR code into the compatible Ethereum wallet
 
-[Unreleased]: https://github.com/mmlado/keycard-pal/compare/v1.18.0...HEAD
+[Unreleased]: https://github.com/mmlado/keycard-pal/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/mmlado/keycard-pal/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/mmlado/keycard-pal/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/mmlado/keycard-pal/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/mmlado/keycard-pal/compare/v1.15.1...v1.16.0
