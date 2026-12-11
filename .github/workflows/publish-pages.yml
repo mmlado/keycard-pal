@@ -1,8 +1,6 @@
 name: Publish Pages (no release)
 
-# Rebuilds and deploys the GitHub Pages site (F-Droid repo + privacy policy)
-# from the already-published release APKs, without cutting a release. Use when
-# a static page (e.g. docs/privacy.html) changes between releases.
+# For a page change between releases, or a release whose deploy failed: a rerun cannot redeploy.
 
 on:
   workflow_dispatch:
@@ -76,4 +74,4 @@ jobs:
 
       - name: Deploy to GitHub Pages
         id: deploy
-        uses: actions/deploy-pages@v5
+        uses: ./.github/actions/deploy-pages

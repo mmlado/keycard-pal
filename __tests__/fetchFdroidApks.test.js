@@ -570,4 +570,18 @@ describe('the repository settings around the script', () => {
       expect(yml).toContain('cp -r fdroid/archive pages/archive');
     },
   );
+
+  it.each(WORKFLOWS)('%s deploys through the retrying action', workflow => {
+    const yml = read(workflow);
+    expect(yml).toContain('uses: ./.github/actions/deploy-pages');
+    expect(yml).not.toContain('actions/deploy-pages@');
+  });
+
+  it('retries the deploy and reports the URL of whichever attempt ran', () => {
+    const action = read('.github/actions/deploy-pages/action.yml');
+    expect(action.match(/uses: actions\/deploy-pages@/g)).toHaveLength(3);
+    expect(action).toContain(
+      'steps.first.outputs.page_url || steps.second.outputs.page_url || steps.last.outputs.page_url',
+    );
+  });
 });
