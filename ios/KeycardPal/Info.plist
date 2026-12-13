@@ -94,7 +94,7 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
 	<key>WC_PROJECT_ID</key>
-	<string>$(WC_PROJECT_ID)</string>
+	<string>$(KEYCARDPAL_WC_PROJECT_ID)</string>
 	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
 	<array>
 		<string>A00000080400010101</string>

@@ -121,7 +121,6 @@ android {
             // Usage in Java/Kotlin: if (BuildConfig.INTERNET_ENABLED) { ... }
             // Usage in JS: expose via a NativeModule when the first internet feature lands
             buildConfigField "boolean", "INTERNET_ENABLED", "true"
-            buildConfigField "String", "WC_PROJECT_ID", "\"${wcProjectId}\""
             externalNativeBuild {
                 cmake {
                     // Consumed by src/main/jni/CMakeLists.txt; absent on offline.
@@ -134,7 +133,6 @@ android {
             applicationId "com.keycardpal.offline"
             // BuildConfig.INTERNET_ENABLED == false — INTERNET permission never declared
             buildConfigField "boolean", "INTERNET_ENABLED", "false"
-            buildConfigField "String", "WC_PROJECT_ID", "\"\""
         }
     }
     buildFeatures {
@@ -227,6 +225,13 @@ androidComponents {
         // The Metro bundle task gets a --require script that sets ONLINE_BUILD,
         // which is what swaps `.online` modules for `.offline` stubs (metro.config.js).
         def isFull = variant.flavorName == "full"
+
+        // A release build carries no WalletConnect Project ID: each user enters their own.
+        def buildWcProjectId = isFull && variant.buildType == "debug" ? wcProjectId : ""
+        variant.buildConfigFields.put(
+            "WC_PROJECT_ID",
+            new com.android.build.api.variant.BuildConfigField("String", "\"${buildWcProjectId}\"", null)
+        )
         def taskName = "createBundle${variant.name.capitalize()}JsAndAssets"
         tasks.matching { it.name == taskName }.configureEach {
             def envScript = layout.buildDirectory.file("metro-env-${variant.name}.js").get().asFile
