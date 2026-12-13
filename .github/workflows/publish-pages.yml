@@ -9,6 +9,7 @@ jobs:
   pages:
     name: Publish Pages
     runs-on: ubuntu-latest
+    if: github.triggering_actor == github.repository_owner
     permissions:
       contents: read
       pages: write
