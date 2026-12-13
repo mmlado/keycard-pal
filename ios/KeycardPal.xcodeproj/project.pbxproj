@@ -306,6 +306,7 @@
 				INFOPLIST_FILE = KeycardPal/Info.plist;
 				INTERNET_ENABLED = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				KEYCARDPAL_WC_PROJECT_ID = "$(WC_PROJECT_ID)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -342,6 +343,7 @@
 				INFOPLIST_FILE = KeycardPal/Info.plist;
 				INTERNET_ENABLED = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				KEYCARDPAL_WC_PROJECT_ID = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
