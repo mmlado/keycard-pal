@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- A clear-signing summary sentence is shown however long the descriptor's own wording is; only the values it fills in are limited to 200 characters
+
 ### Fixed
 
 - A release build takes no WalletConnect Project ID from the build environment, so the App Store app, like the Android apps, uses WalletConnect only with your own Reown Project ID from Settings

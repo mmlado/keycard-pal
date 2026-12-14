@@ -567,7 +567,8 @@ const UNSAFE_TEXT_RE =
   // eslint-disable-next-line no-control-regex
   /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/;
 const MAX_INTERPOLATED_VALUE = 80;
-export const MAX_INTERPOLATED_SENTENCE = 200;
+// The descriptor's own words are as trusted as its labels, so only what the request fills in counts.
+export const MAX_INTERPOLATED_VALUES = 200;
 
 const isSafeInterpolation = (text: string) =>
   text.length <= MAX_INTERPOLATED_VALUE && !UNSAFE_TEXT_RE.test(text);
@@ -582,6 +583,7 @@ export function interpolateIntent(
     : null;
   if (!parts) return null;
   let sentence = '';
+  let filled = 0;
   for (const part of parts) {
     if ('text' in part) {
       sentence += part.text;
@@ -592,9 +594,11 @@ export function interpolateIntent(
     if (!field || field.format === 'calldata') return null;
     const texts = fieldTexts(field, format, ctx);
     if (!texts || !texts.every(isSafeInterpolation)) return null;
-    sentence += texts.join(', ');
+    const value = texts.join(', ');
+    filled += value.length;
+    sentence += value;
   }
-  return sentence.length <= MAX_INTERPOLATED_SENTENCE ? sentence : null;
+  return filled <= MAX_INTERPOLATED_VALUES ? sentence : null;
 }
 
 // Formatted as the rows show it, one text per array element.
