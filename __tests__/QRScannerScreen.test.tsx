@@ -178,7 +178,7 @@ describe('QRScannerScreen', () => {
 
     it('feeds every frame of a multi-part UR to the decoder', async () => {
       // Pins the JS half of #307: the screen has to keep feeding the decoder.
-      // The latch that broke it lived in CameraView.m, which Jest never
+      // The latch that broke it lived in the native view, which Jest never
       // compiles, so nothing here fails if it comes back.
       mockEstimatedPercent.mockReturnValueOnce(0.25).mockReturnValueOnce(0.5);
       await renderScreen();

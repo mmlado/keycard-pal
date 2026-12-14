@@ -1,6 +1,16 @@
-#import "CameraView.h"
+#import <React/RCTViewComponentView.h>
+#import <react/renderer/components/KeycardPalSpec/ComponentDescriptors.h>
+#import <react/renderer/components/KeycardPalSpec/EventEmitters.h>
+#import <react/renderer/components/KeycardPalSpec/Props.h>
+#import <react/renderer/components/KeycardPalSpec/RCTComponentViewHelpers.h>
+
 #import <AVFoundation/AVFoundation.h>
 #import <CoreImage/CoreImage.h>
+
+using namespace facebook::react;
+
+@interface CameraView : RCTViewComponentView <RCTCameraViewViewProtocol>
+@end
 
 @interface CameraView () <AVCaptureMetadataOutputObjectsDelegate>
 @property (nonatomic, strong) AVCaptureSession *session;
@@ -8,11 +18,8 @@
 @property (nonatomic, strong) dispatch_queue_t sessionQueue;
 @end
 
-// `stringValue` is nil for a payload that is not valid UTF-8, so a binary QR is
-// invisible through it. The descriptor's errorCorrectedPayload is the codeword
-// stream, which still carries the segment headers and padding, so the byte-mode
-// segments have to be read out of the bitstream by hand. Android gets the same
-// bytes for free from ZXing's BYTE_SEGMENTS.
+// stringValue is nil for a payload that is not valid UTF-8, so the byte-mode
+// segments are read out of the codeword stream by hand.
 
 typedef struct {
   const uint8_t *data;
@@ -34,13 +41,13 @@ static int KPReadBits(KPBitReader *r, int n, uint32_t *out) {
 
 static NSData *KPByteSegments(NSData *payload, NSInteger version) {
   if (payload.length == 0) return nil;
-  KPBitReader r = {payload.bytes, payload.length * 8, 0};
+  KPBitReader r = {static_cast<const uint8_t *>(payload.bytes), payload.length * 8, 0};
   NSMutableData *out = [NSMutableData data];
   for (;;) {
     uint32_t mode;
     if (!KPReadBits(&r, 4, &mode)) break;
-    if (mode == 0x0) break;             // terminator
-    if (mode == 0x7) {                  // ECI designator, skipped
+    if (mode == 0x0) break;
+    if (mode == 0x7) {
       uint32_t b0, rest;
       if (!KPReadBits(&r, 8, &b0)) break;
       if ((b0 & 0x80u) == 0) {
@@ -54,7 +61,7 @@ static NSData *KPByteSegments(NSData *payload, NSInteger version) {
       }
       continue;
     }
-    if (mode == 0x4) {                  // byte mode
+    if (mode == 0x4) {
       uint32_t count;
       if (!KPReadBits(&r, version <= 9 ? 8 : 16, &count)) break;
       for (uint32_t i = 0; i < count; i++) {
@@ -65,16 +72,22 @@ static NSData *KPByteSegments(NSData *payload, NSInteger version) {
       }
       continue;
     }
-    break;                              // numeric, alphanumeric, kanji, other
+    break;
   }
   return out.length ? out : nil;
 }
 
 @implementation CameraView
 
++ (ComponentDescriptorProvider)componentDescriptorProvider {
+  return concreteComponentDescriptorProvider<CameraViewComponentDescriptor>();
+}
+
 - (instancetype)initWithFrame:(CGRect)frame {
   self = [super initWithFrame:frame];
   if (self) {
+    static const auto defaultProps = std::make_shared<const CameraViewProps>();
+    _props = defaultProps;
     _sessionQueue = dispatch_queue_create("tech.gapsign.camera", DISPATCH_QUEUE_SERIAL);
   }
   return self;
@@ -148,9 +161,7 @@ static NSData *KPByteSegments(NSData *payload, NSInteger version) {
 - (void)captureOutput:(AVCaptureOutput *)output
     didOutputMetadataObjects:(NSArray<__kindof AVMetadataObject *> *)metadataObjects
              fromConnection:(AVCaptureConnection *)connection {
-  // Deliberately no emit-once guard: a multi-part UR needs one event per frame.
-  // Duplicate parts are absorbed by the decoder, and QRScannerScreen stops
-  // itself once the UR completes.
+  // No emit-once guard: a multi-part UR needs one event per frame.
   for (AVMetadataObject *obj in metadataObjects) {
     if (![obj isKindOfClass:[AVMetadataMachineReadableCodeObject class]]) continue;
     AVMetadataMachineReadableCodeObject *code = (AVMetadataMachineReadableCodeObject *)obj;
@@ -165,10 +176,11 @@ static NSData *KPByteSegments(NSData *payload, NSInteger version) {
     NSString *value = code.stringValue;
     if (!value && !bytes) continue;
 
-    if (self.onReadCode) {
-      self.onReadCode(@{
-        @"codeStringValue": value ?: @"",
-        @"codeBytesBase64": bytes ? [bytes base64EncodedStringWithOptions:0] : [NSNull null],
+    auto emitter = std::static_pointer_cast<const CameraViewEventEmitter>(_eventEmitter);
+    if (emitter) {
+      emitter->onReadCode({
+          .codeStringValue = std::string(value ? value.UTF8String : ""),
+          .codeBytesBase64 = std::string(bytes ? [bytes base64EncodedStringWithOptions:0].UTF8String : ""),
       });
     }
     break;
@@ -176,3 +188,7 @@ static NSData *KPByteSegments(NSData *payload, NSInteger version) {
 }
 
 @end
+
+Class<RCTComponentViewProtocol> CameraViewCls(void) {
+  return CameraView.class;
+}
