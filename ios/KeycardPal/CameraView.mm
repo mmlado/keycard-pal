@@ -46,8 +46,8 @@ static NSData *KPByteSegments(NSData *payload, NSInteger version) {
   for (;;) {
     uint32_t mode;
     if (!KPReadBits(&r, 4, &mode)) break;
-    if (mode == 0x0) break;             // terminator
-    if (mode == 0x7) {                  // ECI designator, skipped
+    if (mode == 0x0) break;
+    if (mode == 0x7) {
       uint32_t b0, rest;
       if (!KPReadBits(&r, 8, &b0)) break;
       if ((b0 & 0x80u) == 0) {
@@ -61,7 +61,7 @@ static NSData *KPByteSegments(NSData *payload, NSInteger version) {
       }
       continue;
     }
-    if (mode == 0x4) {                  // byte mode
+    if (mode == 0x4) {
       uint32_t count;
       if (!KPReadBits(&r, version <= 9 ? 8 : 16, &count)) break;
       for (uint32_t i = 0; i < count; i++) {
@@ -72,7 +72,7 @@ static NSData *KPByteSegments(NSData *payload, NSInteger version) {
       }
       continue;
     }
-    break;                              // numeric, alphanumeric, kanji, other
+    break;
   }
   return out.length ? out : nil;
 }

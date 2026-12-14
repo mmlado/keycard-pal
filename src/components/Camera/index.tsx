@@ -6,9 +6,7 @@ import NativeCameraView from '@/native/CameraViewNativeComponent';
 export interface ReadCodeEvent {
   nativeEvent: {
     codeStringValue: string;
-    // Byte-mode payloads only (empty on iOS otherwise). codeStringValue is
-    // charset-guessed on Android and nil on iOS for anything that is not valid
-    // UTF-8, so binary QRs arrive here.
+    // A binary QR is only readable here: the string is guessed on Android, nil on iOS.
     codeBytesBase64?: string | null;
   };
 }
