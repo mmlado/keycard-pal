@@ -808,7 +808,7 @@ describe('interpolated intent safety', () => {
       expect(interpolateIntent(uri, ctx({ uri: value }))).toBeNull();
   });
 
-  it('falls back to the intent when a value or the sentence runs long', () => {
+  it('falls back to the intent when a value or the filled-in values run long', () => {
     expect(interpolateIntent(uri, ctx({ uri: 'a'.repeat(81) }))).toBeNull();
     expect(interpolateIntent(uri, ctx({ uri: 'a'.repeat(80) }))).not.toBeNull();
     const list = {
@@ -825,6 +825,29 @@ describe('interpolated intent safety', () => {
     expect(
       interpolateIntent(list, listCtx(Array(10).fill('a'.repeat(20)))),
     ).toBeNull();
+  });
+
+  it('counts only the filled-in values toward the length limit', () => {
+    const three = {
+      intent: 'Move',
+      interpolatedIntent: 'Move {a} from {b} to {c}',
+      fields: ['a', 'b', 'c'].map(path => ({
+        path,
+        label: path,
+        format: 'raw' as const,
+      })),
+    };
+    const values = (c: number) =>
+      ctx({ a: 'a'.repeat(80), b: 'b'.repeat(80), c: 'c'.repeat(c) });
+    expect(interpolateIntent(three, values(40))).not.toBeNull();
+    expect(interpolateIntent(three, values(41))).toBeNull();
+    const wordy = {
+      ...uri,
+      interpolatedIntent: `${'Note. '.repeat(50)}Set base URI to {uri}`,
+    };
+    expect(interpolateIntent(wordy, ctx({ uri: 'ipfs://abc' }))).toBe(
+      `${'Note. '.repeat(50)}Set base URI to ipfs://abc`,
+    );
   });
 });
 
