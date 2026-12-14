@@ -41,7 +41,7 @@ static int KPReadBits(KPBitReader *r, int n, uint32_t *out) {
 
 static NSData *KPByteSegments(NSData *payload, NSInteger version) {
   if (payload.length == 0) return nil;
-  KPBitReader r = {payload.bytes, payload.length * 8, 0};
+  KPBitReader r = {static_cast<const uint8_t *>(payload.bytes), payload.length * 8, 0};
   NSMutableData *out = [NSMutableData data];
   for (;;) {
     uint32_t mode;
