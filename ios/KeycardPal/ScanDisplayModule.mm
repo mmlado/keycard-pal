@@ -1,6 +1,10 @@
 #import "ScanDisplayModule.h"
 
+#import <KeycardPalSpec/KeycardPalSpec.h>
 #import <UIKit/UIKit.h>
+
+@interface ScanDisplayModule () <NativeScanDisplaySpec>
+@end
 
 @implementation ScanDisplayModule {
   BOOL _raised;
@@ -42,7 +46,7 @@ RCT_EXPORT_MODULE(ScanDisplay)
   [UIApplication sharedApplication].idleTimerDisabled = NO;
 }
 
-RCT_EXPORT_METHOD(raise) {
+- (void)raise {
   if (!_raised) {
     _raised = YES;
     _previousBrightness = [UIScreen mainScreen].brightness;
@@ -51,8 +55,13 @@ RCT_EXPORT_METHOD(raise) {
   [UIApplication sharedApplication].idleTimerDisabled = YES;
 }
 
-RCT_EXPORT_METHOD(restore) {
+- (void)restore {
   [self restoreDisplay];
+}
+
+- (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:
+    (const facebook::react::ObjCTurboModule::InitParams &)params {
+  return std::make_shared<facebook::react::NativeScanDisplaySpecJSI>(params);
 }
 
 @end
