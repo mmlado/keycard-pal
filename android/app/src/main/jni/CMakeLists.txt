@@ -1,24 +1,22 @@
-# Keycard Pal's app CMake: React Native's default app setup, plus the codegen'd
-# TurboModule specs of the online-only native modules on the full flavor only.
+# React Native's default app setup. The full flavor also links the codegen'd specs
+# of the online-only modules, which autolinking skips; Gradle passes their directories
+# in KEYCARDPAL_ONLINE_CODEGEN_DIRS and nothing on offline.
 #
-# Autolinking generates Android-autolinking.cmake and autolinking.cpp once, for
-# every flavor. The packages that react-native.config.js keeps out of autolinking
-# (`android: null`) get their react_codegen_<spec> targets added here instead,
-# but only when Gradle passes their codegen directories: android/app/build.gradle
-# sets KEYCARDPAL_ONLINE_CODEGEN_DIRS on the full flavor and nothing on offline.
-#
-# The provider that resolves those specs, online/OnlineModuleProvider.cpp, is
-# handed to React Native's stock OnLoad.cpp through its app-module hook
-# (REACT_NATIVE_APP_MODULE_PROVIDER, see
-# ReactAndroid/cmake-utils/default-app-setup/OnLoad.cpp). Keeping the .cpp in a
-# subdirectory matters: a .cpp next to this file would replace OnLoad.cpp
-# entirely (ReactNative-application.cmake globs *.cpp here as an override).
+# online/OnlineModuleProvider.cpp stays in a subdirectory: a .cpp next to this file
+# replaces React Native's OnLoad.cpp.
 cmake_minimum_required(VERSION 3.13)
 project(appmodules)
 
 include(${REACT_ANDROID_DIR}/cmake-utils/ReactNative-application.cmake)
 
 if(KEYCARDPAL_ONLINE_CODEGEN_DIRS)
+  # React Native defines the provider for the app's own specs; ours replaces it and calls it.
+  get_target_property(app_options ${CMAKE_PROJECT_NAME} COMPILE_OPTIONS)
+  if(app_options)
+    list(FILTER app_options EXCLUDE REGEX "^-DREACT_NATIVE_APP_(CODEGEN_HEADER|MODULE_PROVIDER)=")
+    set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES COMPILE_OPTIONS "${app_options}")
+  endif()
+
   string(REPLACE "|" ";" online_codegen_dirs "${KEYCARDPAL_ONLINE_CODEGEN_DIRS}")
   set(online_codegen_index 0)
   foreach(codegen_dir ${online_codegen_dirs})

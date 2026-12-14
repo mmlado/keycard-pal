@@ -15,9 +15,8 @@ class MainApplication : Application(), ReactApplication {
             packageList =
                 PackageList(this).packages.apply {
                     addAll(onlineNativePackages())
-                    add(BuildConfigPackage())
+                    add(AppModulesPackage())
                     add(CameraPackage())
-                    add(ScanDisplayPackage())
                 },
         )
     }

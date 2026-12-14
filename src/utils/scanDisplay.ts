@@ -1,13 +1,9 @@
-import { NativeModules } from 'react-native';
-
-const nativeScanDisplay = NativeModules.ScanDisplay as
-  | { raise(): void; restore(): void }
-  | undefined;
+import NativeScanDisplay from '@/native/NativeScanDisplay';
 
 export function raiseScanDisplay(): void {
-  nativeScanDisplay?.raise();
+  NativeScanDisplay?.raise();
 }
 
 export function restoreScanDisplay(): void {
-  nativeScanDisplay?.restore();
+  NativeScanDisplay?.restore();
 }

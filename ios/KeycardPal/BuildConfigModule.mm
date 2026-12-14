@@ -1,10 +1,21 @@
 #import "BuildConfigModule.h"
 
+#import <KeycardPalSpec/KeycardPalSpec.h>
+
+@interface BuildConfigModule () <NativeBuildConfigSpec>
+@end
+
 @implementation BuildConfigModule
 
 RCT_EXPORT_MODULE(BuildConfig)
 
-- (NSDictionary *)constantsToExport {
+- (facebook::react::ModuleConstants<JS::NativeBuildConfig::Constants>)
+    constantsToExport {
+  return [self getConstants];
+}
+
+- (facebook::react::ModuleConstants<JS::NativeBuildConfig::Constants>)
+    getConstants {
   id raw = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"WC_PROJECT_ID"];
   id rawInternet =
       [[NSBundle mainBundle] objectForInfoDictionaryKey:@"INTERNET_ENABLED"];
@@ -19,10 +30,15 @@ RCT_EXPORT_MODULE(BuildConfig)
       wcProjectId = str;
     }
   }
-  return @{
-    @"INTERNET_ENABLED" : @(internetEnabled),
-    @"WC_PROJECT_ID" : wcProjectId,
-  };
+  return facebook::react::typedConstants<JS::NativeBuildConfig::Constants>({
+      .INTERNET_ENABLED = internetEnabled,
+      .WC_PROJECT_ID = wcProjectId,
+  });
+}
+
+- (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:
+    (const facebook::react::ObjCTurboModule::InitParams &)params {
+  return std::make_shared<facebook::react::NativeBuildConfigSpecJSI>(params);
 }
 
 + (BOOL)requiresMainQueueSetup {

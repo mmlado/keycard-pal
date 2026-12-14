@@ -120,5 +120,19 @@
   },
   "engines": {
     "node": ">=22.13.0"
+  },
+  "codegenConfig": {
+    "name": "KeycardPalSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/native",
+    "android": {
+      "javaPackageName": "com.keycardpal.specs"
+    },
+    "ios": {
+      "modulesProvider": {
+        "BuildConfig": "BuildConfigModule",
+        "ScanDisplay": "ScanDisplayModule"
+      }
+    }
   }
 }
