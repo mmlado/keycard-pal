@@ -6,10 +6,6 @@ import KeyPairMenuScreen from '../src/screens/keypair/KeyPairMenuScreen';
 
 import { testPreferences as mockTestPreferences } from './preferences.testUtils';
 
-// ---------------------------------------------------------------------------
-// Mocks
-// ---------------------------------------------------------------------------
-
 const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 };
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -31,20 +27,12 @@ jest.mock('../src/hooks/usePreferences', () => ({
   }),
 }));
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const navigation = { navigate: jest.fn() } as any;
 const route = { key: 'KeyPairMenu', name: 'KeyPairMenu' } as any;
 
 function renderScreen() {
   return render(<KeyPairMenuScreen navigation={navigation} route={route} />);
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe('KeyPairMenuScreen', () => {
   beforeEach(() => {
@@ -65,6 +53,7 @@ describe('KeyPairMenuScreen', () => {
       renderScreen();
       expect(screen.getByText('BIP39')).toBeTruthy();
       expect(screen.getByText('SLIP39')).toBeTruthy();
+      expect(screen.getByText('Seed XOR')).toBeTruthy();
     });
 
     it('puts the BIP39 group before the SLIP39 group', () => {
@@ -105,10 +94,16 @@ describe('KeyPairMenuScreen', () => {
       expect(screen.getByText('Verify shares')).toBeTruthy();
     });
 
-    // Row ids continue across groups.
-    it('shows a leading icon on every row across both groups', () => {
+    it('renders the Seed XOR entries', () => {
       renderScreen();
-      for (const index of [0, 1, 2, 3, 4, 5]) {
+      expect(screen.getByText('Import parts')).toBeTruthy();
+      expect(screen.getByText('Verify parts')).toBeTruthy();
+    });
+
+    // Row ids continue across groups.
+    it('shows a leading icon on every row across all groups', () => {
+      renderScreen();
+      for (const index of [0, 1, 2, 3, 4, 5, 6, 7]) {
         expect(screen.getByTestId(`menu-icon-${index}`)).toBeTruthy();
       }
     });
@@ -144,6 +139,17 @@ describe('KeyPairMenuScreen', () => {
       ] as const) {
         fireEvent.press(screen.getByText(label));
         expect(navigation.navigate).toHaveBeenCalledWith('Slip39', { mode });
+      }
+    });
+
+    it('navigates to SeedXor import/verify modes', () => {
+      renderScreen();
+      for (const [label, mode] of [
+        ['Import parts', 'import'],
+        ['Verify parts', 'verify'],
+      ] as const) {
+        fireEvent.press(screen.getByText(label));
+        expect(navigation.navigate).toHaveBeenCalledWith('SeedXor', { mode });
       }
     });
   });

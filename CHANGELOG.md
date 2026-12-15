@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - What's on this Keycard? in the Keycard menu shows what a card reports without its PIN, then offers the step that fits: initialize, set up a key pair, unblock the PIN, factory reset, or check the fingerprint and name
+- Seed XOR in the key pair menu combines two or more parts of 12, 18 or 24 words, shows the last word and the fingerprint of the result, and imports it to the Keycard or verifies it against the card
 
 ### Changed
 

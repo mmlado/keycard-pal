@@ -10,10 +10,6 @@ import {
 import NFCBottomSheet from '../src/components/NFCBottomSheet';
 import MnemonicScreen from '../src/screens/keypair/MnemonicScreen';
 
-// ---------------------------------------------------------------------------
-// Mocks
-// ---------------------------------------------------------------------------
-
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: jest.fn(),
 }));
@@ -67,10 +63,6 @@ jest.mock('../src/hooks/keycard/useVerifyFingerprint', () => ({
   useVerifyFingerprint: (...args: any[]) => mockUseVerifyFingerprint(...args),
 }));
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const VALID_12 =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
@@ -88,6 +80,7 @@ const navigation = {
   reset: jest.fn(),
   setOptions: jest.fn(),
   addListener: jest.fn(() => jest.fn()),
+  isFocused: jest.fn(() => true),
 } as any;
 
 const route = { key: 'Mnemonic', name: 'Mnemonic', params: undefined } as any;
@@ -180,8 +173,7 @@ function triggerScan(payload: string) {
   });
 }
 
-// A CompactSeedQR is byte mode, so the string side is empty on iOS and
-// charset-mangled on Android; the bytes are the only readable form.
+// A CompactSeedQR is readable only through its bytes.
 function triggerByteScan(hex: string, codeStringValue = '') {
   act(() => {
     screen.getByTestId('camera').props.onReadCode({
@@ -192,10 +184,6 @@ function triggerByteScan(hex: string, codeStringValue = '') {
     });
   });
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe('MnemonicScreen', () => {
   beforeEach(() => {
@@ -239,9 +227,7 @@ describe('MnemonicScreen', () => {
     });
 
     it('gives the scan icon the whole strip the input reserves for it', async () => {
-      // The glyph is small but the input reserves 48 of padding for it. If the
-      // button only covers the glyph, a tap lower in that strip lands on the text
-      // and opens the keyboard instead of the scanner.
+      // A tap beside the button lands on the text and opens the keyboard.
       renderScreen();
       const style = StyleSheet.flatten(
         screen.getByTestId('scan-seedqr-button').props.style,
@@ -421,8 +407,7 @@ describe('MnemonicScreen', () => {
     });
 
     it('makes the word input non-editable while the camera is open', async () => {
-      // Keyboard.dismiss() leaves the input focused, so Android can re-show the
-      // keyboard over the viewfinder. Dropping editable blurs it for good.
+      // Keyboard.dismiss() leaves it focused, and Android raises the keyboard again.
       renderScreen();
       expect(getWordInput().props.editable).toBe(true);
       await act(async () => {
@@ -441,8 +426,6 @@ describe('MnemonicScreen', () => {
     });
 
     it('dismisses the keyboard so it does not cover the viewfinder', async () => {
-      // The scanner is an overlay on this screen, so the word input keeps
-      // focus and the keyboard stays up over the camera unless dismissed.
       const dismiss = jest.spyOn(Keyboard, 'dismiss');
       renderScreen();
       await act(async () => {
@@ -517,8 +500,7 @@ describe('MnemonicScreen', () => {
       await act(async () => {
         fireEvent.press(screen.getByTestId('scan-seedqr-button'));
       });
-      // Some encoders put digits in byte mode; 48 bytes is neither 16 nor 32,
-      // so the digit path has to pick it up.
+      // Some encoders put digits in byte mode.
       const digits = VALID_12_SEEDQR;
       act(() => {
         screen.getByTestId('camera').props.onReadCode({
@@ -560,9 +542,7 @@ describe('MnemonicScreen', () => {
         fireEvent.press(screen.getByTestId('scan-seedqr-button'));
       });
       triggerScan('not a seedqr');
-      // Each frame re-arms the timer and discards the previous one, so the
-      // notice must never lapse underneath a code the camera is still seeing.
-      // Asserting between frames is what catches a stale timer firing late.
+      // Asserting between frames catches a stale timer firing late.
       for (let i = 0; i < 3; i++) {
         await act(async () => {
           jest.advanceTimersByTime(1500);
@@ -580,8 +560,6 @@ describe('MnemonicScreen', () => {
       triggerScan('not a seedqr');
       triggerScan(VALID_12_SEEDQR);
       expect(screen.queryByText(/Not a valid SeedQR/)).toBeNull();
-      // The rejection's timer is still armed at this point. If it survived the
-      // success it would fire into a screen that has already moved on.
       await act(async () => {
         jest.advanceTimersByTime(2000);
       });
@@ -618,6 +596,21 @@ describe('MnemonicScreen', () => {
         capturedCallback!({ preventDefault: jest.fn() });
       });
       expect(screen.queryByTestId('camera')).toBeNull();
+    });
+
+    it('lets the reset of a review opened above remove the screen', async () => {
+      renderScreen();
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('scan-seedqr-button'));
+      });
+      const beforeRemove = navigation.addListener.mock.calls
+        .filter(([type]: [string]) => type === 'beforeRemove')
+        .pop()[1];
+      navigation.isFocused.mockReturnValueOnce(false);
+      const preventDefault = jest.fn();
+      act(() => beforeRemove({ preventDefault }));
+      expect(preventDefault).not.toHaveBeenCalled();
+      expect(screen.getByTestId('camera')).toBeTruthy();
     });
 
     it('does not navigate anywhere on scan', async () => {

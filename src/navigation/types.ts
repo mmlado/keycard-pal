@@ -63,6 +63,7 @@ export type RootStackParamList = {
   ConfirmKey: { words: string[]; passphrase?: string };
   Mnemonic: { mode?: 'import' | 'verify' } | undefined;
   Slip39: { mode: 'generate' | 'import' | 'verify' };
+  SeedXor: { mode: 'import' | 'verify' };
   Bip85Menu: undefined;
   Bip85: { format: Bip85Format };
   // `lee`: no recovery phrase can restore the key, so the screen cannot ask for a backup.
@@ -160,6 +161,11 @@ export type MnemonicScreenProps = NativeStackScreenProps<
 export type Slip39ScreenProps = NativeStackScreenProps<
   RootStackParamList,
   'Slip39'
+>;
+
+export type SeedXorScreenProps = NativeStackScreenProps<
+  RootStackParamList,
+  'SeedXor'
 >;
 
 export type FactoryResetSreenProps = NativeStackScreenProps<

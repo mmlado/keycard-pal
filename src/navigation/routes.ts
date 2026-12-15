@@ -41,6 +41,7 @@ import GenerateKeyScreen from '../screens/keypair/GenerateKeyScreen';
 import KeyPairMenuScreen from '../screens/keypair/KeyPairMenuScreen';
 import KeySizeScreen from '../screens/keypair/KeySizeScreen';
 import MnemonicScreen from '../screens/keypair/MnemonicScreen';
+import SeedXorScreen from '../screens/keypair/SeedXorScreen';
 import Slip39Screen from '../screens/keypair/Slip39Screen';
 
 // BIP85 screens
@@ -146,6 +147,11 @@ export const routes: Route[] = [
   {
     name: 'Slip39',
     component: Slip39Screen,
+    options: defaultHeaderOptions,
+  },
+  {
+    name: 'SeedXor',
+    component: SeedXorScreen,
     options: defaultHeaderOptions,
   },
 

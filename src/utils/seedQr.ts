@@ -70,8 +70,7 @@ export function decodeCompactSeedQr(entropy: Uint8Array): SeedQrDecodeResult {
   }
 
   try {
-    // No checksum to verify: it is truncated from the payload and derived here,
-    // so any 16 or 32 bytes are a well-formed phrase.
+    // The payload leaves the checksum out, so there is none to verify.
     return {
       kind: 'success',
       words: entropyToMnemonic(entropy, englishWordlist).split(' '),
@@ -93,8 +92,12 @@ export type SeedQrFormat = 'standard' | 'compact';
 /** The phrase lengths the SeedQR specification defines. */
 const SEED_QR_WORD_COUNTS = [12, 24];
 
+export function hasSeedQrLength(wordCount: number): boolean {
+  return SEED_QR_WORD_COUNTS.includes(wordCount);
+}
+
 export function hasSeedQr(words: string[]): boolean {
-  return SEED_QR_WORD_COUNTS.includes(words.length);
+  return hasSeedQrLength(words.length);
 }
 
 function seedQrPhrase(words: string[]): string {
