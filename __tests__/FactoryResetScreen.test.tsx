@@ -36,7 +36,7 @@ const mockReset = jest.fn();
 const mockUseFactoryReset = jest.fn();
 
 jest.mock('../src/hooks/keycard/useFactoryReset', () => ({
-  useFactoryReset: () => mockUseFactoryReset(),
+  useFactoryReset: (...args: unknown[]) => mockUseFactoryReset(...args),
 }));
 
 // ---------------------------------------------------------------------------
@@ -64,9 +64,11 @@ function hookMock(phase: string) {
   };
 }
 
-function renderScreen(phase = 'idle') {
+function renderScreen(phase = 'idle', params?: object) {
   mockUseFactoryReset.mockReturnValue(hookMock(phase));
-  return render(<FactoryResetScreen navigation={navigation} route={route} />);
+  return render(
+    <FactoryResetScreen navigation={navigation} route={{ ...route, params }} />,
+  );
 }
 
 function pressableForText(text: string | RegExp) {
@@ -130,6 +132,54 @@ describe('FactoryResetScreen', () => {
     it('does not show the idle content when not idle', () => {
       renderScreen('nfc');
       expect(screen.queryByText('Factory reset Keycard')).toBeNull();
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Launched from a card inspection
+  // -------------------------------------------------------------------------
+
+  describe('launched from a card inspection', () => {
+    it('hands the inspected card to the reset', () => {
+      mockUseFactoryReset.mockClear();
+      renderScreen('idle', { cardKey: 'abcd', lee: false });
+      expect(mockUseFactoryReset).toHaveBeenCalledWith('abcd');
+    });
+
+    it('resets whichever card is tapped when opened from the menu', () => {
+      mockUseFactoryReset.mockClear();
+      renderScreen('idle');
+      expect(mockUseFactoryReset).toHaveBeenCalledWith(undefined);
+    });
+
+    it('asks for a recovery phrase backup of an ordinary card', () => {
+      renderScreen('idle', { cardKey: 'abcd', lee: false });
+      expect(screen.getByText(/I have a backup/)).toBeTruthy();
+      expect(screen.queryByText(/No recovery phrase can restore/)).toBeNull();
+    });
+
+    it('says plainly that no recovery phrase can restore the key of a LEE card', () => {
+      renderScreen('idle', { cardKey: 'abcd', lee: true });
+      expect(
+        screen.getByText(/No recovery phrase can restore this key/),
+      ).toBeTruthy();
+      expect(screen.queryByText(/backed up your recovery phrase/)).toBeNull();
+      expect(screen.queryByText(/I have a backup/)).toBeNull();
+      expect(
+        screen.getByText(/cannot be restored from a recovery phrase/),
+      ).toBeTruthy();
+    });
+
+    it('still waits for the confirmation of a LEE card before it resets', () => {
+      renderScreen('idle', { cardKey: 'abcd', lee: true });
+      expect(pressableForText('Factory reset Keycard').props.disabled).toBe(
+        true,
+      );
+      fireEvent.press(
+        screen.getByText(/cannot be restored from a recovery phrase/),
+      );
+      fireEvent.press(screen.getByText('Factory reset Keycard'));
+      expect(mockStart).toHaveBeenCalledTimes(1);
     });
   });
 

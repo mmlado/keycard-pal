@@ -16,13 +16,14 @@ type ScreenStep = 'pin_setup' | 'puk_entry';
 
 export default function UnblockPinScreen({
   navigation,
+  route,
 }: UnblockPinScreenProps) {
   const insets = useSafeAreaInsets();
   const [screenStep, setScreenStep] = useState<ScreenStep>('pin_setup');
   // Kept for the tap after a refused PUK, which asks for the PUK alone.
   const newPinRef = useRef('');
 
-  const keycard = useUnblockPin();
+  const keycard = useUnblockPin(route.params?.cardKey);
   const { phase, pukError, start } = keycard;
 
   const pinSetup = useConfirmedEntry(pin => {

@@ -18,6 +18,9 @@ export function isTagLostError(err: unknown): boolean {
   return typeof e.message === 'string' && TAG_LOST_MESSAGE.test(e.message);
 }
 
+/** A tap that must reach one card landed on another. */
+export const DIFFERENT_CARD_STATUS =
+  'This is a different Keycard. Tap the same one as before.';
 export const CARD_NOT_GENUINE_STATUS =
   'This Keycard could not prove it is genuine. If this happens again, do not use the card.';
 export const CONNECTION_NOT_PROTECTED_STATUS =

@@ -198,6 +198,18 @@ _Avoid_: Card public key, device key
 - **Card key** is used for trust decisions. The key UID, not the **Card key**, identifies the key material on a card, so anything about derived keys is keyed on the key UID.
 - A card's **Generation** is knowable from the first SELECT of a tap, before any PIN, which is what lets an operation a card does not support fail before asking for anything.
 
+**Uninitialized card**:
+A Keycard that carries the applet but has no PIN yet, and so holds no key pair. A card that is set up and holds no key is a different state.
+_Avoid_: Blank card, empty card
+
+**Card inspection**:
+What a Keycard tells before any PIN is entered: whether it is initialized, whether it holds a key, its **Applet version**, how many PIN attempts it has left where the applet reports them, and its name where the applet gives it out. Shown to the user as "What's on this Keycard?".
+_Avoid_: Card scan, card check, card status
+
+**Fingerprint**:
+The BIP32 master fingerprint of the key pair a Keycard holds: four bytes, written as eight hexadecimal characters. It names a key without revealing it, and it is not the card's key UID.
+_Avoid_: Key ID, key UID, master key ID
+
 **Card manager key**:
 The secret a card's card manager asks for before it installs, replaces or removes an applet. One per card, apart from the PIN, the PUK and anything the applet holds.
 _Avoid_: ISD key, GP key, SCP key

@@ -30,7 +30,10 @@ interface UnblockInput {
   newPin: string;
 }
 
-export function useUnblockPin(): UseUnblockPinOperation {
+/** `requiredCardKey`: the card the user chose; a PUK is never sent to another one. */
+export function useUnblockPin(
+  requiredCardKey?: string,
+): UseUnblockPinOperation {
   const [pukError, setPukError] = useState<string | null>(null);
 
   const {
@@ -71,6 +74,7 @@ export function useUnblockPin(): UseUnblockPinOperation {
       // The PIN is what is blocked. A key may or may not be on the card.
       requiresPin: false,
       requiresMasterKey: false,
+      requiresCardKey: requiredCardKey,
       successMessage: PIN_UNBLOCKED_MESSAGE,
     },
   );

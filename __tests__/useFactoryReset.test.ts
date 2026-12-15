@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 
 import { useFactoryReset } from '../src/hooks/keycard/useFactoryReset';
+import { DIFFERENT_CARD_STATUS } from '../src/utils/keycardErrors';
 
 import {
   cancelSheet,
@@ -12,6 +13,12 @@ import {
   tapCard,
   timeOut,
 } from './fakeCard.testUtils';
+import {
+  blankV3Select,
+  filler,
+  v3Select,
+  v4Select,
+} from './selectResponse.testUtils';
 
 // ---------------------------------------------------------------------------
 // The fake card
@@ -210,6 +217,75 @@ describe('useFactoryReset', () => {
 
       expect(mockFactoryReset).toHaveBeenCalled();
       expect(result.current.phase).toBe('done');
+    });
+  });
+
+  // The result screen chose one card; a tap that lands on another must reset nothing.
+  describe('bound to the inspected card', () => {
+    const CARD_KEY = '01'.repeat(16);
+
+    async function tapBound(appInfo: unknown, cardKey = CARD_KEY) {
+      mockCmdSet.applicationInfo = appInfo as typeof mockCmdSet.applicationInfo;
+      const hook = renderHook(() => useFactoryReset(cardKey));
+      await act(async () => {
+        hook.result.current.start();
+      });
+      await act(async () => {
+        await tapCard();
+      });
+      return hook;
+    }
+
+    it('resets the card whose key matches', async () => {
+      const { result } = await tapBound(
+        v3Select(0x0301, { keyUID: filler(32) }),
+      );
+      expect(mockFactoryReset).toHaveBeenCalledTimes(1);
+      expect(result.current.phase).toBe('done');
+    });
+
+    it('resets a 4.0 card by its certificate key', async () => {
+      const { result } = await tapBound(
+        v4Select(0x0400, { keyUID: filler(32) }),
+        '01'.repeat(33),
+      );
+      expect(mockFactoryReset).toHaveBeenCalledTimes(1);
+      expect(result.current.phase).toBe('done');
+    });
+
+    it('refuses another card before sending it anything', async () => {
+      const { result } = await tapBound(
+        v3Select(0x0301, { instanceUID: filler(16, 0x02) }),
+      );
+      expect(mockFactoryReset).not.toHaveBeenCalled();
+      expect(result.current.phase).toBe('error');
+      expect(result.current.status).toBe(DIFFERENT_CARD_STATUS);
+    });
+
+    it('calls a blank card another card, not an empty one', async () => {
+      const { result } = await tapBound(blankV3Select());
+      expect(mockFactoryReset).not.toHaveBeenCalled();
+      expect(result.current.status).toBe(DIFFERENT_CARD_STATUS);
+    });
+
+    it('refuses a tap that told it nothing about the card', async () => {
+      const { result } = await tapBound(null);
+      expect(mockFactoryReset).not.toHaveBeenCalled();
+      expect(result.current.status).toBe(DIFFERENT_CARD_STATUS);
+    });
+
+    it('leaves a reset from the menu bound to no card', async () => {
+      mockCmdSet.applicationInfo = v3Select(0x0301, {
+        instanceUID: filler(16, 0x02),
+      }) as unknown as typeof mockCmdSet.applicationInfo;
+      const { result } = renderHook(() => useFactoryReset());
+      await act(async () => {
+        result.current.start();
+      });
+      await act(async () => {
+        await tapCard();
+      });
+      expect(mockFactoryReset).toHaveBeenCalledTimes(1);
     });
   });
 });

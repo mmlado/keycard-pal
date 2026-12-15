@@ -69,6 +69,7 @@ export const Icons = {
   info: mdi('information-outline', onSurface),
 
   // Keycard menu
+  cardInspect: mdi('credit-card-search-outline', onSurface),
   cardInit: mdi('credit-card-plus-outline', onSurface),
   key: mdi('key-outline', onSurface),
   cardName: mdi('tag-outline', onSurface),
