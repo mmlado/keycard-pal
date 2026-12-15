@@ -400,6 +400,31 @@ describe('SeedXorScreen', () => {
       ).toBe('mysecret');
     });
 
+    it('keeps the parts the shown fingerprint is being derived from', () => {
+      renderScreen();
+      addParts(V12.parts);
+      press('Continue');
+      expect(goBack()).toBe(true);
+      finishPreparing();
+      expect(screen.getByText('60259e7d')).toBeTruthy();
+
+      press('Import to Keycard');
+      finishPreparing();
+      expect(mockStartLoad).toHaveBeenCalledWith({
+        derivedFrom: [V12.phrase.split(' '), undefined],
+      });
+    });
+
+    it('keeps the parts a verify is preparing', () => {
+      renderScreen('verify');
+      addParts(V12.parts);
+      press('Verify');
+      expect(goBack()).toBe(true);
+      finishPreparing();
+      expect(mockStartVerify).toHaveBeenCalledWith(0x60259e7d);
+      expect(screen.getByText('trade')).toBeTruthy();
+    });
+
     it('lets the reset of a review opened above remove it', () => {
       renderScreen();
       addParts(V12.parts);

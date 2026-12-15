@@ -86,6 +86,10 @@ export default function SeedXorScreen({
     if (!navigation.isFocused()) {
       return false;
     }
+    // The fingerprint and the key must come from the parts still entered.
+    if (preparing) {
+      return true;
+    }
     if (scanning) {
       setScanning(false);
       return true;
@@ -107,7 +111,7 @@ export default function SeedXorScreen({
     setParts(parts.slice(0, -1));
     setStep('entry');
     return true;
-  }, [editPart, navigation, parts, scanning, step]);
+  }, [editPart, navigation, parts, preparing, scanning, step]);
 
   const { leave, sheet } = useKeycardScreen({
     keycard,
