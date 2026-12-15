@@ -53,6 +53,21 @@ export default function KeyPairMenuScreen({
         },
       ],
     },
+    {
+      title: 'Seed XOR',
+      entries: [
+        {
+          label: 'Import parts',
+          icon: Icons.sharesImport,
+          onPress: () => navigation.navigate('SeedXor', { mode: 'import' }),
+        },
+        {
+          label: 'Verify parts',
+          icon: Icons.sharesVerify,
+          onPress: () => navigation.navigate('SeedXor', { mode: 'verify' }),
+        },
+      ],
+    },
   ];
 
   return (

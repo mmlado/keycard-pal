@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Keyboard,
   ScrollView,
@@ -8,7 +8,6 @@ import {
 } from 'react-native';
 import { validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
-import { Text } from 'react-native-paper';
 
 import { APP_NAME } from '@/constants/app';
 import { MnemonicScreenProps } from '@/navigation/types';
@@ -16,11 +15,10 @@ import theme from '@/theme';
 
 import { Icons } from '@/assets/icons';
 import BottomActionArea from '@/components/BottomActionArea';
-import { type ReadCodeEvent } from '@/components/Camera';
-import CameraView from '@/components/CameraView';
 import MnemonicWordEntry from '@/components/MnemonicWordEntry';
 import PreparingKeyCard from '@/components/PreparingKeyCard';
 import PrimaryButton from '@/components/PrimaryButton';
+import SeedQrScanner from '@/components/SeedQrScanner';
 import VerifyResult from '@/components/VerifyResult';
 
 import { deriveMnemonicKeyPair, useLoadKey } from '@/hooks/keycard/useLoadKey';
@@ -28,16 +26,7 @@ import { useVerifyFingerprint } from '@/hooks/keycard/useVerifyFingerprint';
 import { deriveMnemonicFingerprint } from '@/hooks/keycard/useVerifyMnemonic';
 import { useKeycardScreen } from '@/hooks/useKeycardScreen';
 
-import {
-  decodeCompactSeedQr,
-  decodeSeedQr,
-  isCompactSeedQrBytes,
-  isSeedQrPayload,
-  type SeedQrDecodeResult,
-} from '@/utils/seedQr';
 import { enteredWords } from '@/utils/wordEntry';
-
-const SCAN_ERROR_LINGER_MS = 2000;
 
 export default function MnemonicScreen({
   navigation,
@@ -50,38 +39,7 @@ export default function MnemonicScreen({
   const [passphrase, setPassphrase] = useState('');
   const [phraseError, setPhraseError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [scanError, setScanError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
-  const scanErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearScanError = useCallback(() => {
-    if (scanErrorTimer.current) {
-      clearTimeout(scanErrorTimer.current);
-      scanErrorTimer.current = null;
-    }
-    setScanError(null);
-  }, []);
-
-  // The scanner re-reports a rejection every frame, so the notice expires on a timer.
-  const rejectScan = useCallback((message: string) => {
-    setScanError(message);
-    if (scanErrorTimer.current) {
-      clearTimeout(scanErrorTimer.current);
-    }
-    scanErrorTimer.current = setTimeout(
-      () => setScanError(null),
-      SCAN_ERROR_LINGER_MS,
-    );
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (scanErrorTimer.current) {
-        clearTimeout(scanErrorTimer.current);
-      }
-    },
-    [],
-  );
 
   const loadKey = useLoadKey();
   const verifyFingerprint = useVerifyFingerprint();
@@ -121,9 +79,8 @@ export default function MnemonicScreen({
   const handleScanPress = useCallback(() => {
     // The word input keeps focus under the scanner overlay, so the keyboard would cover it.
     Keyboard.dismiss();
-    clearScanError();
     setScanning(true);
-  }, [clearScanError]);
+  }, []);
 
   const { leave, sheet } = useKeycardScreen({
     keycard,
@@ -137,47 +94,22 @@ export default function MnemonicScreen({
     done: mode === 'verify' ? undefined : {},
     hold: verifyResult !== null,
     stayOnCancel: true,
+    stepBack: () => {
+      // The reset of a review opened above removes this screen too, and is no back step.
+      if (!scanning || !navigation.isFocused()) {
+        return false;
+      }
+      setScanning(false);
+      return true;
+    },
+    canStepBack: scanning,
   });
 
-  useEffect(() => {
-    if (!scanning) return;
-    return navigation.addListener('beforeRemove', e => {
-      e.preventDefault();
-      setScanning(false);
-      clearScanError();
-    });
-  }, [clearScanError, navigation, scanning]);
-
-  const handleCodeScanned = useCallback(
-    (event: ReadCodeEvent) => {
-      const { codeStringValue, codeBytesBase64 } = event.nativeEvent;
-      const bytes = codeBytesBase64
-        ? new Uint8Array(Buffer.from(codeBytesBase64, 'base64'))
-        : null;
-      if (!codeStringValue && !bytes) return;
-
-      let decoded: SeedQrDecodeResult;
-      if (bytes && isCompactSeedQrBytes(bytes)) {
-        decoded = decodeCompactSeedQr(bytes);
-      } else if (codeStringValue && isSeedQrPayload(codeStringValue)) {
-        decoded = decodeSeedQr(codeStringValue);
-      } else {
-        rejectScan('Not a valid SeedQR. Scan a 12 or 24 word SeedQR.');
-        return;
-      }
-
-      if (decoded.kind === 'error') {
-        rejectScan(decoded.message);
-        return;
-      }
-
-      setInput(decoded.words.join(' '));
-      setWordCount(decoded.words.length === 24 ? 24 : 12);
-      setScanning(false);
-      clearScanError();
-    },
-    [clearScanError, rejectScan],
-  );
+  const handleScanned = useCallback((scanned: string[]) => {
+    setInput(scanned.join(' '));
+    setWordCount(scanned.length === 24 ? 24 : 12);
+    setScanning(false);
+  }, []);
 
   if (verifyResult) {
     return (
@@ -251,18 +183,7 @@ export default function MnemonicScreen({
 
       {sheet}
 
-      {scanning && (
-        <CameraView
-          style={StyleSheet.absoluteFill}
-          onReadCode={handleCodeScanned}
-        >
-          {scanError && (
-            <View style={styles.scanErrorContainer}>
-              <Text style={styles.scanErrorText}>{scanError}</Text>
-            </View>
-          )}
-        </CameraView>
-      )}
+      {scanning && <SeedQrScanner onScanned={handleScanned} />}
     </View>
   );
 }
@@ -300,20 +221,5 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
     justifyContent: 'center',
     paddingHorizontal: 16,
-  },
-  scanErrorContainer: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    bottom: 100,
-    left: 24,
-    padding: 16,
-    position: 'absolute',
-    right: 24,
-    borderRadius: 8,
-  },
-  scanErrorText: {
-    color: theme.colors.error,
-    fontSize: 14,
-    textAlign: 'center',
   },
 });

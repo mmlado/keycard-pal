@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Seed XOR in the key pair menu combines two or more parts of 12, 18 or 24 words, shows the last word and the fingerprint of the result, and imports it to the Keycard or verifies it against the card
+
 ### Changed
 
 - A clear-signing summary sentence is shown however long the descriptor's own wording is; only the values it fills in are limited to 200 characters
