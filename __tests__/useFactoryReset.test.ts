@@ -50,7 +50,7 @@ describe('useFactoryReset', () => {
     resetFakeCard();
     insertCard(mockCmdSet);
     mockSelect.mockResolvedValue({ sw: 0x9000 });
-    mockFactoryReset.mockResolvedValue(undefined);
+    mockFactoryReset.mockResolvedValue({ checkOK: jest.fn() });
     mockSelect.mockClear();
     mockFactoryReset.mockClear();
     mockCmdSet.applicationInfo = { initializedCard: true };
@@ -217,6 +217,24 @@ describe('useFactoryReset', () => {
 
       expect(mockFactoryReset).toHaveBeenCalled();
       expect(result.current.phase).toBe('done');
+    });
+
+    it('reports an error when the card rejects the reset', async () => {
+      mockFactoryReset.mockResolvedValue({
+        checkOK: () => {
+          throw new Error('Unexpected SW: 0x6D00');
+        },
+      });
+      const { result } = renderHook(() => useFactoryReset());
+      await act(async () => {
+        result.current.start();
+      });
+      await act(async () => {
+        await tapCard();
+      });
+
+      expect(result.current.phase).toBe('error');
+      expect(result.current.status).toMatch(/6D00/);
     });
   });
 

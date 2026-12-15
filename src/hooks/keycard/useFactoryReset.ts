@@ -24,7 +24,7 @@ export function useFactoryReset(
         if (!appInfo?.initializedCard) {
           throw new Error('This card is already empty.');
         }
-        await cmdSet.factoryReset();
+        (await cmdSet.factoryReset()).checkOK();
         return '';
       },
       [expectedCardKey],

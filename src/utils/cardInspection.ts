@@ -179,7 +179,7 @@ function rowsOf(
       ),
     );
   }
-  if (facts.freePairingSlots !== null) {
+  if (facts.freePairingSlots !== null && !pinStepStarted) {
     rows.push(
       row(
         'pairing-slots',
@@ -201,7 +201,7 @@ function rowsOf(
   return rows;
 }
 
-/** `identity` is the PIN step's result; once the step has started, the first tap's PIN count is stale. */
+/** `identity` is the PIN step's result; once the step has started, the first tap's PIN count and free slots are stale. */
 export function describeInspection(
   facts: CardFacts,
   identity: CardIdentity | null,

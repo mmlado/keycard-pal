@@ -87,6 +87,8 @@ export interface UseKeycardOperation<T> {
   pinError: string | null;
   /** The card has no PIN attempts left; the error offers the unblock flow. */
   pinBlocked: boolean;
+  /** The card this operation is bound to, so the unblock flow can be bound to it too. */
+  requiredCardKey?: string;
   pairingPasswordError: string | null;
   /** `release` runs once the runner drops the operation. */
   execute: (
@@ -118,6 +120,7 @@ export function useKeycardOperation<T>(): UseKeycardOperation<T> {
   const [waitingForPin, setWaitingForPin] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinBlocked, setPinBlocked] = useState(false);
+  const [boundCardKey, setBoundCardKey] = useState<string | undefined>();
   const [cardName, setCardName] = useState<string | null>(null);
   const [cardFingerprint, setCardFingerprint] = useState<number | null>(null);
 
@@ -566,6 +569,7 @@ export function useKeycardOperation<T>(): UseKeycardOperation<T> {
       refusesLeeModeRef.current = options.refusesLeeMode ?? false;
       requiresRouteRef.current = options.requiresRoute;
       requiresCardKeyRef.current = options.requiresCardKey;
+      setBoundCardKey(options.requiresCardKey);
       retryOnTagLossRef.current = options.retryOnTagLoss ?? false;
       successMessageRef.current = options.successMessage;
       operationRunningRef.current = false;
@@ -685,6 +689,7 @@ export function useKeycardOperation<T>(): UseKeycardOperation<T> {
     result,
     pinError,
     pinBlocked,
+    requiredCardKey: boundCardKey,
     pairingPasswordError,
     execute,
     submitPin,

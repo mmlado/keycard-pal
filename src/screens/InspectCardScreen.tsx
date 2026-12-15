@@ -27,6 +27,7 @@ import { useKeycardScreen } from '@/hooks/useKeycardScreen';
 
 import {
   describeInspection,
+  type CardFacts,
   type InspectionAction,
   type InspectionActionId,
 } from '@/utils/cardInspection';
@@ -43,13 +44,28 @@ export default function InspectCardScreen({
   const {
     phase: identityPhase,
     result: identity,
+    pinBlocked: identityBlocked,
     start: startIdentity,
     reset: resetIdentity,
   } = readIdentity;
 
   // State, not the step's phase: Apple's Cancel idles the step before its cancel is counted.
-  const [pinStepStarted, setPinStepStarted] = useState(false);
-  const identityTapping = pinStepStarted && identityPhase !== 'done';
+  const [identityRequested, setIdentityRequested] = useState(false);
+  const identityTapping = identityRequested && identityPhase !== 'done';
+
+  // The step moves the card's counters; what the read it started on said stays stale until a new read replaces it.
+  const [step, setStep] = useState<{
+    facts: CardFacts;
+    blocked: boolean;
+  } | null>(null);
+  const pinStepStarted = step !== null && step.facts === facts;
+
+  // Cancel clears the runner's flag, so the outcome is kept here.
+  useEffect(() => {
+    if (identityBlocked) {
+      setStep(current => current && { ...current, blocked: true });
+    }
+  }, [identityBlocked]);
 
   const { sheet } = useKeycardScreen({
     keycard: inspect,
@@ -70,10 +86,16 @@ export default function InspectCardScreen({
     start();
   }, [start]);
 
-  const view = useMemo(
-    () => (facts ? describeInspection(facts, identity, pinStepStarted) : null),
-    [facts, identity, pinStepStarted],
-  );
+  const view = useMemo(() => {
+    if (!facts) {
+      return null;
+    }
+    const shown =
+      pinStepStarted && step?.blocked
+        ? { ...facts, pinAttemptsLeft: 0 }
+        : facts;
+    return describeInspection(shown, identity, pinStepStarted);
+  }, [facts, identity, pinStepStarted, step]);
 
   const handleAction = useCallback(
     (id: InspectionActionId) => {
@@ -86,7 +108,10 @@ export default function InspectCardScreen({
           navigation.navigate('KeyPairMenu');
           return;
         case 'check-identity':
-          setPinStepStarted(true);
+          if (facts) {
+            setStep({ facts, blocked: false });
+          }
+          setIdentityRequested(true);
           startIdentity();
           return;
         case 'unblock-pin':
@@ -98,7 +123,7 @@ export default function InspectCardScreen({
         case 'read-another':
           // The name and fingerprint belong to the card before this one.
           resetIdentity();
-          setPinStepStarted(false);
+          setIdentityRequested(false);
           start();
           return;
       }

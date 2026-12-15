@@ -312,6 +312,16 @@ describe('describeInspection', () => {
       expect(after.rows.map(r => r.id)).not.toContain('pin-attempts');
     });
 
+    it('drops the free pairing slots once the PIN step has started, since it may pair', () => {
+      const facts = inspected(v3Select(0x0301, { keyUID: filler(32) }), READS);
+      expect(describeInspection(facts, null).rows.map(r => r.id)).toContain(
+        'pairing-slots',
+      );
+      expect(
+        describeInspection(facts, null, true).rows.map(r => r.id),
+      ).not.toContain('pairing-slots');
+    });
+
     it('keeps the other rows once the PIN step has started', () => {
       const facts = inspected(
         v4Select(0x0400, {

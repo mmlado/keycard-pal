@@ -186,6 +186,20 @@ describe('NFCBottomSheet — Android sheet', () => {
       expect(mockNavigate).toHaveBeenCalledWith('UnblockPin');
     });
 
+    it('binds the unblock screen to the card the operation is bound to', () => {
+      renderSheet(
+        makeNfc('error', {
+          pinBlocked: true,
+          requiredCardKey: 'abcd',
+          retry: jest.fn(),
+        }),
+      );
+      fireEvent.press(screen.getByText('Unblock PIN'));
+      expect(mockNavigate).toHaveBeenCalledWith('UnblockPin', {
+        cardKey: 'abcd',
+      });
+    });
+
     it('still cancels when the navigator is not ready, and goes nowhere', () => {
       mockNavigationReady = false;
       try {

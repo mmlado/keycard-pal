@@ -117,12 +117,14 @@ function identityTap(
   phase = 'idle',
   result: { name: string; fingerprint: number } | null = null,
   userCancels = 0,
+  pinBlocked = false,
 ) {
   return {
     phase,
     status: '',
     cardPresence: 'waiting',
     userCancels,
+    pinBlocked,
     result,
     start: mockStartIdentity,
     retry: jest.fn(),
@@ -528,11 +530,61 @@ describe('InspectCardScreen', () => {
       expect(screen.queryByText(/wrong PIN blocks/)).toBeNull();
     });
 
-    it('shows them again for the next card', () => {
-      renderScreen({ inspect: inspectTap('done', ONE_ATTEMPT()) });
+    // A cancelled or failed new read leaves the old facts on screen.
+    it('keeps the counters hidden after Read another Keycard until a new read replaces the facts', () => {
+      const first = ONE_ATTEMPT();
+      const view = renderScreen({ inspect: inspectTap('done', first) });
       fireEvent.press(screen.getByText('Check fingerprint and name'));
       fireEvent.press(screen.getByText('Read another Keycard'));
+      expect(screen.queryByTestId('inspect-row-pin-attempts')).toBeNull();
+      expect(screen.queryByText(/wrong PIN blocks/)).toBeNull();
+
+      rerenderWith(view, { inspect: inspectTap('done', ONE_ATTEMPT()) });
       expect(screen.getByTestId('inspect-row-pin-attempts')).toBeTruthy();
+      expect(screen.getByText(/wrong PIN blocks/)).toBeTruthy();
+    });
+
+    it('hides the free pairing slots once the step has started, and shows them again for the next card', () => {
+      const first = HAS_KEY();
+      const view = renderScreen({ inspect: inspectTap('done', first) });
+      expect(screen.getByTestId('inspect-row-pairing-slots')).toBeTruthy();
+
+      fireEvent.press(screen.getByText('Check fingerprint and name'));
+      expect(screen.queryByTestId('inspect-row-pairing-slots')).toBeNull();
+
+      rerenderWith(view, { inspect: inspectTap('done', HAS_KEY()) });
+      expect(screen.getByTestId('inspect-row-pairing-slots')).toBeTruthy();
+    });
+
+    // Cancel clears the runner's flag, so the screen has to keep the outcome.
+    it('offers Unblock PIN, bound to the card, after the step blocked it and was cancelled', () => {
+      const read = ONE_ATTEMPT();
+      const view = renderScreen({ inspect: inspectTap('done', read) });
+      fireEvent.press(screen.getByText('Check fingerprint and name'));
+      rerenderWith(view, {
+        inspect: inspectTap('done', read),
+        identity: identityTap('error', null, 0, true),
+      });
+      rerenderWith(view, {
+        inspect: inspectTap('done', read),
+        identity: identityTap('idle'),
+      });
+
+      expect(screen.getByText("This Keycard's PIN is blocked.")).toBeTruthy();
+      expect(screen.queryByText('Check fingerprint and name')).toBeNull();
+      fireEvent.press(screen.getByText('Unblock PIN'));
+      expect(navigation.navigate).toHaveBeenCalledWith('UnblockPin', {
+        cardKey: read.cardKey,
+      });
+    });
+
+    it("does not read a block from before the step as the step's", () => {
+      const read = HAS_KEY();
+      renderScreen({
+        inspect: inspectTap('done', read),
+        identity: identityTap('error', null, 0, true),
+      });
+      expect(screen.getByText('Check fingerprint and name')).toBeTruthy();
     });
 
     it("binds the PIN step to the inspected card's key", () => {

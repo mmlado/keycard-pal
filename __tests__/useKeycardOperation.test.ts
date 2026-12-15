@@ -909,6 +909,17 @@ describe('useKeycardOperation', () => {
       expect(op).not.toHaveBeenCalled();
     });
 
+    it('hands the key to the sheet so the unblock flow can be bound to it', async () => {
+      useCard(OTHER);
+      const { result } = await tapWithPin();
+      expect(result.current.requiredCardKey).toBe(expectedKey);
+
+      await act(async () => {
+        result.current.execute(jest.fn(), { requiresMasterKey: false });
+      });
+      expect(result.current.requiredCardKey).toBeUndefined();
+    });
+
     it('runs on the expected card', async () => {
       useCard(EXPECTED);
       const { result, op } = await tapWithPin();
