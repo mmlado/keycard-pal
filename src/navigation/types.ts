@@ -46,11 +46,13 @@ export type RootStackParamList = {
   Dashboard: { toast?: string } | undefined;
   WalletConnectPairing: { uri: string };
   KeycardMenu: undefined;
+  InspectCard: undefined;
   SetCardName: undefined;
   InitCard: undefined;
   SecretsMenu: undefined;
   ChangeSecret: { secretType: SecretType };
-  UnblockPin: undefined;
+  // Launched from a card inspection, it takes only the card that was inspected.
+  UnblockPin: { cardKey?: string } | undefined;
   QRScanner: undefined;
   TransactionDetail: { result: ScanResult; wcContext?: WCContext };
   Keycard: KeycardParams;
@@ -64,7 +66,8 @@ export type RootStackParamList = {
   SeedXor: { mode: 'import' | 'verify' };
   Bip85Menu: undefined;
   Bip85: { format: Bip85Format };
-  FactoryReset: undefined;
+  // `lee`: no recovery phrase can restore the key, so the screen cannot ask for a backup.
+  FactoryReset: { cardKey?: string; lee?: boolean } | undefined;
   DeveloperCardsMenu: undefined;
   LockInstalls: undefined;
   UnlockInstalls: undefined;
@@ -113,6 +116,11 @@ export type InitCardScreenProps = NativeStackScreenProps<
 export type KeycardMenuScreenProps = NativeStackScreenProps<
   RootStackParamList,
   'KeycardMenu'
+>;
+
+export type InspectCardScreenProps = NativeStackScreenProps<
+  RootStackParamList,
+  'InspectCard'
 >;
 
 export type SetCardNameScreenProps = NativeStackScreenProps<

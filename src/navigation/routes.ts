@@ -13,6 +13,7 @@ import ExportKeyScreen from '../screens/ExportKeyScreen';
 import FactoryResetScreen from '../screens/FactoryResetScreen';
 import HowItWorksScreen from '../screens/HowItWorksScreen';
 import InitCardScreen from '../screens/InitCardScreen';
+import InspectCardScreen from '../screens/InspectCardScreen';
 import KeycardMenuScreen from '../screens/KeycardMenuScreen';
 import KeycardScreen from '../screens/KeycardScreen';
 import LicenseDetailScreen from '../screens/LicenseDetailScreen';
@@ -85,6 +86,11 @@ export const routes: Route[] = [
     name: 'KeycardMenu',
     component: KeycardMenuScreen,
     options: { ...defaultHeaderOptions, title: 'Keycard' },
+  },
+  {
+    name: 'InspectCard',
+    component: InspectCardScreen,
+    options: defaultHeaderOptions,
   },
   {
     name: 'InitCard',

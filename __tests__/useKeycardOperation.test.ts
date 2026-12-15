@@ -8,7 +8,6 @@ import { loadPairing } from '../src/storage/pairingStorage';
 
 import {
   CARD_HAS_KEY_STATUS,
-  DIFFERENT_CARD_STATUS,
   LEE_MODE_STATUS,
   NOT_GENUINE_STATUS,
   PAIRING_PASSWORD_NEEDED_STATUS,
@@ -21,6 +20,7 @@ import { NOTHING_TO_SEND_STATUS } from '../src/hooks/keycard/useNFCOperation';
 
 import { getCardKey } from '../src/utils/cardIdentity';
 import { checkGenuine } from '../src/utils/genuineCheck';
+import { DIFFERENT_CARD_STATUS } from '../src/utils/keycardErrors';
 
 import {
   cancelSheet,
@@ -35,7 +35,12 @@ import {
   tapCard,
   timeOut,
 } from './fakeCard.testUtils';
-import { filler, v3Select, v4Select } from './selectResponse.testUtils';
+import {
+  blankV3Select,
+  filler,
+  v3Select,
+  v4Select,
+} from './selectResponse.testUtils';
 
 // ---------------------------------------------------------------------------
 // The fake card
@@ -894,6 +899,25 @@ describe('useKeycardOperation', () => {
       });
       expect(cmdSet.verifyPIN).toHaveBeenCalledWith('123456');
       expect(op).toHaveBeenCalledTimes(1);
+    });
+
+    it('calls a blank card a different card, not an uninitialized one', async () => {
+      const cmdSet = useCard(blankV3Select());
+      const { result, op } = await tapWithPin();
+      expect(result.current.status).toBe(DIFFERENT_CARD_STATUS);
+      expect(cmdSet.verifyPIN).not.toHaveBeenCalled();
+      expect(op).not.toHaveBeenCalled();
+    });
+
+    it('hands the key to the sheet so the unblock flow can be bound to it', async () => {
+      useCard(OTHER);
+      const { result } = await tapWithPin();
+      expect(result.current.requiredCardKey).toBe(expectedKey);
+
+      await act(async () => {
+        result.current.execute(jest.fn(), { requiresMasterKey: false });
+      });
+      expect(result.current.requiredCardKey).toBeUndefined();
     });
 
     it('runs on the expected card', async () => {

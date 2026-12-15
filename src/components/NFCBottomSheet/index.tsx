@@ -48,6 +48,8 @@ export type NFCOperation = {
   pinError?: string | null;
   /** The error is a blocked PIN, so it offers the unblock flow instead of a retry. */
   pinBlocked?: boolean;
+  /** The card the operation is bound to; the unblock flow is bound to it as well. */
+  requiredCardKey?: string;
   submitPin?: (pin: string) => void;
   pairingPasswordError?: string | null;
   submitPairingPassword?: (password: string) => void;
@@ -79,6 +81,7 @@ export default function NFCBottomSheet({
     cardFingerprint,
     pinError,
     pinBlocked,
+    requiredCardKey,
     submitPin,
     pairingPasswordError,
     submitPairingPassword,
@@ -105,13 +108,18 @@ export default function NFCBottomSheet({
       ? handleBuyKeycard
       : undefined;
 
-  // Leaves the way Cancel does, then opens the flow the error points at.
+  // Leaves the way Cancel does, then opens the flow the error points at, on the same card.
   const handleUnblockPin = useCallback(() => {
     onCancel();
-    if (navigationRef.isReady()) {
+    if (!navigationRef.isReady()) {
+      return;
+    }
+    if (requiredCardKey) {
+      navigationRef.navigate('UnblockPin', { cardKey: requiredCardKey });
+    } else {
       navigationRef.navigate('UnblockPin');
     }
-  }, [onCancel]);
+  }, [onCancel, requiredCardKey]);
   const onUnblockPin = pinBlocked ? handleUnblockPin : undefined;
 
   const showPinPad = phase === 'pin_entry';

@@ -20,7 +20,11 @@ import { cardGeneration, secureChannelVersion } from '@/utils/cardGeneration';
 import { getCardKey } from '@/utils/cardIdentity';
 import { pubKeyFingerprint } from '@/utils/cryptoAccount';
 import { checkGenuine } from '@/utils/genuineCheck';
-import { attemptsLeft, isTagLostError } from '@/utils/keycardErrors';
+import {
+  attemptsLeft,
+  DIFFERENT_CARD_STATUS,
+  isTagLostError,
+} from '@/utils/keycardErrors';
 import { displayKeycardName, parseKeycardName } from '@/utils/keycardName';
 import { useCertificateApprovals } from './useCertificateApprovals';
 import {
@@ -83,6 +87,8 @@ export interface UseKeycardOperation<T> {
   pinError: string | null;
   /** The card has no PIN attempts left; the error offers the unblock flow. */
   pinBlocked: boolean;
+  /** The card this operation is bound to, so the unblock flow can be bound to it too. */
+  requiredCardKey?: string;
   pairingPasswordError: string | null;
   /** `release` runs once the runner drops the operation. */
   execute: (
@@ -103,8 +109,6 @@ export interface UseKeycardOperation<T> {
 export const PAIRING_PASSWORD_NEEDED_STATUS =
   'This Keycard needs its pairing password.';
 export const NOT_GENUINE_STATUS = 'This Keycard may not be genuine.';
-export const DIFFERENT_CARD_STATUS =
-  'This is a different Keycard. Tap the same one as before.';
 export const PIN_BLOCKED_STATUS =
   "This Keycard's PIN is blocked. Unblock it with your PUK.";
 export const CARD_HAS_KEY_STATUS =
@@ -116,6 +120,7 @@ export function useKeycardOperation<T>(): UseKeycardOperation<T> {
   const [waitingForPin, setWaitingForPin] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinBlocked, setPinBlocked] = useState(false);
+  const [boundCardKey, setBoundCardKey] = useState<string | undefined>();
   const [cardName, setCardName] = useState<string | null>(null);
   const [cardFingerprint, setCardFingerprint] = useState<number | null>(null);
 
@@ -441,15 +446,15 @@ export function useKeycardOperation<T>(): UseKeycardOperation<T> {
 
       // A blank card without a certificate has no card key; one with a certificate says so in its status.
       const cardKey = getCardKey(appInfo);
-      if (cardKey === null || !appInfo.initializedCard) {
-        throw new Error(
-          'This Keycard is not initialized. Initialize it first.',
-        );
-      }
       // Before pairing and the PIN, which belong to the expected card; the PIN is kept for it.
       const requiredCardKey = requiresCardKeyRef.current;
       if (requiredCardKey && cardKey !== requiredCardKey) {
         throw new Error(DIFFERENT_CARD_STATUS);
+      }
+      if (cardKey === null || !appInfo.initializedCard) {
+        throw new Error(
+          'This Keycard is not initialized. Initialize it first.',
+        );
       }
       const hasCertificate = secureChannelVersion(appInfo) === 'v2';
       console.log(
@@ -564,6 +569,7 @@ export function useKeycardOperation<T>(): UseKeycardOperation<T> {
       refusesLeeModeRef.current = options.refusesLeeMode ?? false;
       requiresRouteRef.current = options.requiresRoute;
       requiresCardKeyRef.current = options.requiresCardKey;
+      setBoundCardKey(options.requiresCardKey);
       retryOnTagLossRef.current = options.retryOnTagLoss ?? false;
       successMessageRef.current = options.successMessage;
       operationRunningRef.current = false;
@@ -683,6 +689,7 @@ export function useKeycardOperation<T>(): UseKeycardOperation<T> {
     result,
     pinError,
     pinBlocked,
+    requiredCardKey: boundCardKey,
     pairingPasswordError,
     execute,
     submitPin,
