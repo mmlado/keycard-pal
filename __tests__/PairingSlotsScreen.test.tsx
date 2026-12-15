@@ -109,6 +109,7 @@ jest.mock('../src/hooks/keycard/usePairingSlots', () => ({
 
 const navigation = {
   goBack: jest.fn(),
+  isFocused: jest.fn(() => true),
   addListener: jest.fn(() => jest.fn()),
   setOptions: jest.fn(),
 } as any;

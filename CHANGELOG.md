@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - A release build takes no WalletConnect Project ID from the build environment, so the App Store app, like the Android apps, uses WalletConnect only with your own Reown Project ID from Settings
+- A WalletConnect review opened over a half-filled form closes on the first Reject and after signing
 
 ## [1.19.0] - 2026-12-11
 

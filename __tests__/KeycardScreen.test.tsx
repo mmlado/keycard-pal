@@ -92,6 +92,7 @@ jest.mock('../src/hooks/useWalletConnectSession.online', () => ({
 
 const navigation = {
   goBack: jest.fn(),
+  isFocused: jest.fn(() => true),
   // The session is torn down on beforeRemove.
   addListener: jest.fn(() => jest.fn()),
   reset: jest.fn(),

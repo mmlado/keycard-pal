@@ -82,10 +82,6 @@ export default function SeedXorScreen({
   }, []);
 
   const stepBack = useCallback(() => {
-    // The reset of a review opened above removes this screen too, and is no back step.
-    if (!navigation.isFocused()) {
-      return false;
-    }
     // The fingerprint and the key must come from the parts still entered.
     if (preparing) {
       return true;
@@ -111,7 +107,7 @@ export default function SeedXorScreen({
     setParts(parts.slice(0, -1));
     setStep('entry');
     return true;
-  }, [editPart, navigation, parts, preparing, scanning, step]);
+  }, [editPart, parts, preparing, scanning, step]);
 
   const { leave, sheet } = useKeycardScreen({
     keycard,
