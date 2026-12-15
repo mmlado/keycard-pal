@@ -107,6 +107,7 @@ describe('KeycardMenuScreen', () => {
 
   it('renders the requested submenu items', () => {
     renderScreen();
+    expect(screen.getByText("What's on this Keycard?")).toBeTruthy();
     expect(screen.getByText('Initialize')).toBeTruthy();
     expect(screen.getByText('Key pair')).toBeTruthy();
     expect(screen.getByText('Derive with BIP85')).toBeTruthy();
@@ -118,20 +119,27 @@ describe('KeycardMenuScreen', () => {
 
   it('shows a leading icon on every row', () => {
     renderScreen();
-    for (const index of [0, 1, 2, 3, 4, 5, 6]) {
+    for (const index of [0, 1, 2, 3, 4, 5, 6, 7]) {
       expect(screen.getByTestId(`menu-icon-${index}`)).toBeTruthy();
     }
   });
 
   it('shows the NFC indicator only for direct NFC actions', () => {
     renderScreen();
-    expect(screen.getByTestId('menu-nfc-indicator-0')).toBeTruthy();
-    expect(screen.queryByTestId('menu-nfc-indicator-1')).toBeNull();
-    expect(screen.queryByTestId('menu-nfc-indicator-2')).toBeNull();
-    expect(screen.queryByTestId('menu-nfc-indicator-3')).toBeNull();
-    expect(screen.queryByTestId('menu-nfc-indicator-4')).toBeNull();
-    expect(screen.getByTestId('menu-nfc-indicator-5')).toBeTruthy();
-    expect(screen.queryByTestId('menu-nfc-indicator-6')).toBeNull();
+    const marked = [0, 1, 2, 3, 4, 5, 6, 7].filter(
+      index => screen.queryByTestId(`menu-nfc-indicator-${index}`) !== null,
+    );
+    // What's on this Keycard?, Initialize and Manage pairing slots.
+    expect(marked).toEqual([0, 1, 6]);
+  });
+
+  it('puts the inspection first, since it is the step for a card the user is unsure of', () => {
+    renderScreen();
+    const labels = screen
+      .getAllByText(/./)
+      .map(node => node.props.children)
+      .filter(text => typeof text === 'string');
+    expect(labels[0]).toBe("What's on this Keycard?");
   });
 
   it('renders the NFC indicator with the primary accent color', () => {
@@ -144,6 +152,7 @@ describe('KeycardMenuScreen', () => {
   it('navigates to the expected screens', () => {
     renderScreen();
     for (const [label, destination] of [
+      ["What's on this Keycard?", 'InspectCard'],
       ['Initialize', 'InitCard'],
       ['Key pair', 'KeyPairMenu'],
       ['Derive with BIP85', 'Bip85Menu'],
@@ -155,6 +164,18 @@ describe('KeycardMenuScreen', () => {
       fireEvent.press(screen.getByText(label));
       expect(navigation.navigate).toHaveBeenCalledWith(destination);
     }
+  });
+
+  // It reads whatever card is tapped, so it never depends on the Keycards in use.
+  describe('inspection entry', () => {
+    it.each([[['3.1']], [['4.0']]] as const)(
+      'stays when %j is ticked',
+      generations => {
+        mockGenerationsInUse = [...generations];
+        renderScreen();
+        expect(screen.getByText("What's on this Keycard?")).toBeTruthy();
+      },
+    );
   });
 
   // The entry stays for anyone who ticked a card that has pairing slots.

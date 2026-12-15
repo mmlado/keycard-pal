@@ -96,6 +96,17 @@ describe('useUnblockPin', () => {
     });
   });
 
+  // A PUK attempt spent on another card is gone for good.
+  it('binds the tap to the card the user inspected', () => {
+    renderHook(() => useUnblockPin('abcd'));
+    expect(capturedOptions).toMatchObject({ requiresCardKey: 'abcd' });
+  });
+
+  it('binds the tap to no card when opened from the menu', () => {
+    renderHook(() => useUnblockPin());
+    expect(capturedOptions?.requiresCardKey).toBeUndefined();
+  });
+
   // UNBLOCK PIN spends a PUK attempt before the response is read (ADR-0007).
   it('never retries on tag loss', () => {
     renderHook(() => useUnblockPin());

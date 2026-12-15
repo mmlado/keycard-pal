@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icons } from '@/assets/icons';
+import { INSPECT_CARD_TITLE } from '@/constants/cardInspection';
 import { DashboardAction, KeycardMenuScreenProps } from '@/navigation/types';
 import theme from '@/theme';
 
@@ -23,6 +24,12 @@ export default function KeycardMenuScreen({
   const insets = useSafeAreaInsets();
   const { preferences } = usePreferences();
   const entries: EntryListItem[] = [
+    {
+      label: INSPECT_CARD_TITLE,
+      icon: Icons.cardInspect,
+      requiresNfc: true,
+      onPress: () => navigation.navigate('InspectCard'),
+    },
     {
       label: 'Initialize',
       icon: Icons.cardInit,

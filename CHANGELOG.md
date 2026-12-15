@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- What's on this Keycard? in the Keycard menu shows what a card reports without its PIN, then offers the step that fits: initialize, set up a key pair, unblock the PIN, factory reset, or check the fingerprint and name
+
 ### Changed
 
 - A clear-signing summary sentence is shown however long the descriptor's own wording is; only the values it fills in are limited to 200 characters

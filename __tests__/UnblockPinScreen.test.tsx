@@ -47,18 +47,23 @@ const mockStart = jest.fn();
 const mockCancel = jest.fn();
 let mockHook: { phase: string; pukError: string | null };
 
+const mockUseUnblockPin = jest.fn();
+
 jest.mock('../src/hooks/keycard/useUnblockPin', () => ({
-  useUnblockPin: () => ({
-    phase: mockHook.phase,
-    status: '',
-    result: null,
-    pinError: null,
-    pukError: mockHook.pukError,
-    successMessage: 'PIN unblocked',
-    start: mockStart,
-    cancel: mockCancel,
-    reset: jest.fn(),
-  }),
+  useUnblockPin: (...args: unknown[]) => {
+    mockUseUnblockPin(...args);
+    return {
+      phase: mockHook.phase,
+      status: '',
+      result: null,
+      pinError: null,
+      pukError: mockHook.pukError,
+      successMessage: 'PIN unblocked',
+      start: mockStart,
+      cancel: mockCancel,
+      reset: jest.fn(),
+    };
+  },
 }));
 
 // ---------------------------------------------------------------------------
@@ -74,10 +79,14 @@ const navigation = {
 
 const route = { key: 'UnblockPin', name: 'UnblockPin' } as any;
 
-async function renderScreen(phase = 'idle', pukError: string | null = null) {
+async function renderScreen(
+  phase = 'idle',
+  pukError: string | null = null,
+  params?: object,
+) {
   mockHook = { phase, pukError };
   const result = render(
-    <UnblockPinScreen navigation={navigation} route={route} />,
+    <UnblockPinScreen navigation={navigation} route={{ ...route, params }} />,
   );
   await act(async () => {});
   return result;
@@ -152,6 +161,20 @@ describe('UnblockPinScreen', () => {
 
   afterEach(() => {
     backSpy.mockRestore();
+  });
+
+  describe('launched from a card inspection', () => {
+    beforeEach(() => mockUseUnblockPin.mockClear());
+
+    it('hands the inspected card to the unblock', async () => {
+      await renderScreen('idle', null, { cardKey: 'abcd' });
+      expect(mockUseUnblockPin).toHaveBeenCalledWith('abcd');
+    });
+
+    it('takes whichever card is tapped when opened from the menu', async () => {
+      await renderScreen();
+      expect(mockUseUnblockPin).toHaveBeenCalledWith(undefined);
+    });
   });
 
   // The new PIN comes first, the way every secret change asks for the new

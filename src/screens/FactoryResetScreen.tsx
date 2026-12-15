@@ -3,6 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  LEE_RESET_CONFIRMATION,
+  LEE_RESET_DESCRIPTION,
+} from '@/constants/cardInspection';
 import { FactoryResetSreenProps } from '@/navigation/types';
 import theme from '@/theme';
 
@@ -14,11 +18,13 @@ import { useKeycardScreen } from '@/hooks/useKeycardScreen';
 
 export default function FactoryResetScreen({
   navigation,
+  route,
 }: FactoryResetSreenProps) {
   const insets = useSafeAreaInsets();
   const [checked, setChecked] = useState(false);
+  const { cardKey, lee } = route.params ?? {};
 
-  const keycard = useFactoryReset();
+  const keycard = useFactoryReset(cardKey);
   const { phase, start } = keycard;
 
   const { sheet } = useKeycardScreen({
@@ -42,8 +48,9 @@ export default function FactoryResetScreen({
               Factory reset will permanently erase the keypair on your Keycard.
             </Text>
             <Text style={styles.description}>
-              Ensure that you have backed up your recovery phrase before
-              proceeding.
+              {lee
+                ? LEE_RESET_DESCRIPTION
+                : 'Ensure that you have backed up your recovery phrase before proceeding.'}
             </Text>
           </View>
 
@@ -58,8 +65,9 @@ export default function FactoryResetScreen({
                 {checked && <View style={styles.checkboxInner} />}
               </View>
               <Text style={styles.checkboxLabel}>
-                I have a backup of the recovery phrase associated with this
-                Keycard and would like to factory reset it.
+                {lee
+                  ? LEE_RESET_CONFIRMATION
+                  : 'I have a backup of the recovery phrase associated with this Keycard and would like to factory reset it.'}
               </Text>
             </Pressable>
 
