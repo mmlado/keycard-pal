@@ -27,7 +27,6 @@ import NFCError from './NFCError';
 import NFCSheet from './NFCSheet';
 import PairingPasswordEntry from './PairingPasswordEntry';
 
-/** Slide distance for the PIN pad, matching the Modal's old slide-up. */
 const PIN_SLIDE_DISTANCE = Dimensions.get('window').height;
 
 export type NFCVariant =
@@ -61,9 +60,9 @@ export type NFCOperation = {
 type Props = {
   nfc: NFCOperation;
   onCancel: () => void;
-  /** Show success variant when phase is 'done' (e.g. for screens that navigate away after a delay) */
+  /** The sheet shows its success state on done. */
   showOnDone?: boolean;
-  /** Leaves out the "Don't have a Keycard?" link, for a screen that already carries it (Settings). */
+  /** Leaves out the no-card exit link, for a screen that already carries it (Settings). */
   hideNoCardExit?: boolean;
 };
 
@@ -144,8 +143,7 @@ export default function NFCBottomSheet({
 
   useEffect(() => {
     if (showPinPad) {
-      // The pad is an overlay in the screen's own view tree, not a Modal, so a
-      // text field under it keeps focus and iOS keeps the keyboard up over the pad.
+      // The pad only overlays the screen, so a focused field would keep the iOS keyboard over it.
       Keyboard.dismiss();
       setPinMounted(true);
       Animated.timing(pinSlide, {
@@ -225,11 +223,7 @@ export default function NFCBottomSheet({
 
   return (
     <>
-      {/* Deliberately not a Modal: a Modal covers the navigator's own header,
-          which is why this used to paint a fake one with a fake back arrow.
-          Filling the screen's content area instead leaves the real header —
-          and with it the real back button, its iOS swipe-back gesture, and the
-          'Enter Keycard PIN' title useKeycardScreen already sets — in place. */}
+      {/* Not a Modal: one would cover the navigator's header, with its back, swipe-back and title. */}
       {pinMounted && (
         <Animated.View
           testID="pin-overlay"
@@ -276,7 +270,10 @@ export default function NFCBottomSheet({
             onCancel={onCancel}
           />
         ) : (
+          // Kept native: flattened until pointerEvents is "none", it would hand the sheet a new
+          // native parent on done, and Android crashes as the stack removes the screen.
           <View
+            collapsable={false}
             style={styles.overlay}
             pointerEvents={leavingWithoutSuccess ? 'none' : 'auto'}
           >

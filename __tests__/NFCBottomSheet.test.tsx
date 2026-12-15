@@ -360,6 +360,27 @@ describe('NFCBottomSheet — Android sheet', () => {
       expect(onCancel).not.toHaveBeenCalled();
     });
 
+    // Fabric would otherwise move the sheet to another native parent on done (#681).
+    it('keeps its backdrop a native view of its own, tapping and leaving', () => {
+      const backdrop = () => {
+        let node = screen.getByText('Cancel').parent;
+        while (node && node.props.pointerEvents === undefined) {
+          node = node.parent;
+        }
+        return node!.props;
+      };
+      const { rerender } = renderSheet(tapping);
+      expect(backdrop()).toMatchObject({
+        collapsable: false,
+        pointerEvents: 'auto',
+      });
+      rerender(<NFCBottomSheet nfc={done} onCancel={onCancel} />);
+      expect(backdrop()).toMatchObject({
+        collapsable: false,
+        pointerEvents: 'none',
+      });
+    });
+
     it('shows the success state when the screen asks for it', () => {
       const { rerender } = renderSheet(tapping, true);
       rerender(<NFCBottomSheet nfc={done} onCancel={onCancel} showOnDone />);
