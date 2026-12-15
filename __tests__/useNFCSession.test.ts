@@ -579,6 +579,66 @@ describe('useNFCSession', () => {
       expect(mockOnCardConnected).not.toHaveBeenCalled();
     });
 
+    // Both events inside one act: no render comes between them, as on a phone (#680).
+    describe('a card event right after the run ended', () => {
+      it('starts nothing on a second connect after a finished run', async () => {
+        const { result } = makeHook({ successMessage: 'Card read' });
+        await act(async () => {
+          result.current.startNFC();
+        });
+        await act(async () => {
+          await tapCard();
+          await tapCard();
+        });
+        expect(mockSelect).toHaveBeenCalledTimes(1);
+        expect(mockOnCardConnected).toHaveBeenCalledTimes(1);
+        expect(result.current.phase).toBe('done');
+        expect(result.current.status).toBe('Card read');
+      });
+
+      it('keeps the result when the card leaves after a finished run', async () => {
+        const { result } = makeHook({ successMessage: 'Card read' });
+        await act(async () => {
+          result.current.startNFC();
+        });
+        await act(async () => {
+          await tapCard();
+          loseCard();
+        });
+        expect(result.current.phase).toBe('done');
+        expect(result.current.status).toBe('Card read');
+        expect(result.current.cardPresence).toBe('connected');
+      });
+
+      it('keeps the error when the card leaves after a failed run', async () => {
+        const { result } = makeHook();
+        mockOnCardConnected.mockRejectedValueOnce(new Error('bad mac'));
+        await act(async () => {
+          result.current.startNFC();
+        });
+        await act(async () => {
+          await tapCard();
+          loseCard();
+        });
+        expect(result.current.phase).toBe('error');
+        expect(result.current.status).toBe('bad mac');
+      });
+
+      it('still retries on a connect after a failed run', async () => {
+        const { result } = makeHook();
+        mockOnCardConnected.mockRejectedValueOnce(new Error('bad mac'));
+        await act(async () => {
+          result.current.startNFC();
+        });
+        await act(async () => {
+          await tapCard();
+          await tapCard();
+        });
+        expect(mockOnCardConnected).toHaveBeenCalledTimes(2);
+        expect(result.current.phase).toBe('done');
+      });
+    });
+
     it('retries card connected when phase is error', async () => {
       const { result } = makeHook();
       mockOnCardConnected.mockRejectedValueOnce(new Error('fail'));
