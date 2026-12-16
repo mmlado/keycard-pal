@@ -428,6 +428,25 @@ describe('useNFCOperation', () => {
       expect(mockStartNFC).not.toHaveBeenCalled();
     });
 
+    // A card that bounces on the antenna connects again before the next render (#680).
+    it('is not asked for again by a second connect right after the operation succeeds', async () => {
+      const operation = jest.fn().mockResolvedValue('ok');
+      const { result } = renderWithInput(operation);
+      await act(async () => {
+        result.current.start('input');
+      });
+      await act(async () => {
+        await tapCard();
+        loseCard();
+        await tapCard();
+      });
+
+      expect(operation).toHaveBeenCalledTimes(1);
+      expect(result.current.phase).toBe('done');
+      expect(result.current.result).toBe('ok');
+      expect(mockStopNFCWithError).not.toHaveBeenCalled();
+    });
+
     it.each(['cancel', 'reset'] as const)('is gone after %s', async ending => {
       const { result } = renderWithInput(
         jest.fn().mockRejectedValue(new Error('refused')),
