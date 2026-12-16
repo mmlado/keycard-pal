@@ -80,7 +80,7 @@ export default function useNFCSession(
   onCardDisconnected: () => Promise<void>,
   options: UseNFCSessionOptions = {},
 ): UseNFCSessionOperation {
-  const [phase, setPhase] = useState<NFCSessionPhase>('idle');
+  const [phase, setPhaseState] = useState<NFCSessionPhase>('idle');
   const [status, setStatus] = useState('');
   const [cardPresence, setCardPresence] = useState<CardPresence>('waiting');
   const [userCancels, setUserCancels] = useState(0);
@@ -94,10 +94,12 @@ export default function useNFCSession(
   const successMessageRef = useRef(options.successMessage);
   successMessageRef.current = options.successMessage;
   const retryUnsafeRef = useRef(false);
-  const phaseRef = useRef(phase);
-  phaseRef.current = phase;
-  const disconnectedRef = useRef(false);
-  const realErrorRef = useRef(false);
+  // A card event can arrive before the next render, so it is judged by this and not by the state.
+  const phaseRef = useRef<NFCSessionPhase>('idle');
+  const setPhase = useCallback((next: NFCSessionPhase) => {
+    phaseRef.current = next;
+    setPhaseState(next);
+  }, []);
   const inFlightRef = useRef(false);
   /** A card connect that arrived while a previous run was still unwinding. */
   const pendingConnectRef = useRef(false);
@@ -138,14 +140,12 @@ export default function useNFCSession(
     RNKeycard.Core.stopNFC(message).catch(logStopFailure);
   }, []);
 
-  // Marked as a real error so a trailing disconnect event cannot overwrite the status.
   const failUnstableConnection = useCallback(() => {
     clearWatchdog();
-    realErrorRef.current = true;
     setStatus(STABILITY_ERROR_STATUS);
     setPhase('error');
     RNKeycard.Core.stopNFC(STABILITY_ERROR_STATUS, true).catch(logStopFailure);
-  }, [clearWatchdog]);
+  }, [clearWatchdog, setPhase]);
 
   // A tag loss while waiting keeps the session alive, within both bounds.
   const onTagLost = useCallback(() => {
@@ -178,19 +178,12 @@ export default function useNFCSession(
       pendingConnectRef.current = true;
       return;
     }
-    if (phaseRef.current === 'error') {
-      // User re-tapped after an error — reset stale error state and retry.
-      realErrorRef.current = false;
-      setPhase('nfc');
-    }
+    setPhase('nfc');
     console.log('[Keycard] Card connected');
-    // Always cleared, so a late disconnect event cannot swallow the next real error.
-    disconnectedRef.current = false;
     clearWatchdog();
     setCardPresence('connected');
     inFlightRef.current = true;
     const attempt = startAttemptRef.current;
-    // phaseRef is render-assigned and stale inside the finally below.
     let outcome: 'waiting' | 'done' | 'error' = 'waiting';
     // Before SELECT answers nothing can be replayed, so a loss is always waited for.
     let selected = false;
@@ -264,7 +257,6 @@ export default function useNFCSession(
         }
         // Replay is not safe here: surface the ambiguity.
         outcome = 'error';
-        realErrorRef.current = true;
         console.log('[Keycard] Tag lost mid-operation (no retry)');
         setStatus(AMBIGUOUS_LOSS_STATUS);
         setPhase('error');
@@ -274,7 +266,6 @@ export default function useNFCSession(
         return;
       }
       outcome = 'error';
-      realErrorRef.current = true;
       const msg = cardErrorMessage(e);
       console.log('[Keycard] Error:', e);
       setStatus(msg);
@@ -296,18 +287,18 @@ export default function useNFCSession(
     onTagLost,
     clearWatchdog,
     reportStatus,
+    setPhase,
     stopWithSuccess,
   ]);
 
   // Lets the finally above re-enter the latest handler.
   handleCardConnectedRef.current = handleCardConnected;
 
-  // Presence only. phaseRef still reads 'nfc' in the tick after a real error, hence realErrorRef.
+  // Presence only: the run itself fails from its own error.
   const handleCardDisconnected = useCallback(() => {
     console.log('[Keycard] Card disconnected');
     onCardDisconnected();
-    if (phaseRef.current !== 'nfc' || realErrorRef.current) return;
-    disconnectedRef.current = true;
+    if (phaseRef.current !== 'nfc') return;
     setCardPresence('lost');
     reportStatus(CARD_MOVED_STATUS);
   }, [onCardDisconnected, reportStatus]);
@@ -325,7 +316,7 @@ export default function useNFCSession(
         setStatus(`Failed to start NFC: ${msg}`);
         setPhase('error');
       });
-  }, []);
+  }, [setPhase]);
 
   useEffect(() => {
     const connectedSub = RNKeycard.Core.onKeycardConnected(handleCardConnected);
@@ -369,8 +360,8 @@ export default function useNFCSession(
       }
       if (phaseRef.current === 'nfc') {
         setStatus('Timed out — tap again');
+        setPhase('error');
       }
-      setPhase(prev => (prev === 'nfc' ? 'error' : prev));
     });
 
     return () => {
@@ -388,6 +379,7 @@ export default function useNFCSession(
     doStartNFC,
     clearWatchdog,
     clearIosRestartTimer,
+    setPhase,
   ]);
 
   // Back from NFC settings with NFC on: run onNFCAvailable, or restart the reader.
@@ -411,12 +403,10 @@ export default function useNFCSession(
         .catch(() => {});
     });
     return () => sub.remove();
-  }, [nfcDisabled, doStartNFC]);
+  }, [nfcDisabled, doStartNFC, setPhase]);
 
   const startNFC = useCallback(() => {
     const attempt = ++startAttemptRef.current;
-    disconnectedRef.current = false;
-    realErrorRef.current = false;
     inFlightRef.current = false;
     retryUnsafeRef.current = false;
     tagLossCountRef.current = 0;
@@ -447,7 +437,7 @@ export default function useNFCSession(
         setNfcDisabled(false);
         doStartNFC();
       });
-  }, [doStartNFC, clearWatchdog, clearIosRestartTimer]);
+  }, [doStartNFC, clearWatchdog, clearIosRestartTimer, setPhase]);
 
   const reset = useCallback(() => {
     startAttemptRef.current++;
@@ -461,7 +451,7 @@ export default function useNFCSession(
     setStatus('');
     setCardPresence('waiting');
     setNfcDisabled(false);
-  }, [clearWatchdog, clearIosRestartTimer]);
+  }, [clearWatchdog, clearIosRestartTimer, setPhase]);
 
   const openNFCSettings: (() => void) | undefined =
     nfcDisabled && Platform.OS === 'android'
