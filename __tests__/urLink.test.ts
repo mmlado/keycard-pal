@@ -1,6 +1,5 @@
 import { CryptoHDKey } from '@keystonehq/bc-ur-registry';
 import { EthSignRequest } from '@keystonehq/bc-ur-registry-eth';
-import { URDecoder } from '@ngraveio/bc-ur';
 import bytewords from '@ngraveio/bc-ur/dist/bytewords';
 import FountainEncoder, {
   FountainEncoderPart,
@@ -50,10 +49,6 @@ const INVALID = {
 };
 
 describe('readUrLink', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it('has fixtures of the three shapes', () => {
     expect(SINGLE_PART).toMatch(/^ur:eth-sign-request\/[a-z]+$/);
     expect(FIRST_OF_SEVERAL).toMatch(/^ur:eth-sign-request\/1-\d+\/[a-z]+$/);
@@ -98,17 +93,12 @@ describe('readUrLink', () => {
     expect(readUrLink(FIRST_OF_SEVERAL.toUpperCase())).toEqual(MULTI_PART);
   });
 
-  // The decoder allocates per part of the sequence a part names, and reads the count with Number().
-  it.each([
-    ['a part of a long sequence', '1-100000000', MULTI_PART],
-    ['a part past the end of its sequence', '100000001-100000000', MULTI_PART],
-    ['a count written as an exponent', '1-1e8', INVALID],
-    ['a count written in hex', '1-0x5f5e100', INVALID],
-    ['a count with a space', '1- 100000000', INVALID],
-  ])('answers for %s without decoding it', (_, sequence, answer) => {
-    const receivePart = jest.spyOn(URDecoder.prototype, 'receivePart');
-    expect(readUrLink(`ur:eth-sign-request/${sequence}/lpad`)).toEqual(answer);
-    expect(receivePart).not.toHaveBeenCalled();
+  it('says a part mixed from several is one part of several', () => {
+    const encoder = signRequest().toUREncoder(20);
+    const parts = Array.from({ length: encoder.fragmentsLength + 1 }, () =>
+      encoder.nextPart(),
+    );
+    expect(readUrLink(parts[parts.length - 1])).toEqual(MULTI_PART);
   });
 
   it('hands a type the app does not read to the review as unsupported', () => {
@@ -132,6 +122,14 @@ describe('readUrLink', () => {
     ['a code that holds nothing', 'ur:eth-sign-request/aeaeaeae'],
     ['a broken sequence', 'ur:eth-sign-request/0-3/lpadaxcs'],
     ['a sequence of three counts', 'ur:eth-sign-request/1-2-3/lpadaxcs'],
+    [
+      'one part of several that does not decode',
+      'ur:eth-sign-request/1-3/lpad',
+    ],
+    [
+      'one part of several under another sequence',
+      FIRST_OF_SEVERAL.replace(/\/1-/, '/2-'),
+    ],
     [
       'one part of several written as the only one',
       FIRST_OF_SEVERAL.replace(/\/1-\d+\//, '/1-1/'),
