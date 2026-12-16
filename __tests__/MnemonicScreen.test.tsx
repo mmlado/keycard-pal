@@ -613,6 +613,17 @@ describe('MnemonicScreen', () => {
       expect(screen.getByTestId('camera')).toBeTruthy();
     });
 
+    it('lets back leave the screen while no scanner is open', async () => {
+      renderScreen();
+      await act(async () => {});
+      const beforeRemove = navigation.addListener.mock.calls
+        .filter(([type]: [string]) => type === 'beforeRemove')
+        .pop()[1];
+      const preventDefault = jest.fn();
+      act(() => beforeRemove({ preventDefault }));
+      expect(preventDefault).not.toHaveBeenCalled();
+    });
+
     it('does not navigate anywhere on scan', async () => {
       renderScreen();
       await act(async () => {

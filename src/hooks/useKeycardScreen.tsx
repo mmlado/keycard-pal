@@ -19,6 +19,7 @@ export type KeycardScreenKeycard = NFCOperation & {
 
 export type KeycardScreenNavigation = {
   goBack(): void;
+  isFocused(): boolean;
   reset(state: {
     index: number;
     routes: { name: 'Dashboard'; params?: { toast?: string } }[];
@@ -58,7 +59,7 @@ export type UseKeycardScreenOptions = {
   leaveOnCancel?: () => void;
   /** The sheet shows its success state on done. */
   showOnDone?: boolean;
-  /** The sheet leaves out "Don't have a Keycard?". */
+  /** The sheet leaves out the no-card exit link. */
   hideNoCardExit?: boolean;
 };
 
@@ -162,12 +163,17 @@ export function useKeycardScreen(options: UseKeycardScreenOptions): {
       if (leavingRef.current) {
         return;
       }
+      // The reset of a screen opened above removes this one too, and is no back press.
+      const isBack = navigation.isFocused();
       if (keycardBusy()) {
         activeRef.current.cancel();
         // Like hardware back: a screen that stays on cancel needs a second back to leave.
-        if (optionsRef.current.stayOnCancel) {
+        if (isBack && optionsRef.current.stayOnCancel) {
           e.preventDefault();
         }
+        return;
+      }
+      if (!isBack) {
         return;
       }
       if (held()) {

@@ -50,8 +50,7 @@ export default function Bip85Screen({ navigation, route }: Bip85ScreenProps) {
     navigation,
     title: formatTitle,
     stepBack: () => {
-      // The SeedQR screen's Done removes this screen too, and is no back step.
-      if (phase !== 'done' || !navigation.isFocused()) {
+      if (phase !== 'done') {
         return false;
       }
       showForm();

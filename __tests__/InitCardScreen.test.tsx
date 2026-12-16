@@ -66,6 +66,7 @@ jest.mock('../src/hooks/keycard/useInitCard', () => ({
 
 const navigation = {
   goBack: jest.fn(),
+  isFocused: jest.fn(() => true),
   reset: jest.fn(),
   setOptions: jest.fn(),
   addListener: jest.fn(() => jest.fn()),
@@ -493,6 +494,21 @@ describe('InitCardScreen', () => {
       expect(navigation.setOptions).toHaveBeenCalledWith({
         title: 'Create a PIN',
       });
+    });
+
+    it('lets the reset of a review opened above remove it, on its confirm step', async () => {
+      await renderScreen();
+      await enterPin(0);
+      navigation.setOptions.mockClear();
+      navigation.isFocused.mockReturnValueOnce(false);
+      const event = { preventDefault: jest.fn() };
+
+      await act(async () => {
+        lastBeforeRemoveHandler()?.(event);
+      });
+
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(navigation.setOptions).not.toHaveBeenCalled();
     });
 
     it('returns from duress question to PIN confirmation before leaving', async () => {

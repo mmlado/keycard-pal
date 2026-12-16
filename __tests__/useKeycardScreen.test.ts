@@ -26,6 +26,7 @@ jest.mock('../src/navigation/useBlockNativeBack', () => ({
 function makeNavigation() {
   return {
     goBack: jest.fn(),
+    isFocused: () => true,
     reset: jest.fn(),
     setOptions: jest.fn(),
     addListener: jest.fn(() => jest.fn()),
@@ -48,7 +49,7 @@ function makeKeycard(phase: string, result: unknown = null) {
 // reset() and goBack() ask the beforeRemove listeners first, as React
 // Navigation does; a bare jest.fn() cannot catch a screen vetoing its own
 // departure. `left` records what went through.
-function makeNavigationThatAsksFirst() {
+function makeNavigationThatAsksFirst({ focused = true } = {}) {
   const listeners: ((e: { preventDefault: () => void }) => void)[] = [];
   const left = jest.fn();
   const ask = (state?: unknown) => {
@@ -65,6 +66,7 @@ function makeNavigationThatAsksFirst() {
   };
   const navigation = {
     goBack: jest.fn(() => ask()),
+    isFocused: () => focused,
     setOptions: jest.fn(),
     addListener: jest.fn((_type: string, listener: (e: any) => void) => {
       listeners.push(listener);
@@ -582,6 +584,63 @@ describe('back guard', () => {
     expect(back()).toBe(false);
     navigation.goBack();
     expect(left).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A WalletConnect review opens above any screen, and its Reject resets the stack (#683).
+describe('a reset from a screen opened above', () => {
+  const dashboard = { index: 0, routes: [{ name: 'Dashboard' }] };
+
+  it('goes through past a form that could step back, and leaves the form as it is', () => {
+    const { navigation, left } = makeNavigationThatAsksFirst({
+      focused: false,
+    });
+    const stepBack = stepGuard();
+    renderScreenHook({
+      keycard: makeKeycard('idle'),
+      navigation,
+      title: 'T',
+      stepBack,
+    });
+
+    navigation.reset(dashboard);
+
+    expect(left).toHaveBeenCalledWith(dashboard);
+    expect(stepBack).not.toHaveBeenCalled();
+  });
+
+  it.each(['nfc', 'pin_entry'])(
+    'goes through during %s on a screen that stays on cancel, and ends the tap',
+    phase => {
+      const { navigation, left } = makeNavigationThatAsksFirst({
+        focused: false,
+      });
+      const keycard = makeKeycard(phase);
+      renderScreenHook({ keycard, navigation, title: 'T', stayOnCancel: true });
+
+      navigation.reset(dashboard);
+
+      expect(keycard.cancel).toHaveBeenCalled();
+      expect(left).toHaveBeenCalledWith(dashboard);
+    },
+  );
+
+  it('goes through past a held result, which adds no toast of its own', () => {
+    const { navigation, left } = makeNavigationThatAsksFirst({
+      focused: false,
+    });
+    renderScreenHook({
+      keycard: { ...makeKeycard('done'), successMessage: 'Card initialized' },
+      navigation,
+      title: 'T',
+      done: {},
+      hold: true,
+    });
+
+    navigation.reset(dashboard);
+
+    expect(navigation.reset).toHaveBeenCalledTimes(1);
+    expect(left).toHaveBeenCalledWith(dashboard);
   });
 });
 

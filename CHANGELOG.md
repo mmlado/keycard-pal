@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The app no longer closes after the PIN when a recovery phrase, SLIP39 shares or a generated key pair is loaded onto the Keycard (Android)
 - A release build takes no WalletConnect Project ID from the build environment, so the App Store app, like the Android apps, uses WalletConnect only with your own Reown Project ID from Settings
+- A WalletConnect review opened over a half-filled form closes on the first Reject and after signing
 - A card the phone reports twice no longer opens "Nothing to send to the card" over a finished read
 
 ## [1.19.0] - 2026-12-11

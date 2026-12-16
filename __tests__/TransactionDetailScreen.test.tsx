@@ -14,6 +14,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 const mockNavigation = {
   goBack: jest.fn(),
+  isFocused: jest.fn(() => true),
   reset: jest.fn(),
   setOptions: jest.fn(),
   addListener: jest.fn(() => jest.fn()),
