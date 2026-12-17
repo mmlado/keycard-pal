@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A UR code that declares a huge size, scanned or opened as a `ur:` link, no longer freezes the app
 - The app no longer closes after the PIN when a recovery phrase, SLIP39 shares or a generated key pair is loaded onto the Keycard (Android)
 - A release build takes no WalletConnect Project ID from the build environment, so the App Store app, like the Android apps, uses WalletConnect only with your own Reown Project ID from Settings
 - A WalletConnect review opened over a half-filled form closes on the first Reject and after signing

@@ -19,25 +19,18 @@ export function readUrLink(url: string): UrLink | null {
     return null;
   }
 
-  // A part of several is never decoded: bc-ur allocates per part of the sequence it names.
-  const [, sequence, ...rest] = url.split('/');
-  if (rest.length === 1 && sequence !== '1-1') {
-    return /^[1-9]\d*-[1-9]\d*$/.test(sequence)
-      ? { kind: 'multi-part' }
-      : INVALID_UR;
-  }
-
   try {
     const decoder = new URDecoder();
-    if (
-      !decoder.receivePart(url) ||
-      decoder.isError() ||
-      !decoder.isComplete()
-    ) {
+    if (!decoder.receivePart(url) || decoder.isError()) {
       return INVALID_UR;
     }
-    const ur = decoder.resultUR();
-    return { kind: 'request', result: handleUR(ur.type, ur.cbor) };
+    if (decoder.isComplete()) {
+      const ur = decoder.resultUR();
+      return { kind: 'request', result: handleUR(ur.type, ur.cbor) };
+    }
+    return decoder.expectedPartCount() > 1
+      ? { kind: 'multi-part' }
+      : INVALID_UR;
   } catch {
     return INVALID_UR;
   }
