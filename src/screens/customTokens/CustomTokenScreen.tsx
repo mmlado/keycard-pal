@@ -145,7 +145,8 @@ export default function CustomTokenScreen({
   useEffect(
     () =>
       navigation.addListener('beforeRemove', event => {
-        if (confirmingRef.current) {
+        // The reset of a review opened above removes this screen too, and is no back press.
+        if (confirmingRef.current && navigation.isFocused()) {
           event.preventDefault();
           showConfirm(false);
         }

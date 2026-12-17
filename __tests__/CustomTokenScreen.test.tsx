@@ -45,6 +45,7 @@ let beforeRemove: Listener | null;
 
 const navigation = {
   goBack: jest.fn(),
+  isFocused: jest.fn(() => true),
   navigate: jest.fn(),
   replace: jest.fn(),
   setOptions: jest.fn(),
@@ -224,6 +225,16 @@ describe('CustomTokenScreen: editing', () => {
     expect(preventDefault).toHaveBeenCalled();
     expect(screen.queryByText('Delete FOO on Ethereum Mainnet?')).toBeNull();
     expect(mockDelete).not.toHaveBeenCalled();
+  });
+
+  it('does not hold up the reset of a review opened above the question', () => {
+    renderEdit();
+    fireEvent.press(screen.getByTestId('custom-token-delete'));
+    navigation.isFocused.mockReturnValueOnce(false);
+    const preventDefault = jest.fn();
+    act(() => beforeRemove?.({ preventDefault }));
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(screen.getByText('Delete FOO on Ethereum Mainnet?')).toBeTruthy();
   });
 
   it('keeps the token when the user says Keep', () => {

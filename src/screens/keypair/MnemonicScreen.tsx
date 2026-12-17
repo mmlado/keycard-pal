@@ -95,8 +95,7 @@ export default function MnemonicScreen({
     hold: verifyResult !== null,
     stayOnCancel: true,
     stepBack: () => {
-      // The reset of a review opened above removes this screen too, and is no back step.
-      if (!scanning || !navigation.isFocused()) {
+      if (!scanning) {
         return false;
       }
       setScanning(false);
