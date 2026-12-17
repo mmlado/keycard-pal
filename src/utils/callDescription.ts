@@ -88,6 +88,18 @@ function matchEntry(
     : { descriptor: null, rejected: true };
 }
 
+// ERC-721's transferFrom and approve share ERC-20's selectors; only an entry tells them apart.
+function isTokenCall(
+  decoded: DecodedCall | null,
+  descriptor: MatchedDescriptor | null,
+): boolean {
+  if (!decoded || !TOKEN_CALLS.includes(decoded.kind)) return false;
+  return (
+    !descriptor ||
+    descriptor.format.fields.some(field => field.format === 'tokenAmount')
+  );
+}
+
 function describe(
   request: CallRequest,
   format: Eip7730DisplayFormat | null,
@@ -100,12 +112,11 @@ function describe(
     : decoded && decoded.kind !== 'unknown-call'
     ? 'decoded'
     : 'raw';
-  const contractRow =
-    decoded && TOKEN_CALLS.includes(decoded.kind)
-      ? 'token-contract'
-      : request.depth === 0
-      ? 'to'
-      : 'contract';
+  const contractRow = isTokenCall(decoded, match.descriptor)
+    ? 'token-contract'
+    : request.depth === 0
+    ? 'to'
+    : 'contract';
   return { view, ...match, decoded, selector, contractRow };
 }
 

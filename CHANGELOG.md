@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A release build takes no WalletConnect Project ID from the build environment, so the App Store app, like the Android apps, uses WalletConnect only with your own Reown Project ID from Settings
 - A WalletConnect review opened over a half-filled form closes on the first Reject and after signing
 - A card the phone reports twice no longer opens "Nothing to send to the card" over a finished read
+- A clear-signing yes/no value shows its label when the descriptor writes its keys `True` and `False`
+- An NFT transfer or approval described by a clear-signing descriptor no longer shows the contract as a token contract with "Add token"
 
 ## [1.19.0] - 2026-12-11
 

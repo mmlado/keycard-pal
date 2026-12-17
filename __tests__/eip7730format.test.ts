@@ -44,7 +44,11 @@ const FORMAT: Eip7730DisplayFormat = {
   fields: [],
   metadata: {
     tokens: { '*': { decimals: 6, ticker: 'USDC' } },
-    enums: { orderType: { '0': 'BUY', '1': 'SELL' } },
+    enums: {
+      orderType: { '0': 'BUY', '1': 'SELL' },
+      rights: { True: 'Grant all', False: 'Deny all' },
+      side: { true: 'Long', True: 'Wrong', short: 'Short' },
+    },
   },
 };
 
@@ -166,6 +170,26 @@ describe('formatEip7730Field', () => {
       expect(formatEip7730Field(f, '', FORMAT, ctx()).text).toBe('');
       expect(formatEip7730Field(f, '  ', FORMAT, ctx()).text).toBe('  ');
       expect(formatEip7730Field(f, ' 1 ', FORMAT, ctx()).text).toBe(' 1 ');
+    });
+
+    it('names a bool by a True or False key, an exact key first', () => {
+      const rights = field('enum', { $ref: '$.metadata.enums.rights' });
+      const side = field('enum', { $ref: '$.metadata.enums.side' });
+      expect(formatEip7730Field(rights, 'true', FORMAT, ctx()).text).toBe(
+        'Grant all',
+      );
+      expect(formatEip7730Field(rights, 'false', FORMAT, ctx()).text).toBe(
+        'Deny all',
+      );
+      expect(formatEip7730Field(side, 'true', FORMAT, ctx()).text).toBe('Long');
+    });
+
+    it('matches any value but a bool exactly', () => {
+      const side = field('enum', { $ref: '$.metadata.enums.side' });
+      expect(formatEip7730Field(side, 'SHORT', FORMAT, ctx()).text).toBe(
+        'SHORT',
+      );
+      expect(formatEip7730Field(side, 'TRUE', FORMAT, ctx()).text).toBe('TRUE');
     });
 
     it('shows the value in decimal without a $ref or an enum to resolve it', () => {

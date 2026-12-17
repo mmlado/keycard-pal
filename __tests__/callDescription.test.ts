@@ -156,6 +156,23 @@ describe('describeCall', () => {
     expect(describe0({ depth: 1 }).contractRow).toBe('token-contract');
   });
 
+  it('names an NFT contract To or Contract when its entry has no token amount', () => {
+    // A bundled ERC-721 deployment, its token ID formatted nftName.
+    const nft = '0x0a5c44da5f71b884c16a195cec304f47ac0233cf';
+    const transferFrom = encode(
+      'transferFrom(address from, address to, uint256 tokenId)',
+      [SENDER, RECIPIENT, 7n],
+    );
+    expect(describe0({ contract: nft, data: transferFrom })).toMatchObject({
+      view: 'descriptor',
+      decoded: { kind: 'erc20-transferFrom' },
+      contractRow: 'to',
+    });
+    expect(
+      describe0({ contract: nft, data: transferFrom, depth: 1 }).contractRow,
+    ).toBe('contract');
+  });
+
   it('waits for an entry in a saved slice', async () => {
     jest.spyOn(eip7730Lookup, 'lookupCalldata').mockReturnValue(
       Promise.resolve({
