@@ -2865,6 +2865,8 @@
     "registry/usd8/testsv2/calldata-USD8Booster.tests.json#Burn 1 booster",
     "registry/usd8/testsv2/calldata-USD8Booster.tests.json#Burn boosters in batch",
     "registry/usd8/testsv2/calldata-USD8Booster.tests.json#Claim 1 booster",
+    "registry/usd8/testsv2/calldata-USD8Booster.tests.json#Grant operator rights over all boosters",
+    "registry/usd8/testsv2/calldata-USD8Booster.tests.json#Revoke operator rights over all boosters",
     "registry/usd8/testsv2/calldata-USD8Booster.tests.json#Send 1 booster",
     "registry/usd8/testsv2/calldata-USD8Booster.tests.json#Send boosters in batch",
     "registry/usd8/testsv2/eip712-ERC2612Permit.tests.json#Mainnet pool share: permit USD8-cp-wstETH spending",

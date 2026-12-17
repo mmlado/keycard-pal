@@ -1110,6 +1110,25 @@ describe('displayCallSection', () => {
     ]);
   });
 
+  it('puts no token rows above an NFT entry on a token selector', () => {
+    const nft = '0x0a5c44da5f71b884c16a195cec304f47ac0233cf';
+    expect(
+      section(
+        nft,
+        encode('transferFrom(address from, address to, uint256 tokenId)', [
+          UNKNOWN,
+          RECIPIENT,
+          7n,
+        ]),
+      ),
+    ).toEqual([
+      `= Transfer token 7 from ${UNKNOWN} to ${RECIPIENT}`,
+      `From: ${UNKNOWN}`,
+      `To: ${RECIPIENT}`,
+      'Artwork: 7',
+    ]);
+  });
+
   it("keeps the entry's own token contract row on any other call", () => {
     const signature = 'keycardPalPull(uint256 amount)';
     jest

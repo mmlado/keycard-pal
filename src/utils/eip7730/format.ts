@@ -18,6 +18,7 @@ import {
   interpolationParts,
   isDecimals,
   normalizeFieldPath,
+  own,
   type Eip7730DisplayFormat,
   type Eip7730Field,
 } from './zip';
@@ -315,9 +316,9 @@ function knownToken(
 ): TokenMetadata | null {
   const chainId = tokenChain(params, ctx);
   // An entry's own token metadata describes its own chain only.
-  const own =
+  const entryToken =
     chainId === ctx.chainId ? descriptorToken(format, address, ctx) : null;
-  return own ?? lookupToken(chainId, address);
+  return entryToken ?? lookupToken(chainId, address);
 }
 
 function resolveToken(
@@ -471,6 +472,21 @@ function formatDuration(value: string): string {
   return `${two(n / 3600n)}:${two((n % 3600n) / 60n)}:${two(n % 60n)}`;
 }
 
+function enumLabel(
+  labels: Record<string, string>,
+  value: string,
+  decimal: string,
+): string | undefined {
+  const exact = own(labels, value) ?? own(labels, decimal);
+  if (exact !== undefined || (value !== 'true' && value !== 'false')) {
+    return exact;
+  }
+  // Registry descriptors write a bool's keys as true and as True.
+  return Object.entries(labels).find(
+    ([key]) => key.toLowerCase() === value,
+  )?.[1];
+}
+
 function formatEnum(
   value: string,
   format: Eip7730DisplayFormat,
@@ -485,12 +501,7 @@ function formatEnum(
     : ref;
   const labels = format.metadata?.enums?.[id];
   if (!labels) return decimal;
-  const key = Object.prototype.hasOwnProperty.call(labels, value)
-    ? value
-    : decimal;
-  const label = Object.prototype.hasOwnProperty.call(labels, key)
-    ? labels[key]
-    : null;
+  const label = enumLabel(labels, value, decimal);
   return typeof label === 'string' ? label : decimal;
 }
 

@@ -54,6 +54,7 @@ const USDC = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
 const AAVE_V2_POOL = '0x7d2768de32b0b80b7a3454c06bdac94a69ddc7a9';
 const AAVE_V4_SPOKE = '0x94e7a5dcbe816e498b89ab752661904e2f56c485';
 const ONEINCH_V5 = '0x1111111254eeb25477b68fb85ed929f73a960582';
+const USD8_BOOSTER = '0x6f74ce39bb1d75c56e2fe5f349a6a5f51ce6f12d';
 const RECIPIENT = '0xd3cda913deb6f4967b2ef3aa68f5a843da74c4ef';
 const AMOUNT = 1_500_000n;
 
@@ -131,6 +132,16 @@ describe('bundled EIP-7730 descriptors', () => {
         resolvePath: () => USDT,
       }).warnings,
     ).toEqual([UNLIMITED_APPROVAL_WARNING]);
+  });
+
+  it('USD8 Booster names its approval by the True and False enum keys', () => {
+    const approval = (approved: bigint) =>
+      renderCalldata(
+        USD8_BOOSTER,
+        `0xa22cb465${word(RECIPIENT)}${word(approved)}`,
+      )['Access Rights'];
+    expect(approval(1n)).toBe('Grant all');
+    expect(approval(0n)).toBe('Deny all');
   });
 
   it('Aave v2 borrow resolves the token argument and the rate enum', () => {
