@@ -16,19 +16,16 @@ import {
 
 import {
   describeCall,
-  type CallDescription,
   type MatchedDescriptor,
 } from '../src/utils/callDescription';
 import { displayDecodedCall } from '../src/utils/decodedCallDisplay';
 import {
   displayCallSection,
   displayDescriptor,
-  displayInnerCall,
   displayMessage,
   ENCRYPTED_VALUE_LABEL,
   MESSAGE_SECTION,
   SIGNER_CAPTION,
-  type DisplayNode,
 } from '../src/utils/eip7730/display';
 import {
   NOT_SIGNER_WARNING,
@@ -48,6 +45,8 @@ import type {
 } from '../src/utils/eip7730/zip';
 import { checksumEthAddress } from '../src/utils/ethereumAddress';
 import { decodeCalldata } from '../src/utils/txParser';
+
+import { now, outline } from './displayOutline.testUtils';
 
 const USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
 const WETH = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
@@ -76,59 +75,6 @@ const transfer = encode('transfer(address to, uint256 amount)', [
   RECIPIENT,
   1_500_000n,
 ]);
-
-function now(description: CallDescription | Promise<CallDescription>) {
-  if (description instanceof Promise) throw new Error('waited for a slice');
-  return description;
-}
-
-// Rows as `label: value`, a token as [SYMBOL], warnings and captions under their row,
-// blocks indented under their title; an inner call is described as the review describes it.
-function outline(nodes: DisplayNode[], indent = ''): string[] {
-  return nodes.flatMap((node): string[] => {
-    switch (node.kind) {
-      case 'text':
-      case 'address': {
-        const marks = [
-          node.token && `[${node.token.symbol}]`,
-          node.kind === 'address' && !node.ens && '(no ENS)',
-        ].filter(Boolean);
-        return [
-          [`${indent}${node.label}: ${node.value}`, ...marks].join(' '),
-          ...(node.caption ? [`${indent}  (${node.caption})`] : []),
-          ...node.warnings.map(w => `${indent}  ! ${w}`),
-        ];
-      }
-      case 'warning':
-        return [`${indent}! ${node.text}`];
-      case 'section':
-        return [`${indent}# ${node.title}`];
-      case 'item':
-        return [
-          `${indent}${node.title ?? '-'}`,
-          ...outline(node.nodes, `${indent}  `),
-        ];
-      case 'call':
-        return outline(
-          displayInnerCall(
-            node.request,
-            now(describeCall(node.request)),
-            node.calleeShown,
-          ),
-          indent,
-        );
-      case 'token':
-        return [`${indent}token ${node.token.symbol}`];
-      case 'entry':
-        return [
-          `${indent}= ${node.display.heading}`,
-          ...outline(node.display.nodes, indent),
-        ];
-      case 'group':
-        return [`${indent}group`, ...outline(node.rows, `${indent}  `)];
-    }
-  });
-}
 
 function descriptorFor(
   format: Eip7730DisplayFormat,
@@ -1234,7 +1180,7 @@ describe('displayDecodedCall', () => {
     ]);
   });
 
-  it('keeps each Universal Router command with its arguments in one group', () => {
+  it('keeps each Universal Router command with its rows in one group', () => {
     expect(
       outline(
         displayDecodedCall(
@@ -1248,16 +1194,17 @@ describe('displayDecodedCall', () => {
                 command: '0x0b',
                 name: 'Wrap ETH',
                 allowRevert: true,
-                args: [
-                  { name: 'recipient', type: 'address', value: RECIPIENT },
-                ],
+                detail: {
+                  kind: 'wrap-eth',
+                  recipient: RECIPIENT,
+                  amount: 10n ** 18n,
+                },
               },
               {
                 index: 1,
                 command: '0x21',
                 name: 'Unknown',
                 allowRevert: false,
-                args: [],
                 error: 'Unsupported command',
                 rawInput: '0xdead',
               },
@@ -1273,7 +1220,8 @@ describe('displayDecodedCall', () => {
       '! Commands and inputs differ in length',
       'group',
       '  Command 1: Wrap ETH (allow revert)',
-      `  recipient (address): ${RECIPIENT}`,
+      '  Amount: 1 ETH',
+      `  Recipient: ${RECIPIENT}`,
       'group',
       '  Command 2: Unknown',
       '  Decode: Unsupported command',

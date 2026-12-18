@@ -13,6 +13,8 @@ import {
 } from '../src/utils/ethPayload';
 import { decodeCalldata, formatTx, type ParsedTx } from '../src/utils/txParser';
 
+import ambireTxs from './fixtures/ambire/transactions.json';
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -431,8 +433,7 @@ describe('decodeCalldata', () => {
       args: ['0x0805', [swapInput, transferInput], 1712345678n],
     });
 
-    const result = decodeCalldata(data);
-    expect(result).toMatchObject({
+    expect(decodeCalldata(data)).toEqual({
       kind: 'universal-router-execute',
       deadline: '1712345678',
       commands: [
@@ -441,27 +442,33 @@ describe('decodeCalldata', () => {
           command: '0x08',
           name: 'V2 Swap Exact In',
           allowRevert: false,
-          args: expect.arrayContaining([
-            { name: 'recipient', type: 'address', value: RECIPIENT },
-            { name: 'amountIn', type: 'uint256', value: '1000000' },
-            { name: 'amountOutMin', type: 'uint256', value: '990000' },
-            { name: 'payerIsUser', type: 'bool', value: 'true' },
-          ]),
+          detail: {
+            kind: 'swap',
+            pool: 'V2',
+            exactOut: false,
+            recipient: RECIPIENT,
+            amount: 1000000n,
+            limit: 990000n,
+            path: [
+              '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+              '0x6B175474E89094C44Da98b954EedeAC495271d0F',
+            ],
+            fees: [],
+            payerIsUser: true,
+            minHopPrices: [],
+          },
         },
         {
           index: 1,
           command: '0x05',
           name: 'Transfer',
           allowRevert: false,
-          args: expect.arrayContaining([
-            {
-              name: 'token',
-              type: 'address',
-              value: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
-            },
-            { name: 'recipient', type: 'address', value: RECIPIENT },
-            { name: 'value', type: 'uint256', value: '1000000' },
-          ]),
+          detail: {
+            kind: 'transfer',
+            token: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+            recipient: RECIPIENT,
+            value: 1000000n,
+          },
         },
       ],
     });
@@ -503,7 +510,6 @@ describe('decodeCalldata', () => {
         {
           command: '0x0a',
           name: 'Permit2 Permit',
-          args: [],
           rawInput: '0x1234',
           error: 'Unsupported command input',
         },
@@ -526,7 +532,6 @@ describe('decodeCalldata', () => {
         {
           command: '0x1f',
           name: 'Unknown command 0x1f',
-          args: [],
           rawInput: '0x1234',
           error: 'Unknown command',
         },
@@ -772,6 +777,368 @@ describe('decodeCalldata on a Safe execTransaction', () => {
     expect(decodeCalldata(exec(2))).toMatchObject({
       kind: 'contract-call',
       functionName: 'execTransaction',
+    });
+  });
+});
+
+const AMBIRE_ACCOUNT_ABI = parseAbi([
+  'function execute((address to, uint256 value, bytes data)[] calls, bytes signature)',
+  'function executeBySender((address to, uint256 value, bytes data)[] calls)',
+  'function executeBySelf((address to, uint256 value, bytes data)[] calls)',
+  'function executeBySelfSingle((address to, uint256 value, bytes data) call)',
+  'function setAddrPrivilege(address addr, bytes32 priv)',
+]);
+const ROUTER_ABI = parseAbi([
+  'function execute(bytes commands, bytes[] inputs, uint256 deadline)',
+]);
+const USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const USDT = '0xdAC17F958D2ee523a2206206994597C13D831ec7';
+const WETH = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
+const SWAP_PROXY = '0x02E5be68D46DAc0B524905bfF209cf47EE6dB2a9';
+const ROUTER = '0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85';
+const FEE_COLLECTOR = '0x942f9CE5D9a33a82F88D233AEb3292E680230348';
+const ADDRESS_THIS = '0x0000000000000000000000000000000000000002';
+const NO_ADDRESS = '0x0000000000000000000000000000000000000000';
+
+function routerCall(commands: string, inputs: `0x${string}`[]): string {
+  return encodeFunctionData({
+    abi: ROUTER_ABI,
+    args: [commands as `0x${string}`, inputs, 1800000000n],
+  });
+}
+
+describe('decodeCalldata on Ambire account calls', () => {
+  const SOMEONE = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' as const;
+
+  it('lists the calls of a real executeBySender swap', () => {
+    const decoded = decodeCalldata(ambireTxs.executeBySenderSwap.input);
+    expect(decoded).toMatchObject({
+      kind: 'ambire-batch',
+      entry: 'executeBySender',
+      calls: [
+        { to: USDC, value: 0n, data: expect.stringMatching(/^0x095ea7b3/) },
+        {
+          to: SWAP_PROXY,
+          value: 0n,
+          data: expect.stringMatching(/^0x2894adf9/),
+        },
+      ],
+    });
+    expect(decoded).not.toHaveProperty('signature');
+  });
+
+  it('keeps the signature of a real execute', () => {
+    expect(decodeCalldata(ambireTxs.executeTransfers.input)).toMatchObject({
+      kind: 'ambire-batch',
+      entry: 'execute',
+      calls: [
+        { to: '0xa21Af1050F7B26e0cfF45ee51548254C41ED6b5c', value: 0n },
+        { to: '0x88800092fF476844f74dC2FC427974BBee2794Ae', value: 0n },
+      ],
+      signature: expect.stringMatching(/^0x[0-9a-f]{132}$/),
+    });
+  });
+
+  it('keeps the account code and salt of a real deployAndExecute', () => {
+    const decoded = decodeCalldata(ambireTxs.deployAndExecute.input);
+    expect(decoded).toMatchObject({
+      kind: 'ambire-batch',
+      entry: 'deployAndExecute',
+      deploy: { code: expect.stringMatching(/^0x7f/), salt: 0n },
+      signature: expect.stringMatching(/^0x[0-9a-f]{132}$/),
+    });
+    expect(decoded?.kind === 'ambire-batch' && decoded.calls).toHaveLength(3);
+  });
+
+  it('decodes executeBySelf and executeBySelfSingle', () => {
+    const call = { to: SOMEONE, value: 5n, data: '0x' as const };
+    expect(
+      decodeCalldata(
+        encodeFunctionData({
+          abi: AMBIRE_ACCOUNT_ABI,
+          functionName: 'executeBySelf',
+          args: [[call]],
+        }),
+      ),
+    ).toEqual({ kind: 'ambire-batch', entry: 'executeBySelf', calls: [call] });
+    expect(
+      decodeCalldata(
+        encodeFunctionData({
+          abi: AMBIRE_ACCOUNT_ABI,
+          functionName: 'executeBySelfSingle',
+          args: [call],
+        }),
+      ),
+    ).toEqual({
+      kind: 'ambire-batch',
+      entry: 'executeBySelfSingle',
+      calls: [call],
+    });
+  });
+
+  it('decodes setAddrPrivilege', () => {
+    const privilege = `0x${'00'.repeat(31)}01` as const;
+    expect(
+      decodeCalldata(
+        encodeFunctionData({
+          abi: AMBIRE_ACCOUNT_ABI,
+          functionName: 'setAddrPrivilege',
+          args: [SOMEONE, privilege],
+        }),
+      ),
+    ).toEqual({ kind: 'ambire-set-privilege', address: SOMEONE, privilege });
+  });
+
+  it('names the selector of an account call that does not decode', () => {
+    expect(decodeCalldata('0xabc5345edeadbeef')).toEqual({
+      kind: 'unknown-call',
+      selector: '0xabc5345e',
+    });
+  });
+});
+
+describe('decodeCalldata on a Uniswap SwapProxy route', () => {
+  it('decodes the route of a real Ambire swap', () => {
+    const batch = decodeCalldata(ambireTxs.executeBySenderSwap.input);
+    const route = batch?.kind === 'ambire-batch' ? batch.calls[1].data : '';
+    const account = '0x2Bb4AE547bF2892Ec719e02E5dab4f523F17F972';
+
+    expect(decodeCalldata(route)).toEqual({
+      kind: 'swap-proxy-execute',
+      router: ROUTER,
+      token: USDC,
+      amount: 25_000_000n,
+      execute: {
+        deadline: '1797271051',
+        commands: [
+          {
+            index: 0,
+            command: '0x00',
+            name: 'V3 Swap Exact In',
+            allowRevert: false,
+            detail: {
+              kind: 'swap',
+              pool: 'V3',
+              exactOut: false,
+              recipient: ADDRESS_THIS,
+              amount: 25_000_000n,
+              limit: 0n,
+              path: [USDC, WETH],
+              fees: [100],
+              payerIsUser: false,
+              minHopPrices: [],
+            },
+          },
+          {
+            index: 1,
+            command: '0x07',
+            name: 'Pay Portion Full Precision',
+            allowRevert: false,
+            detail: {
+              kind: 'pay-portion-full-precision',
+              token: WETH,
+              recipient: FEE_COLLECTOR,
+              portion: 5n * 10n ** 15n,
+            },
+          },
+          {
+            index: 2,
+            command: '0x0c',
+            name: 'Unwrap WETH',
+            allowRevert: false,
+            detail: {
+              kind: 'unwrap-weth',
+              recipient: account,
+              amountMin: 17171399122616693n,
+            },
+          },
+          {
+            index: 3,
+            command: '0x04',
+            name: 'Sweep',
+            allowRevert: false,
+            detail: {
+              kind: 'sweep',
+              token: NO_ADDRESS,
+              recipient: account,
+              amountMin: 0n,
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it('keeps a V4 swap it cannot read as written, and the commands after it', () => {
+    expect(decodeCalldata(ambireTxs.swapProxyV4.input)).toMatchObject({
+      kind: 'swap-proxy-execute',
+      execute: {
+        commands: [
+          {
+            command: '0x10',
+            name: 'V4 Swap',
+            error: 'Unsupported command input',
+            rawInput: expect.stringMatching(/^0x/),
+          },
+          { command: '0x07', detail: { kind: 'pay-portion-full-precision' } },
+          { command: '0x04', detail: { kind: 'sweep', amountMin: 19533691n } },
+          { command: '0x04', detail: { kind: 'sweep', token: NO_ADDRESS } },
+        ],
+      },
+    });
+  });
+
+  it('names the selector of a route that does not decode', () => {
+    expect(decodeCalldata('0x2894adf9deadbeef')).toEqual({
+      kind: 'unknown-call',
+      selector: '0x2894adf9',
+    });
+  });
+});
+
+describe('Universal Router 2.1 commands', () => {
+  const v3Exact = (exactOut: boolean, path: `0x${string}`) =>
+    encodeAbiParameters(
+      parseAbiParameters(
+        'address recipient, uint256 amount, uint256 limit, bytes path, bool payerIsUser',
+      ),
+      [FEE_COLLECTOR, 1000n, 900n, path, true],
+    );
+
+  it('reads a V3 exact output path from the token sold', () => {
+    const path = encodePacked(
+      ['address', 'uint24', 'address', 'uint24', 'address'],
+      [USDC, 3000, USDT, 500, WETH],
+    );
+    expect(
+      decodeCalldata(routerCall('0x01', [v3Exact(true, path)])),
+    ).toMatchObject({
+      commands: [
+        {
+          name: 'V3 Swap Exact Out',
+          detail: {
+            exactOut: true,
+            path: [WETH, USDT, USDC],
+            fees: [500, 3000],
+          },
+        },
+      ],
+    });
+  });
+
+  it('keeps a V3 path that is not whole hops as written', () => {
+    const path = encodePacked(['address', 'uint8'], [USDC, 1]);
+    expect(
+      decodeCalldata(routerCall('0x00', [v3Exact(false, path)])),
+    ).toMatchObject({
+      commands: [
+        {
+          name: 'V3 Swap Exact In',
+          error: 'Could not decode command input',
+          rawInput: expect.stringMatching(/^0x/),
+        },
+      ],
+    });
+  });
+
+  it('refuses a transfer or sweep amount the router would read as a uint160', () => {
+    const payment = (amount: bigint) =>
+      encodeAbiParameters(
+        parseAbiParameters('address token, address recipient, uint256 amount'),
+        [USDC, FEE_COLLECTOR, amount],
+      );
+    const transfer = payment(2n ** 160n + 5n);
+    const sweep = payment(2n ** 160n);
+    expect(
+      decodeCalldata(
+        routerCall('0x020402', [transfer, sweep, payment(2n ** 160n - 1n)]),
+      ),
+    ).toMatchObject({
+      commands: [
+        {
+          name: 'Permit2 Transfer From',
+          error: 'Could not decode command input',
+          rawInput: transfer,
+        },
+        {
+          name: 'Sweep',
+          error: 'Could not decode command input',
+          rawInput: sweep,
+        },
+        { detail: { kind: 'permit2-transfer', amount: 2n ** 160n - 1n } },
+      ],
+    });
+  });
+
+  it('reads the minimum hop prices a 2.1 router takes after a swap', () => {
+    const input = encodeAbiParameters(
+      parseAbiParameters(
+        'address recipient, uint256 amountIn, uint256 amountOutMin, address[] path, bool payerIsUser, uint256[] minHopPriceX36',
+      ),
+      [FEE_COLLECTOR, 1000n, 900n, [USDC, WETH], false, [7n, 8n]],
+    );
+    expect(decodeCalldata(routerCall('0x08', [input]))).toMatchObject({
+      commands: [{ detail: { pool: 'V2', minHopPrices: [7n, 8n] } }],
+    });
+  });
+
+  it('masks the command byte with 0x7f and names no byte from 0x40', () => {
+    expect(
+      decodeCalldata(routerCall('0x87a140', ['0x', '0x', '0x'])),
+    ).toMatchObject({
+      commands: [
+        {
+          command: '0x07',
+          name: 'Pay Portion Full Precision',
+          allowRevert: true,
+        },
+        {
+          command: '0x21',
+          name: 'Execute Sub Plan',
+          allowRevert: true,
+          error: 'Unsupported command input',
+        },
+        {
+          command: '0x40',
+          name: 'Unknown command 0x40',
+          allowRevert: false,
+          error: 'Unknown command',
+        },
+      ],
+    });
+  });
+
+  it('reads a portion in full precision and a balance check', () => {
+    const portion = encodeAbiParameters(
+      parseAbiParameters('address token, address recipient, uint256 portion'),
+      [USDC, FEE_COLLECTOR, 25n * 10n ** 14n],
+    );
+    const check = encodeAbiParameters(
+      parseAbiParameters('address owner, address token, uint256 minBalance'),
+      [FEE_COLLECTOR, USDC, 5n],
+    );
+    expect(
+      decodeCalldata(routerCall('0x070e', [portion, check])),
+    ).toMatchObject({
+      commands: [
+        {
+          detail: {
+            kind: 'pay-portion-full-precision',
+            token: USDC,
+            recipient: FEE_COLLECTOR,
+            portion: 25n * 10n ** 14n,
+          },
+        },
+        {
+          name: 'Balance Check ERC-20',
+          detail: {
+            kind: 'balance-check',
+            owner: FEE_COLLECTOR,
+            token: USDC,
+            minBalance: 5n,
+          },
+        },
+      ],
     });
   });
 });

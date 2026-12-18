@@ -9,6 +9,8 @@ import {
 
 import selectorsData from '../data/selectors.json';
 
+import { decodeAmbireCall, type AmbireDecodedCall } from '@/utils/ambire/calls';
+
 import type { TransactionFields } from './ethPayload';
 import { checksumEthAddress } from './ethereumAddress';
 import { isWholeBytes } from './hex';
@@ -33,13 +35,62 @@ export type DecodedCallArg = {
   value: string;
 };
 
+export type RouterSwap = {
+  kind: 'swap';
+  pool: 'V2' | 'V3';
+  exactOut: boolean;
+  recipient: string;
+  /** Exact in: the amount sold. Exact out: the amount bought. */
+  amount: bigint;
+  /** Exact in: the least bought. Exact out: the most sold. */
+  limit: bigint;
+  /** From the token sold to the token bought. */
+  path: string[];
+  /** The fee of each V3 pool on the path, in millionths. */
+  fees: number[];
+  payerIsUser: boolean;
+  minHopPrices: bigint[];
+};
+
+export type RouterCommandDetail =
+  | RouterSwap
+  | {
+      kind: 'permit2-transfer';
+      token: string;
+      recipient: string;
+      amount: bigint;
+    }
+  | { kind: 'sweep'; token: string; recipient: string; amountMin: bigint }
+  | { kind: 'transfer'; token: string; recipient: string; value: bigint }
+  | { kind: 'pay-portion'; token: string; recipient: string; bips: bigint }
+  | {
+      kind: 'pay-portion-full-precision';
+      token: string;
+      recipient: string;
+      portion: bigint;
+    }
+  | { kind: 'wrap-eth'; recipient: string; amount: bigint }
+  | { kind: 'unwrap-weth'; recipient: string; amountMin: bigint }
+  | {
+      kind: 'balance-check';
+      owner: string;
+      token: string;
+      minBalance: bigint;
+    };
+
 export type UniversalRouterCommand = {
   index: number;
   command: string;
   name: string;
   allowRevert: boolean;
-  args: DecodedCallArg[];
+  detail?: RouterCommandDetail;
   rawInput?: string;
+  error?: string;
+};
+
+export type UniversalRouterExecute = {
+  deadline?: string;
+  commands: UniversalRouterCommand[];
   error?: string;
 };
 
@@ -47,12 +98,15 @@ export type DecodedCall =
   | { kind: 'erc20-transfer'; to: string; amount: bigint }
   | { kind: 'erc20-transferFrom'; from: string; to: string; amount: bigint }
   | { kind: 'erc20-approve'; spender: string; amount: bigint }
+  | ({ kind: 'universal-router-execute' } & UniversalRouterExecute)
   | {
-      kind: 'universal-router-execute';
-      deadline?: string;
-      commands: UniversalRouterCommand[];
-      error?: string;
+      kind: 'swap-proxy-execute';
+      router: string;
+      token: string;
+      amount: bigint;
+      execute: UniversalRouterExecute;
     }
+  | AmbireDecodedCall
   | {
       kind: 'contract-call';
       selector: string;
@@ -93,90 +147,197 @@ export type MultiSendCall = {
 
 const selectors = (selectorsData as SelectorsData).selectors;
 
+type Hex = `0x${string}`;
+
 const MULTI_SEND_SELECTOR = '0x8d80ff0a';
 const SAFE_EXEC_TRANSACTION =
   'execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes)';
 const MULTI_SEND_HEADER = 1 + 20 + 32 + 32;
 
-const UNIVERSAL_ROUTER_COMMAND_MASK = 0x1f;
+const SWAP_PROXY_EXECUTE = '0x2894adf9';
+const SWAP_PROXY_ARGS = parseAbiParameters(
+  'address router, address token, uint256 amount, bytes commands, bytes[] inputs, uint256 deadline',
+);
+
+const UNIVERSAL_ROUTER_COMMAND_MASK = 0x7f;
 const UNIVERSAL_ROUTER_ALLOW_REVERT = 0x80;
+
+const PAYMENT = parseAbiParameters('address, address, uint256');
+const RECIPIENT_AMOUNT = parseAbiParameters('address, uint256');
+const V3_SWAP = parseAbiParameters('address, uint256, uint256, bytes, bool');
+const V3_SWAP_WITH_HOPS = parseAbiParameters(
+  'address, uint256, uint256, bytes, bool, uint256[]',
+);
+const V2_SWAP = parseAbiParameters(
+  'address, uint256, uint256, address[], bool',
+);
+const V2_SWAP_WITH_HOPS = parseAbiParameters(
+  'address, uint256, uint256, address[], bool, uint256[]',
+);
+const V3_TOKEN = 20;
+const V3_HOP = 3 + V3_TOKEN;
+
+// Routers from 2.1 read per-hop minimum prices after the swap's own five words.
+function minHopPrices(
+  params: typeof V3_SWAP_WITH_HOPS | typeof V2_SWAP_WITH_HOPS,
+  input: Hex,
+): bigint[] {
+  try {
+    return [...decodeAbiParameters(params, input)[5]];
+  } catch {
+    return [];
+  }
+}
+
+function v3Path(path: Hex, exactOut: boolean) {
+  const bytes = Buffer.from(path.slice(2), 'hex');
+  if (bytes.length < V3_TOKEN + V3_HOP || (bytes.length - V3_TOKEN) % V3_HOP) {
+    throw new Error('Not a V3 path');
+  }
+  const token = (at: number) =>
+    checksumEthAddress(`0x${bytes.toString('hex', at, at + V3_TOKEN)}`);
+  const tokens = [token(0)];
+  const fees: number[] = [];
+  for (let at = V3_TOKEN; at < bytes.length; at += V3_HOP) {
+    fees.push(parseInt(bytes.toString('hex', at, at + 3), 16));
+    tokens.push(token(at + 3));
+  }
+  // An exact output path runs from the token bought to the token sold.
+  return exactOut
+    ? { tokens: tokens.reverse(), fees: fees.reverse() }
+    : { tokens, fees };
+}
+
+function v3Swap(input: Hex, exactOut: boolean): RouterSwap {
+  const [recipient, amount, limit, path, payerIsUser] = decodeAbiParameters(
+    V3_SWAP,
+    input,
+  );
+  const { tokens, fees } = v3Path(path, exactOut);
+  return {
+    kind: 'swap',
+    pool: 'V3',
+    exactOut,
+    recipient,
+    amount,
+    limit,
+    path: tokens,
+    fees,
+    payerIsUser,
+    minHopPrices: minHopPrices(V3_SWAP_WITH_HOPS, input),
+  };
+}
+
+function v2Swap(input: Hex, exactOut: boolean): RouterSwap {
+  const [recipient, amount, limit, path, payerIsUser] = decodeAbiParameters(
+    V2_SWAP,
+    input,
+  );
+  if (path.length < 2) throw new Error('Not a V2 path');
+  return {
+    kind: 'swap',
+    pool: 'V2',
+    exactOut,
+    recipient,
+    amount,
+    limit,
+    path: [...path],
+    fees: [],
+    payerIsUser,
+    minHopPrices: minHopPrices(V2_SWAP_WITH_HOPS, input),
+  };
+}
+
+const payment = (input: Hex) => decodeAbiParameters(PAYMENT, input);
+
+// The router reads these amounts as uint160 and drops the higher bits.
+function uint160(value: bigint): bigint {
+  if (value >> 160n !== 0n) throw new Error('Not a uint160');
+  return value;
+}
 
 const UNIVERSAL_ROUTER_COMMANDS: Record<
   number,
-  { name: string; params?: string }
+  { name: string; decode?: (input: Hex) => RouterCommandDetail }
 > = {
-  0x00: {
-    name: 'V3 Swap Exact In',
-    params:
-      'address recipient, uint256 amountIn, uint256 amountOutMin, bytes path, bool payerIsUser',
-  },
-  0x01: {
-    name: 'V3 Swap Exact Out',
-    params:
-      'address recipient, uint256 amountOut, uint256 amountInMax, bytes path, bool payerIsUser',
-  },
+  0x00: { name: 'V3 Swap Exact In', decode: input => v3Swap(input, false) },
+  0x01: { name: 'V3 Swap Exact Out', decode: input => v3Swap(input, true) },
   0x02: {
     name: 'Permit2 Transfer From',
-    params: 'address token, address recipient, uint160 amount',
+    decode: input => {
+      const [token, recipient, amount] = payment(input);
+      return {
+        kind: 'permit2-transfer',
+        token,
+        recipient,
+        amount: uint160(amount),
+      };
+    },
   },
-  0x03: {
-    name: 'Permit2 Permit Batch',
-  },
+  0x03: { name: 'Permit2 Permit Batch' },
   0x04: {
     name: 'Sweep',
-    params: 'address token, address recipient, uint256 amountMin',
+    decode: input => {
+      const [token, recipient, amountMin] = payment(input);
+      return { kind: 'sweep', token, recipient, amountMin: uint160(amountMin) };
+    },
   },
   0x05: {
     name: 'Transfer',
-    params: 'address token, address recipient, uint256 value',
+    decode: input => {
+      const [token, recipient, value] = payment(input);
+      return { kind: 'transfer', token, recipient, value };
+    },
   },
   0x06: {
     name: 'Pay Portion',
-    params: 'address token, address recipient, uint256 bips',
+    decode: input => {
+      const [token, recipient, bips] = payment(input);
+      return { kind: 'pay-portion', token, recipient, bips };
+    },
   },
-  0x08: {
-    name: 'V2 Swap Exact In',
-    params:
-      'address recipient, uint256 amountIn, uint256 amountOutMin, address[] path, bool payerIsUser',
+  0x07: {
+    name: 'Pay Portion Full Precision',
+    decode: input => {
+      const [token, recipient, portion] = payment(input);
+      return { kind: 'pay-portion-full-precision', token, recipient, portion };
+    },
   },
-  0x09: {
-    name: 'V2 Swap Exact Out',
-    params:
-      'address recipient, uint256 amountOut, uint256 amountInMax, address[] path, bool payerIsUser',
-  },
-  0x0a: {
-    name: 'Permit2 Permit',
-  },
+  0x08: { name: 'V2 Swap Exact In', decode: input => v2Swap(input, false) },
+  0x09: { name: 'V2 Swap Exact Out', decode: input => v2Swap(input, true) },
+  0x0a: { name: 'Permit2 Permit' },
   0x0b: {
     name: 'Wrap ETH',
-    params: 'address recipient, uint256 amountMin',
+    decode: input => {
+      const [recipient, amount] = decodeAbiParameters(RECIPIENT_AMOUNT, input);
+      return { kind: 'wrap-eth', recipient, amount };
+    },
   },
   0x0c: {
     name: 'Unwrap WETH',
-    params: 'address recipient, uint256 amountMin',
+    decode: input => {
+      const [recipient, amountMin] = decodeAbiParameters(
+        RECIPIENT_AMOUNT,
+        input,
+      );
+      return { kind: 'unwrap-weth', recipient, amountMin };
+    },
   },
-  0x0d: {
-    name: 'Permit2 Transfer From Batch',
-  },
+  0x0d: { name: 'Permit2 Transfer From Batch' },
   0x0e: {
     name: 'Balance Check ERC-20',
-    params: 'address owner, address token, uint256 minBalance',
+    decode: input => {
+      const [owner, token, minBalance] = payment(input);
+      return { kind: 'balance-check', owner, token, minBalance };
+    },
   },
-  0x10: {
-    name: 'V4 Swap',
-  },
-  0x11: {
-    name: 'V3 Position Manager Permit',
-  },
-  0x12: {
-    name: 'V3 Position Manager Call',
-  },
-  0x13: {
-    name: 'V4 Initialize Pool',
-  },
-  0x14: {
-    name: 'V4 Position Manager Call',
-  },
+  0x10: { name: 'V4 Swap' },
+  0x11: { name: 'V3 Position Manager Permit' },
+  0x12: { name: 'V3 Position Manager Call' },
+  0x13: { name: 'V4 Initialize Pool' },
+  0x14: { name: 'V4 Position Manager Call' },
+  0x21: { name: 'Execute Sub Plan' },
+  // Routers before 2.1 mask with 0x3f, the first one with 0x1f, so bytes from 0x40 run other commands there.
 };
 
 function formatDecodedValue(value: unknown): string {
@@ -209,30 +370,19 @@ function decodeUniversalRouterCommand(
     allowRevert: (commandByte & UNIVERSAL_ROUTER_ALLOW_REVERT) !== 0,
   };
 
-  if (!definition?.params) {
+  if (!definition?.decode) {
     return {
       ...base,
-      args: [],
       rawInput: input,
       error: definition ? 'Unsupported command input' : 'Unknown command',
     };
   }
 
   try {
-    const params = parseAbiParameters(definition.params);
-    const decodedArgs = decodeAbiParameters(params, input as `0x${string}`);
-    return {
-      ...base,
-      args: params.map((arg, argIndex) => ({
-        name: arg.name || `arg${argIndex}`,
-        type: arg.type,
-        value: formatDecodedValue(decodedArgs[argIndex]),
-      })),
-    };
+    return { ...base, detail: definition.decode(input as Hex) };
   } catch {
     return {
       ...base,
-      args: [],
       rawInput: input,
       error: 'Could not decode command input',
     };
@@ -240,32 +390,36 @@ function decodeUniversalRouterCommand(
 }
 
 function decodeUniversalRouterExecute(
-  decodedArgs: readonly unknown[],
-): DecodedCall | null {
-  const commandsHex = decodedArgs[0];
-  const inputs = decodedArgs[1];
-  const deadline = decodedArgs[2];
-
-  if (typeof commandsHex !== 'string' || !Array.isArray(inputs)) {
-    return null;
-  }
-
+  commandsHex: string,
+  inputs: readonly string[],
+  deadline: bigint,
+): UniversalRouterExecute {
   const commands = Buffer.from(commandsHex.replace(/^0x/, ''), 'hex');
   if (commands.length !== inputs.length) {
     return {
-      kind: 'universal-router-execute',
-      deadline: typeof deadline === 'bigint' ? deadline.toString() : undefined,
+      deadline: deadline.toString(),
       commands: [],
       error: `Command count ${commands.length} does not match input count ${inputs.length}`,
     };
   }
 
   return {
-    kind: 'universal-router-execute',
-    deadline: typeof deadline === 'bigint' ? deadline.toString() : undefined,
+    deadline: deadline.toString(),
     commands: Array.from(commands).map((command, index) =>
-      decodeUniversalRouterCommand(String(inputs[index]), command, index),
+      decodeUniversalRouterCommand(inputs[index], command, index),
     ),
+  };
+}
+
+function decodeSwapProxy(args: Hex): DecodedCall {
+  const [router, token, amount, commands, inputs, deadline] =
+    decodeAbiParameters(SWAP_PROXY_ARGS, args);
+  return {
+    kind: 'swap-proxy-execute',
+    router,
+    token,
+    amount,
+    execute: decodeUniversalRouterExecute(commands, inputs, deadline),
   };
 }
 
@@ -313,7 +467,14 @@ function toSpecializedDecodedCall(
   decodedArgs: readonly unknown[],
 ): DecodedCall | null {
   if (entry.signature === 'execute(bytes,bytes[],uint256)') {
-    return decodeUniversalRouterExecute(decodedArgs);
+    return {
+      kind: 'universal-router-execute',
+      ...decodeUniversalRouterExecute(
+        decodedArgs[0] as string,
+        decodedArgs[1] as readonly string[],
+        decodedArgs[2] as bigint,
+      ),
+    };
   }
   if (entry.signature === SAFE_EXEC_TRANSACTION) {
     const operation = decodedArgs[3] as number;
@@ -366,6 +527,14 @@ export function decodeCalldata(dataHex: string): DecodedCall | null {
 
   const selector = dataHex.slice(0, 10).toLowerCase();
   const encodedArgs = `0x${dataHex.slice(10)}` as `0x${string}`;
+  // selectors.json holds none of these.
+  try {
+    if (selector === SWAP_PROXY_EXECUTE) return decodeSwapProxy(encodedArgs);
+    const ambire = decodeAmbireCall(selector, encodedArgs);
+    if (ambire) return ambire;
+  } catch {
+    return { kind: 'unknown-call', selector };
+  }
   if (selector === MULTI_SEND_SELECTOR) {
     try {
       const [transactions] = decodeAbiParameters(
@@ -447,7 +616,7 @@ export function weiToNative(wei: bigint, symbol: string): string {
   return `${eth} ${symbol}`;
 }
 
-function weiToGwei(wei: bigint): string {
+export function weiToGwei(wei: bigint): string {
   if (wei === 0n) {
     return '0';
   }

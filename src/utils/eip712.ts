@@ -1,22 +1,35 @@
-import {
-  getTypesForEIP712Domain,
-  validateTypedData,
-  type TypedDataDomain,
-} from 'viem';
+import { validateTypedData } from 'viem';
 
+import {
+  parseAmbireTypedData,
+  type AmbireTypedDataReview,
+} from '@/utils/ambire/typedData';
+
+import {
+  ADDRESS_RE,
+  domainMembersOf,
+  domainType,
+  encodeEip712Type,
+  isJsonObject,
+  isMiscasedAddress,
+  miscasedFields,
+  signedUint,
+  structMembers,
+  toAddress,
+  toBigIntValue,
+  toChainId,
+  toHexBytes,
+  type Eip712Member,
+  type Eip712RawTypedData,
+  type JsonObject,
+  type JsonValue,
+} from './eip712Reader';
 import { checksumEthAddress } from './ethereumAddress';
 import { ensureHexPrefix } from './hex';
 import type { SafeOperation } from './txParser';
 
-type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
-
-type JsonObject = { [key: string]: JsonValue };
+export { encodeEip712Type, isMiscasedAddress } from './eip712Reader';
+export type { Eip712RawTypedData } from './eip712Reader';
 
 export type Eip712Summary = {
   rawJson: string;
@@ -76,7 +89,8 @@ export type Eip712SpecialReview =
       refundReceiver: string;
       nonce: string;
       miscased: SafeTxAddressField[];
-    };
+    }
+  | AmbireTypedDataReview;
 
 type PermitAddressField = 'tokenContract' | 'spender';
 type SafeTxAddressField = 'safeAddress' | 'to' | 'gasToken' | 'refundReceiver';
@@ -86,7 +100,6 @@ const PREHASHED_PREFIX = '1901';
 const PREHASHED_BYTE_LENGTH = 66;
 const UINT160_MAX = 2n ** 160n - 1n;
 const UINT256_MAX = 2n ** 256n - 1n;
-const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 
 export function parseEip712Prehashed(
   signDataHex: string,
@@ -98,10 +111,6 @@ export function parseEip712Prehashed(
     domainSeparatorHash: '0x' + hex.slice(4, 68),
     messageHash: '0x' + hex.slice(68),
   };
-}
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function decodeUtf8(hex: string): string | null {
@@ -145,39 +154,6 @@ function toDisplayMap(value: unknown): Record<string, string> {
     }, {});
 }
 
-function toAddress(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  return ADDRESS_RE.test(value) ? checksumEthAddress(value) : undefined;
-}
-
-/** The fields whose address the request wrote with a wrong checksum. */
-function miscasedFields<K extends string>(values: Record<K, unknown>): K[] {
-  return (Object.keys(values) as K[]).filter(key => {
-    const value = values[key];
-    return typeof value === 'string' && isMiscasedAddress(value);
-  });
-}
-
-function toHexBytes(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  return /^0x[0-9a-fA-F]*$/.test(value) ? value : undefined;
-}
-
-function toBigIntValue(value: unknown): bigint | undefined {
-  try {
-    if (typeof value === 'bigint') return value;
-    if (typeof value === 'number' && Number.isSafeInteger(value)) {
-      return BigInt(value);
-    }
-    if (typeof value === 'string' && /^\d+$/.test(value)) {
-      return BigInt(value);
-    }
-  } catch {
-    return undefined;
-  }
-  return undefined;
-}
-
 function toDisplayValue(value: unknown): string | undefined {
   if (
     typeof value === 'string' ||
@@ -187,22 +163,6 @@ function toDisplayValue(value: unknown): string | undefined {
     return String(value);
   }
   return undefined;
-}
-
-// viem hashes a uint through BigInt, so "0x01", " 1" and true sign as 1.
-function signedUint(value: unknown): bigint | undefined {
-  try {
-    return BigInt(value as string);
-  } catch {
-    return undefined;
-  }
-}
-
-function toChainId(value: unknown): number | undefined {
-  const chainId = toBigIntValue(value);
-  if (chainId === undefined) return undefined;
-  const numeric = Number(chainId);
-  return Number.isSafeInteger(numeric) ? numeric : undefined;
 }
 
 export function eip712DomainChainId(
@@ -296,11 +256,7 @@ function parseSafeTx(typed: Eip712RawTypedData): Eip712SpecialReview | null {
   const data = toHexBytes(message.data);
   if (!to) return null;
   const operation = signedUintField(typed, 'operation');
-  const domainMembers = domainMembersOf(typed);
-  const chainMember = domainMembers.find(m => m.name === 'chainId');
-  const domainType = `EIP712Domain(${domainMembers
-    .map(m => `${m.type} ${m.name}`)
-    .join(',')})`;
+  const chainMember = domainMembersOf(typed).find(m => m.name === 'chainId');
 
   return {
     kind: 'safe-tx',
@@ -324,7 +280,7 @@ function parseSafeTx(typed: Eip712RawTypedData): Eip712SpecialReview | null {
       operation === 0n ? 'call' : operation === 1n ? 'delegatecall' : undefined,
     safeTxHash:
       encodeEip712Type('SafeTx', typed.types) === SAFE_TX_TYPE &&
-      SAFE_DOMAIN_TYPES.includes(domainType),
+      SAFE_DOMAIN_TYPES.includes(domainType(typed)),
     safeTxGas: toDisplayValue(message.safeTxGas) ?? '0',
     baseGas: toDisplayValue(message.baseGas) ?? '0',
     gasPrice: toDisplayValue(message.gasPrice) ?? '0',
@@ -348,18 +304,10 @@ function parseSpecialReview(
     parsePermit(data) ??
     parsePermitSingle(data) ??
     parseSafeTx(data) ??
+    parseAmbireTypedData(data) ??
     undefined
   );
 }
-
-export type Eip712RawTypedData = {
-  domain: Record<string, unknown>;
-  /** Only the values the signature covers. */
-  message: Record<string, unknown>;
-  /** Empty when the request names none, which the classification refuses. */
-  primaryType: string;
-  types: Record<string, unknown>;
-};
 
 function signedValue(
   types: Record<string, unknown>,
@@ -455,33 +403,6 @@ export function parseEip712RawTypedData(
   }
 }
 
-type Eip712Member = { name: string; type: string };
-
-function structMembers(
-  types: Record<string, unknown>,
-  name: string,
-): Eip712Member[] | null {
-  const members = types[name];
-  if (!Array.isArray(members)) return null;
-  return members.filter(
-    (m): m is Eip712Member =>
-      isJsonObject(m) &&
-      typeof m.name === 'string' &&
-      typeof m.type === 'string',
-  );
-}
-
-// All lower or all upper case carries no checksum.
-export function isMiscasedAddress(value: string): boolean {
-  if (!ADDRESS_RE.test(value)) return false;
-  const body = value.slice(2);
-  return (
-    /[a-f]/.test(body) &&
-    /[A-F]/.test(body) &&
-    checksumEthAddress(value) !== value
-  );
-}
-
 function checksumTyped(
   types: Record<string, unknown>,
   type: string,
@@ -525,14 +446,6 @@ function checksumStruct(
     });
   }
   return out;
-}
-
-// The domain type viem hashes: the declared one, else the one it derives from the domain.
-function domainMembersOf(data: Eip712RawTypedData): Eip712Member[] {
-  return (
-    structMembers(data.types, 'EIP712Domain') ??
-    getTypesForEIP712Domain({ domain: data.domain as TypedDataDomain })
-  );
 }
 
 /** Domain fields outside the hashed domain type: the review would show them, unsigned. */
@@ -705,31 +618,6 @@ export function eip712FieldType(
     type = member.type;
   }
   return type;
-}
-
-export function encodeEip712Type(
-  primaryType: string,
-  types: Record<string, unknown>,
-): string | null {
-  const referenced = new Set<string>();
-  const visit = (name: string) => {
-    if (referenced.has(name)) return;
-    const members = structMembers(types, name);
-    if (!members) return;
-    referenced.add(name);
-    members.forEach(m => visit(m.type.replace(/\[\d*\]/g, '')));
-  };
-  visit(primaryType);
-  if (!referenced.has(primaryType)) return null;
-  referenced.delete(primaryType);
-  return [primaryType, ...[...referenced].sort()]
-    .map(
-      name =>
-        `${name}(${structMembers(types, name)!
-          .map(m => `${m.type} ${m.name}`)
-          .join(',')})`,
-    )
-    .join('');
 }
 
 export function parseEip712Summary(signDataHex: string): Eip712Summary | null {

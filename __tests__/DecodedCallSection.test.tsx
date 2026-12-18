@@ -229,7 +229,7 @@ describe('DecodedCallSection', () => {
   });
 
   describe('universal-router-execute', () => {
-    it('lists Universal Router subcommands with decoded parameters', () => {
+    it('lists Universal Router commands with their tokens and amounts', () => {
       const call: DecodedCall = {
         kind: 'universal-router-execute',
         deadline: '1712345678',
@@ -239,31 +239,56 @@ describe('DecodedCallSection', () => {
             command: '0x08',
             name: 'V2 Swap Exact In',
             allowRevert: false,
-            args: [
-              { name: 'recipient', type: 'address', value: ADDR_A },
-              { name: 'amountIn', type: 'uint256', value: '1000000' },
-            ],
+            detail: {
+              kind: 'swap',
+              pool: 'V2',
+              exactOut: false,
+              recipient: ADDR_A,
+              amount: 25_000_000n,
+              limit: 10n ** 18n,
+              path: [USDC_ADDRESS, DAI_ADDRESS],
+              fees: [],
+              payerIsUser: true,
+              minHopPrices: [],
+            },
           },
           {
             index: 1,
             command: '0x05',
             name: 'Transfer',
             allowRevert: true,
-            args: [{ name: 'value', type: 'uint256', value: '500' }],
+            detail: {
+              kind: 'transfer',
+              token: `0x${'0'.repeat(40)}`,
+              recipient: ADDR_B,
+              value: 500n,
+            },
           },
         ],
       };
-      render(<DecodedCallSection call={call} />);
+      render(<DecodedCallSection call={call} chainId={MAINNET} />);
 
       expect(screen.getByText('Uniswap Universal Router')).toBeTruthy();
       expect(screen.getByText('Deadline: 1712345678')).toBeTruthy();
       expect(screen.getByText('Command 1: V2 Swap Exact In')).toBeTruthy();
-      expect(screen.getByText(`recipient (address): ${ADDR_A}`)).toBeTruthy();
-      expect(screen.getByText('amountIn (uint256): 1000000')).toBeTruthy();
+      expect(
+        screen.getByText(`Token in: ${checksumEthAddress(USDC_ADDRESS)}`),
+      ).toBeTruthy();
+      expect(screen.getByText('Amount in: 25 USDC')).toBeTruthy();
+      expect(
+        screen.getByText(`Token out: ${checksumEthAddress(DAI_ADDRESS)}`),
+      ).toBeTruthy();
+      expect(screen.getByText('Minimum out: 1 DAI')).toBeTruthy();
+      expect(screen.getByText(`Recipient: ${ADDR_A}`)).toBeTruthy();
+      expect(
+        screen.getByText('Paid by: The caller, through Permit2'),
+      ).toBeTruthy();
       expect(
         screen.getByText('Command 2: Transfer (allow revert)'),
       ).toBeTruthy();
-      expect(screen.getByText('value (uint256): 500')).toBeTruthy();
+      expect(screen.getByText('Token: ETH')).toBeTruthy();
+      expect(screen.getByText('Amount: 500 wei')).toBeTruthy();
+      expect(screen.getByText(`Recipient: ${ADDR_B}`)).toBeTruthy();
     });
 
     it('shows Universal Router decode errors without dropping raw input', () => {
@@ -275,7 +300,6 @@ describe('DecodedCallSection', () => {
             command: '0x08',
             name: 'V2 Swap Exact In',
             allowRevert: false,
-            args: [],
             error: 'Could not decode command input',
             rawInput: '0xdeadbeef',
           },

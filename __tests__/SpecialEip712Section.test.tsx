@@ -3,6 +3,7 @@ import React from 'react';
 import { encodeFunctionData, encodePacked, parseAbi } from 'viem';
 
 import SpecialEip712Section from '../src/components/SignRequestDetail/eth/DataTabPanel/SpecialEip712Section';
+import { AMBIRE_HASH_ONLY_WARNING } from '../src/constants/ambire';
 import { CUSTOM_TOKEN_CAPTION } from '../src/constants/customTokens';
 import { MISCASED_ADDRESS_WARNING } from '../src/constants/eip712';
 import {
@@ -425,5 +426,27 @@ describe('SpecialEip712Section: mis-cased addresses', () => {
       />,
     );
     expect(screen.queryByText(MISCASED_ADDRESS_WARNING)).toBeNull();
+  });
+});
+
+describe('SpecialEip712Section: Ambire', () => {
+  it('shows an AmbireOperation and that it signs only a hash', () => {
+    const hash = `0x${'ab'.repeat(32)}`;
+    render(
+      <SpecialEip712Section
+        special={{
+          kind: 'ambire-operation',
+          chainId: 1,
+          account: SAFE,
+          hash,
+          miscased: [],
+        }}
+        fallbackChainId={1}
+      />,
+    );
+    expect(screen.getByText('Ambire Operation')).toBeTruthy();
+    expect(screen.getByText(AMBIRE_HASH_ONLY_WARNING)).toBeTruthy();
+    expect(screen.getByText(`Account: ${SAFE}`)).toBeTruthy();
+    expect(screen.getByText(`Hash: ${hash}`)).toBeTruthy();
   });
 });

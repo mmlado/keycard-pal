@@ -10,10 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - What's on this Keycard? in the Keycard menu shows what a card reports without its PIN, then offers the step that fits: initialize, set up a key pair, unblock the PIN, factory reset, or check the fingerprint and name
 - Seed XOR in the key pair menu combines two or more parts of 12, 18 or 24 words, shows the last word and the fingerprint of the result, and imports it to the Keycard or verifies it against the card
+- The review lists each call of an Ambire account transaction, including an account it deploys
+- The review lists the calls an Ambire account operation or user operation message approves, and says when an Ambire message signs only a hash
+- A call that gives another address control of an Ambire account carries a warning
+- A swap through Uniswap's SwapProxy shows the token it takes and the router commands it runs
 
 ### Changed
 
 - A clear-signing summary sentence is shown however long the descriptor's own wording is; only the values it fills in are limited to 200 characters
+- A Universal Router swap shows its tokens, amounts and recipients instead of raw command inputs
 
 ### Fixed
 
@@ -24,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A card the phone reports twice no longer opens "Nothing to send to the card" over a finished read
 - A clear-signing yes/no value shows its label when the descriptor writes its keys `True` and `False`
 - An NFT transfer or approval described by a clear-signing descriptor no longer shows the contract as a token contract with "Add token"
+- A Universal Router command numbered 0x20 or above is no longer shown as another command
 
 ## [1.19.0] - 2026-12-11
 
