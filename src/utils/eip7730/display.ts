@@ -1,10 +1,14 @@
 import { MISCASED_ADDRESS_WARNING } from '@/constants/eip712';
 import { DESCRIPTOR_CHECK_FAILED_WARNING } from '@/constants/eip7730';
+import { TOO_MANY_CALLS_WARNING } from '@/constants/innerCalls';
 
-import type {
-  CallDescription,
-  CallRequest,
-  MatchedDescriptor,
+import {
+  callAsWritten,
+  describeCall,
+  MAX_DESCRIBED_CALLS,
+  type CallDescription,
+  type CallRequest,
+  type MatchedDescriptor,
 } from '@/utils/callDescription';
 import {
   displayDecodedCall,
@@ -62,9 +66,15 @@ export type DisplayNode =
   | { kind: 'item'; title?: string; nodes: DisplayNode[] }
   // Rows that read as one entry, such as a Universal Router command and its arguments.
   | { kind: 'group'; rows: DisplayRow[] }
-  // Its entry may wait for a saved slice, so the review describes it on its own.
-  // `calleeShown`: a row above already names the contract it calls.
-  | { kind: 'call'; request: CallRequest; calleeShown?: boolean }
+  // Left to describeInnerCalls, since its entry may wait for a saved slice.
+  | {
+      kind: 'call';
+      request: CallRequest;
+      /** A row above already names the contract it calls. */
+      calleeShown?: boolean;
+      /** A warning a row above left to the batch this call shows, for when it is shown as written. */
+      withheldWarning?: string;
+    }
   | {
       kind: 'token';
       token: TokenMetadata;
@@ -432,7 +442,7 @@ export function displayCallSection(
     : [];
 }
 
-export function displayInnerCall(
+function displayInnerCall(
   request: CallRequest,
   description: CallDescription,
   calleeShown = false,
@@ -458,4 +468,107 @@ export function displayInnerCall(
   }
   nodes.push(textRow('Data', request.data.length > 2 ? request.data : '—'));
   return nodes;
+}
+
+type CallNode = Extract<DisplayNode, { kind: 'call' }>;
+
+/** What describeCall answered, by request: a walk that reuses it describes no call again. */
+export type CallDescriptions = Map<
+  string,
+  CallDescription | Promise<CallDescription>
+>;
+
+function describeOnce(
+  request: CallRequest,
+  descriptions: CallDescriptions,
+): CallDescription | Promise<CallDescription> {
+  const { chainId, contract, data, from, value, depth } = request;
+  const key = JSON.stringify([chainId, contract, data, from, value, depth]);
+  const known = descriptions.get(key);
+  if (known) return known;
+  const asked = describeCall(request);
+  const description =
+    asked instanceof Promise
+      ? asked.then(answer => {
+          descriptions.set(key, answer);
+          return answer;
+        })
+      : asked;
+  descriptions.set(key, description);
+  return description;
+}
+
+function asWritten(node: CallNode): DisplayNode[] {
+  const { request, calleeShown, withheldWarning } = node;
+  const nodes = displayInnerCall(request, callAsWritten(request), calleeShown);
+  return withheldWarning
+    ? [{ kind: 'warning', text: withheldWarning }, ...nodes]
+    : nodes;
+}
+
+// One count in document order across every level, so a request always describes the same calls.
+export function describeInnerCalls(
+  nodes: DisplayNode[],
+  descriptions: CallDescriptions = new Map(),
+): DisplayNode[] | Promise<DisplayNode[]> {
+  return describeFrom(nodes, descriptions, new Map());
+}
+
+// `shown` outlives a pass, so a call's rows are built once however many slices the walk waits on.
+function describeFrom(
+  nodes: DisplayNode[],
+  descriptions: CallDescriptions,
+  shown: Map<CallNode, DisplayNode[]>,
+): DisplayNode[] | Promise<DisplayNode[]> {
+  let left = MAX_DESCRIBED_CALLS;
+  let leftOut = false;
+  const waiting: Promise<CallDescription>[] = [];
+  const walk = (list: DisplayNode[]): DisplayNode[] =>
+    list.flatMap((node): DisplayNode[] => {
+      switch (node.kind) {
+        case 'item':
+          return [{ ...node, nodes: walk(node.nodes) }];
+        case 'entry':
+          return [
+            {
+              ...node,
+              display: { ...node.display, nodes: walk(node.display.nodes) },
+            },
+          ];
+        case 'call': {
+          if (left === 0) {
+            leftOut = true;
+            return asWritten(node);
+          }
+          left -= 1;
+          let inner = shown.get(node);
+          if (!inner) {
+            const description = describeOnce(node.request, descriptions);
+            // Read on as if it held no calls, so every slice this pass reaches is read at once.
+            if (description instanceof Promise) {
+              waiting.push(description);
+              return [];
+            }
+            inner = displayInnerCall(
+              node.request,
+              description,
+              node.calleeShown,
+            );
+            shown.set(node, inner);
+          }
+          return walk(inner);
+        }
+        default:
+          return [node];
+      }
+    });
+  const result = walk(nodes);
+  if (waiting.length > 0) {
+    return Promise.all(waiting).then(() =>
+      describeFrom(nodes, descriptions, shown),
+    );
+  }
+  return leftOut
+    ? [{ kind: 'warning', text: TOO_MANY_CALLS_WARNING }, ...result]
+    : result;
 }

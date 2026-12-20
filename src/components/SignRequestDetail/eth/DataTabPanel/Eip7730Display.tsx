@@ -1,3 +1,4 @@
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
@@ -7,16 +8,17 @@ import AddressInfoRow from '@/components/ens/AddressInfoRow.online';
 import InfoRow from '@/components/InfoRow';
 import WithAddToken from '@/components/WithAddToken';
 
-import { useCallDescription } from '@/hooks/useCallDescription';
 import { useDescriptorSource } from '@/hooks/useDescriptorSource';
+import { useRegistryAnswer } from '@/hooks/useRegistryAnswer';
 
-import type { CallRequest } from '@/utils/callDescription';
 import {
-  displayInnerCall,
+  describeInnerCalls,
+  type CallDescriptions,
   type DescriptorDisplay,
   type DisplayNode,
   type DisplayRow,
 } from '@/utils/eip7730/display';
+import { getSavedIndex, subscribeSavedIndex } from '@/utils/eip7730/lookup';
 
 import TokenSymbolRow from './DecodedCallSection/TokenSymbolRow';
 import { ElementBlock, SectionHeader, WarningRow } from './shared';
@@ -57,18 +59,17 @@ function Caption({ text }: { text: string }) {
   );
 }
 
-function InnerCall({
-  request,
-  calleeShown,
-}: {
-  request: CallRequest;
-  calleeShown?: boolean;
-}) {
-  const { description } = useCallDescription(request);
-  if (!description) return null;
-  return (
-    <DisplayNodes nodes={displayInnerCall(request, description, calleeShown)} />
+// One walk per review, so the limit counts the calls of every level together.
+function useShownNodes(nodes: DisplayNode[]): DisplayNode[] | null {
+  const saved = useSyncExternalStore(subscribeSavedIndex, getSavedIndex);
+  // Kept per registry, so a parent's re-render describes no call again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const descriptions: CallDescriptions = useMemo(() => new Map(), [saved]);
+  const ask = useCallback(
+    () => describeInnerCalls(nodes, descriptions),
+    [nodes, descriptions],
   );
+  return useRegistryAnswer(ask).answer;
 }
 
 function Node({ node }: { node: DisplayNode }) {
@@ -83,7 +84,7 @@ function Node({ node }: { node: DisplayNode }) {
     case 'item':
       return (
         <ElementBlock title={node.title}>
-          <DisplayNodes nodes={node.nodes} />
+          <Nodes nodes={node.nodes} />
         </ElementBlock>
       );
     case 'group':
@@ -95,9 +96,8 @@ function Node({ node }: { node: DisplayNode }) {
         </View>
       );
     case 'call':
-      return (
-        <InnerCall request={node.request} calleeShown={node.calleeShown} />
-      );
+      // describeInnerCalls has replaced every call before anything is drawn.
+      return null;
     case 'token':
       return (
         <>
@@ -109,11 +109,11 @@ function Node({ node }: { node: DisplayNode }) {
         </>
       );
     case 'entry':
-      return <Eip7730Display display={node.display} />;
+      return <Entry display={node.display} />;
   }
 }
 
-export function DisplayNodes({ nodes }: { nodes: DisplayNode[] }) {
+function Nodes({ nodes }: { nodes: DisplayNode[] }) {
   return (
     <>
       {nodes.map((node, i) => (
@@ -121,6 +121,12 @@ export function DisplayNodes({ nodes }: { nodes: DisplayNode[] }) {
       ))}
     </>
   );
+}
+
+/** Draws nothing while a saved slice is read. */
+export function DisplayNodes({ nodes }: { nodes: DisplayNode[] }) {
+  const shown = useShownNodes(nodes);
+  return shown && <Nodes nodes={shown} />;
 }
 
 function SourceLine() {
@@ -132,11 +138,7 @@ function SourceLine() {
   );
 }
 
-export default function Eip7730Display({
-  display,
-}: {
-  display: DescriptorDisplay;
-}) {
+function Entry({ display }: { display: DescriptorDisplay }) {
   return (
     <View>
       {display.heading && (
@@ -154,9 +156,18 @@ export default function Eip7730Display({
       >
         {display.review}
       </Text>
-      <DisplayNodes nodes={display.nodes} />
+      <Nodes nodes={display.nodes} />
     </View>
   );
+}
+
+/** Draws nothing while a saved slice is read. */
+export default function Eip7730Display({
+  display,
+}: {
+  display: DescriptorDisplay;
+}) {
+  return <DisplayNodes nodes={[{ kind: 'entry', display }]} />;
 }
 
 const styles = StyleSheet.create({

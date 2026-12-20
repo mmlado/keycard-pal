@@ -112,6 +112,12 @@ function operationRow(
       };
 }
 
+// Shown as written, the call no longer shows the batch its Operation row left the warning to.
+const withheld = (operation: SafeOperation, row: DisplayRow) =>
+  operation === 'delegatecall' && row.warnings.length === 0
+    ? { withheldWarning: DELEGATE_CALL_WARNING }
+    : {};
+
 const nativeValue = (wei: bigint, chainId: number | undefined) =>
   weiToNative(
     wei,
@@ -126,11 +132,17 @@ function multiSendItem(
   zeroIsSafe: boolean,
 ): DisplayNode {
   const isCall = sub.operation === 'call';
+  const operation = operationRow(
+    sub.operation,
+    sub.to,
+    place.depth + 1,
+    sub.data,
+  );
   return {
     kind: 'item',
     title: `Call ${index + 1} of ${count}`,
     nodes: [
-      operationRow(sub.operation, sub.to, place.depth + 1, sub.data),
+      operation,
       // A delegate call carries no value.
       ...(isCall
         ? [textRow('Value', nativeValue(sub.value, place.chainId))]
@@ -140,6 +152,7 @@ function multiSendItem(
         : []),
       {
         kind: 'call',
+        ...withheld(sub.operation, operation),
         request: {
           chainId: place.chainId,
           contract: sub.to,
@@ -157,10 +170,16 @@ function displaySafeExecTransaction(
   place: CallPlace,
 ): DisplayNode[] {
   const isCall = call.operation === 'call';
+  const operation = operationRow(
+    call.operation,
+    call.to,
+    place.depth + 1,
+    call.data,
+  );
   return [
     { kind: 'section', title: 'Safe Transaction' },
     addressRow('To', call.to),
-    operationRow(call.operation, call.to, place.depth + 1, call.data),
+    operation,
     ...(isCall
       ? [textRow('Value', nativeValue(call.value, place.chainId))]
       : []),
@@ -171,6 +190,7 @@ function displaySafeExecTransaction(
         {
           kind: 'call',
           calleeShown: true,
+          ...withheld(call.operation, operation),
           request: {
             chainId: place.chainId,
             contract: call.to,

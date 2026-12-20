@@ -13,6 +13,9 @@ import { decodeCalldata, type DecodedCall } from '@/utils/txParser';
 // Deeper than this a crafted registry or calldata could nest without end.
 export const MAX_CALL_DEPTH = 3;
 
+// An ABI array can point every element at one call, so the calls grow faster than the bytes.
+export const MAX_DESCRIBED_CALLS = 512;
+
 export type CallRequest = {
   chainId: number | undefined;
   /** The transaction's `to`, or an inner call's callee. */
@@ -120,16 +123,21 @@ function describe(
   return { view, ...match, decoded, selector, contractRow };
 }
 
+// Data that is not whole bytes decodes shifted, so it is only ever shown as written.
+const selectorOf = (data: string): string | null =>
+  isWholeBytes(data) && /^0x[0-9a-f]{8}/i.test(data) ? data.slice(0, 10) : null;
+
+/** A call past MAX_DESCRIBED_CALLS: nothing is looked up or decoded. */
+export function callAsWritten(request: CallRequest): CallDescription {
+  return describe(request, null, null, selectorOf(request.data));
+}
+
 /** Waits only while the entry's saved slice is read. */
 export function describeCall(
   request: CallRequest,
 ): CallDescription | Promise<CallDescription> {
   const { chainId, contract, data, depth } = request;
-  // Data that is not whole bytes decodes shifted, so it is only ever shown as written.
-  const selector =
-    isWholeBytes(data) && /^0x[0-9a-f]{8}/i.test(data)
-      ? data.slice(0, 10)
-      : null;
+  const selector = selectorOf(data);
   const readable = selector !== null && depth <= MAX_CALL_DEPTH;
   const decoded = readable ? decodeCalldata(data) : null;
   const found =
