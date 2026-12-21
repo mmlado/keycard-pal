@@ -4,6 +4,7 @@ import {
   callAsWritten,
   describeCall,
   MAX_CALL_DEPTH,
+  readCallSlice,
   type CallDescription,
   type CallRequest,
 } from '../src/utils/callDescription';
@@ -215,5 +216,37 @@ describe('callAsWritten', () => {
     ).toBeNull();
     expect(lookup).not.toHaveBeenCalled();
     expect(decode).not.toHaveBeenCalled();
+  });
+});
+
+describe('readCallSlice', () => {
+  const request = { chainId: 1, contract: USDT, data: transfer, depth: 1 };
+
+  it('starts reading the saved slice describeCall would wait for, and decodes nothing', () => {
+    const slice = Promise.resolve(null);
+    const lookup = jest
+      .spyOn(eip7730Lookup, 'lookupCalldata')
+      .mockReturnValue(slice);
+    const decode = jest.spyOn(txParser, 'decodeCalldata');
+    expect(readCallSlice(request)).toBe(slice);
+    expect(lookup).toHaveBeenCalledWith(1, USDT, '0xa9059cbb');
+    expect(decode).not.toHaveBeenCalled();
+  });
+
+  it('reads nothing where describeCall looks nothing up, or for a slice it has', () => {
+    const lookup = jest.spyOn(eip7730Lookup, 'lookupCalldata');
+    for (const nothing of [
+      { ...request, data: transfer.slice(0, -1) },
+      { ...request, data: '0x' },
+      { ...request, depth: MAX_CALL_DEPTH + 1 },
+      { ...request, chainId: undefined },
+      { ...request, contract: undefined },
+    ]) {
+      expect(readCallSlice(nothing)).toBeNull();
+    }
+    expect(lookup).not.toHaveBeenCalled();
+    // The bundled index answers at once.
+    expect(readCallSlice(request)).toBeNull();
+    expect(lookup).toHaveBeenCalledTimes(1);
   });
 });

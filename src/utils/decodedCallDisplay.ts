@@ -81,23 +81,25 @@ export function tokenContractRows(
   ];
 }
 
-// Every Safe batch delegate calls MultiSend, and its calls carry their own warnings,
-// but only where the review shows the decoded batch.
+// A MultiSend batch's calls carry their own warnings, but only where the review shows it decoded.
 export function delegateCallWarnings(
   target: string | undefined,
   depth: number,
   data: string | undefined,
 ): string[] {
   const batch =
-    data !== undefined && depth <= MAX_CALL_DEPTH ? decodeCalldata(data) : null;
-  return target &&
+    target &&
     SAFE_MULTI_SEND_VERSIONS.has(target.toLowerCase()) &&
-    batch?.kind === 'multi-send' &&
-    !batch.malformed
+    depth <= MAX_CALL_DEPTH &&
+    data !== undefined
+      ? decodeCalldata(data)
+      : null;
+  return batch?.kind === 'multi-send' && !batch.malformed
     ? []
     : [DELEGATE_CALL_WARNING];
 }
 
+// The call may end up past the review's limit, so its batch is decoded only once it is described.
 function operationRow(
   operation: SafeOperation,
   target: string,
@@ -108,15 +110,10 @@ function operationRow(
     ? textRow('Operation', 'Call')
     : {
         ...textRow('Operation', 'Delegate call'),
-        warnings: delegateCallWarnings(target, depth, data),
+        warnings: [DELEGATE_CALL_WARNING],
+        delegateCall: { target, depth, data },
       };
 }
-
-// Shown as written, the call no longer shows the batch its Operation row left the warning to.
-const withheld = (operation: SafeOperation, row: DisplayRow) =>
-  operation === 'delegatecall' && row.warnings.length === 0
-    ? { withheldWarning: DELEGATE_CALL_WARNING }
-    : {};
 
 const nativeValue = (wei: bigint, chainId: number | undefined) =>
   weiToNative(
@@ -132,17 +129,11 @@ function multiSendItem(
   zeroIsSafe: boolean,
 ): DisplayNode {
   const isCall = sub.operation === 'call';
-  const operation = operationRow(
-    sub.operation,
-    sub.to,
-    place.depth + 1,
-    sub.data,
-  );
   return {
     kind: 'item',
     title: `Call ${index + 1} of ${count}`,
     nodes: [
-      operation,
+      operationRow(sub.operation, sub.to, place.depth + 1, sub.data),
       // A delegate call carries no value.
       ...(isCall
         ? [textRow('Value', nativeValue(sub.value, place.chainId))]
@@ -152,7 +143,6 @@ function multiSendItem(
         : []),
       {
         kind: 'call',
-        ...withheld(sub.operation, operation),
         request: {
           chainId: place.chainId,
           contract: sub.to,
@@ -170,16 +160,10 @@ function displaySafeExecTransaction(
   place: CallPlace,
 ): DisplayNode[] {
   const isCall = call.operation === 'call';
-  const operation = operationRow(
-    call.operation,
-    call.to,
-    place.depth + 1,
-    call.data,
-  );
   return [
     { kind: 'section', title: 'Safe Transaction' },
     addressRow('To', call.to),
-    operation,
+    operationRow(call.operation, call.to, place.depth + 1, call.data),
     ...(isCall
       ? [textRow('Value', nativeValue(call.value, place.chainId))]
       : []),
@@ -190,7 +174,6 @@ function displaySafeExecTransaction(
         {
           kind: 'call',
           calleeShown: true,
-          ...withheld(call.operation, operation),
           request: {
             chainId: place.chainId,
             contract: call.to,

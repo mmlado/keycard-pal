@@ -13,6 +13,7 @@ import Eip7730Display, {
 } from '../src/components/SignRequestDetail/eth/DataTabPanel/Eip7730Display';
 
 import * as callDescription from '../src/utils/callDescription';
+import * as displayModel from '../src/utils/eip7730/display';
 import type {
   DescriptorDisplay,
   DisplayNode,
@@ -322,6 +323,29 @@ describe('Eip7730Display', () => {
       expect(screen.getByText('ERC-20 Transfer')).toBeTruthy();
     } finally {
       act(() => setSavedIndex(null));
+    }
+  });
+
+  it('draws nothing for a call the walk left undescribed', () => {
+    const walk = jest
+      .spyOn(displayModel, 'describeInnerCalls')
+      .mockImplementation(nodes => nodes);
+    try {
+      render(
+        <DisplayNodes
+          nodes={[
+            { kind: 'text', label: 'Amount', value: '7', warnings: [] },
+            {
+              kind: 'call',
+              request: { chainId: 1, contract: USDT, data: transfer, depth: 1 },
+            },
+          ]}
+        />,
+      );
+      expect(screen.getByText('Amount: 7')).toBeTruthy();
+      expect(screen.queryByText(/Transfer|Contract|Data/)).toBeNull();
+    } finally {
+      walk.mockRestore();
     }
   });
 });

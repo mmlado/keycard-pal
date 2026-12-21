@@ -1,4 +1,4 @@
-import { lookupCalldata } from '@/utils/eip7730/lookup';
+import { lookupCalldata, type FormatLookup } from '@/utils/eip7730/lookup';
 import { withMapValues } from '@/utils/eip7730/maps';
 import {
   buildArgsEachResolver,
@@ -127,23 +127,44 @@ function describe(
 const selectorOf = (data: string): string | null =>
   isWholeBytes(data) && /^0x[0-9a-f]{8}/i.test(data) ? data.slice(0, 10) : null;
 
+const readableSelector = (selector: string | null, depth: number) =>
+  depth <= MAX_CALL_DEPTH ? selector : null;
+
+// Shared with readCallSlice, so a slice read ahead is the one describeCall waits for.
+function lookupEntry(
+  request: CallRequest,
+  selector: string | null,
+): FormatLookup {
+  const { chainId, contract, depth } = request;
+  const readable = readableSelector(selector, depth);
+  return readable !== null && chainId !== undefined && contract
+    ? lookupCalldata(chainId, contract, readable)
+    : null;
+}
+
 /** A call past MAX_DESCRIBED_CALLS: nothing is looked up or decoded. */
 export function callAsWritten(request: CallRequest): CallDescription {
   return describe(request, null, null, selectorOf(request.data));
+}
+
+/** Starts reading the saved slice describeCall would wait for; null when it would not wait. */
+export function readCallSlice(
+  request: CallRequest,
+): Promise<Eip7730DisplayFormat | null> | null {
+  const found = lookupEntry(request, selectorOf(request.data));
+  return found instanceof Promise ? found : null;
 }
 
 /** Waits only while the entry's saved slice is read. */
 export function describeCall(
   request: CallRequest,
 ): CallDescription | Promise<CallDescription> {
-  const { chainId, contract, data, depth } = request;
-  const selector = selectorOf(data);
-  const readable = selector !== null && depth <= MAX_CALL_DEPTH;
-  const decoded = readable ? decodeCalldata(data) : null;
-  const found =
-    readable && chainId !== undefined && contract
-      ? lookupCalldata(chainId, contract, selector)
+  const selector = selectorOf(request.data);
+  const decoded =
+    readableSelector(selector, request.depth) !== null
+      ? decodeCalldata(request.data)
       : null;
+  const found = lookupEntry(request, selector);
   return found instanceof Promise
     ? found.then(format => describe(request, format, decoded, selector))
     : describe(request, found, decoded, selector);

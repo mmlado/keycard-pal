@@ -1763,26 +1763,24 @@ describe('describeInnerCalls', () => {
     ]);
   });
 
-  it('warns on a delegate call past the limit, whose batch it no longer decodes', () => {
+  it('decodes no batch of a delegate call past the limit, and keeps the warning on its Operation row', () => {
     const inner = batch(plainCalls(1));
     const count = MAX_DESCRIBED_CALLS + 2;
-    const nodes = callSection(
-      MULTI_SEND_1_4_1,
-      batch([
-        ...plainCalls(MAX_DESCRIBED_CALLS),
-        [1, MULTI_SEND_1_4_1, 0n, inner],
-        [1, SOME_CONTRACT, 0n, '0xdeadbeef'],
-      ]),
-    );
+    const data = batch([
+      ...plainCalls(MAX_DESCRIBED_CALLS),
+      [1, MULTI_SEND_1_4_1, 0n, inner],
+      [1, SOME_CONTRACT, 0n, '0xdeadbeef'],
+    ]);
+    // Started before the rows are built, so building them counts too.
     const decode = jest.spyOn(txParser, 'decodeCalldata');
-    const shownLines = outline(nodes);
-    expect(decode).not.toHaveBeenCalled();
+    const shownLines = outline(callSection(MULTI_SEND_1_4_1, data));
+    expect(decode.mock.calls).toEqual([[data]]);
     expect(
       shownLines.slice(shownLines.indexOf(`Call ${count - 1} of ${count}`)),
     ).toEqual([
       `Call ${count - 1} of ${count}`,
       '  Operation: Delegate call',
-      `  ! ${DELEGATE_CALL_WARNING}`,
+      `    ! ${DELEGATE_CALL_WARNING}`,
       `  Contract: ${MULTI_SEND_1_4_1}`,
       '  Contract call: 0x8d80ff0a',
       `  Data: ${inner}`,
@@ -1795,27 +1793,93 @@ describe('describeInnerCalls', () => {
     ]);
   });
 
-  it("warns on a Safe's delegate call past the limit too", () => {
+  it("decodes no batch of a Safe's delegate call past the limit, and keeps the warning on its Operation row", () => {
     const inner = batch(plainCalls(1));
-    const shownLines = outline(
-      callSection(
-        MULTI_SEND_1_4_1,
-        batch([
-          ...plainCalls(MAX_DESCRIBED_CALLS - 1),
-          [0, SAFE, 0n, exec(MULTI_SEND_1_4_1, 0n, inner, 1)],
-        ]),
-      ),
-    );
+    const safeCall = exec(MULTI_SEND_1_4_1, 0n, inner, 1);
+    const data = batch([
+      ...plainCalls(MAX_DESCRIBED_CALLS - 1),
+      [0, SAFE, 0n, safeCall],
+    ]);
+    const decode = jest.spyOn(txParser, 'decodeCalldata');
+    const shownLines = outline(callSection(MULTI_SEND_1_4_1, data));
+    expect(decode.mock.calls).toEqual([[data], [safeCall]]);
     const safe = shownLines.indexOf('  # Safe Transaction');
     expect(shownLines.slice(safe, safe + 8)).toEqual([
       '  # Safe Transaction',
       `  To: ${MULTI_SEND_1_4_1}`,
       '  Operation: Delegate call',
-      '  -',
       `    ! ${DELEGATE_CALL_WARNING}`,
+      '  -',
       '    Contract call: 0x8d80ff0a',
       `    Data: ${inner}`,
       '  Safe tx gas: 0',
+    ]);
+  });
+
+  it('lifts the warning off a delegate call it describes into a known MultiSend whose batch it decodes, and off no other', () => {
+    const inner = batch(plainCalls(1));
+    const safeCall = (to: string, data: string) => exec(to, 0n, data, 1);
+    expect(
+      outline(
+        callSection(
+          MULTI_SEND_1_4_1,
+          batch([
+            [1, MULTI_SEND_1_4_1, 0n, inner],
+            [1, SOME_CONTRACT, 0n, '0xdeadbeef'],
+            [0, SAFE, 0n, safeCall(MULTI_SEND_1_4_1, inner)],
+            [0, SAFE, 0n, safeCall(SOME_CONTRACT, '0xdeadbeef')],
+          ]),
+        ),
+      ).filter(line => /Operation: Delegate call|!/.test(line)),
+    ).toEqual([
+      '  Operation: Delegate call',
+      '  Operation: Delegate call',
+      `    ! ${DELEGATE_CALL_WARNING}`,
+      '  Operation: Delegate call',
+      '  Operation: Delegate call',
+      `    ! ${DELEGATE_CALL_WARNING}`,
+    ]);
+  });
+
+  it("builds a delegate call's Operation row with its warning, and shows nothing of what lifts it", () => {
+    const nodes = callSection(
+      MULTI_SEND_1_4_1,
+      batch([[1, MULTI_SEND_1_4_1, 0n, batch(plainCalls(1))]]),
+    );
+    const operation = (list: DisplayNode[]) =>
+      list.flatMap(node => (node.kind === 'item' ? node.nodes : []))[0];
+    expect(operation(nodes)).toMatchObject({
+      label: 'Operation',
+      warnings: [DELEGATE_CALL_WARNING],
+    });
+    expect(operation(shown(nodes))).toStrictEqual({
+      kind: 'text',
+      label: 'Operation',
+      value: 'Delegate call',
+      warnings: [],
+    });
+  });
+
+  it('keeps the warning of an Operation row whose next call is not its own', () => {
+    const inner = batch(plainCalls(1));
+    const row: DisplayNode = {
+      kind: 'text',
+      label: 'Operation',
+      value: 'Delegate call',
+      warnings: [DELEGATE_CALL_WARNING],
+      delegateCall: { target: MULTI_SEND_1_4_1, depth: 1, data: inner },
+    };
+    const callTo = (contract: string): DisplayNode => ({
+      kind: 'call',
+      request: { chainId: 1, contract, data: inner, depth: 1 },
+    });
+    expect(outline([row, callTo(SOME_CONTRACT)]).slice(0, 2)).toEqual([
+      'Operation: Delegate call',
+      `  ! ${DELEGATE_CALL_WARNING}`,
+    ]);
+    expect(outline([row, callTo(MULTI_SEND_1_4_1)]).slice(0, 2)).toEqual([
+      'Operation: Delegate call',
+      `Contract: ${MULTI_SEND_1_4_1}`,
     ]);
   });
 
@@ -1908,6 +1972,53 @@ describe('describeInnerCalls', () => {
       expect(described).toHaveBeenCalledTimes(MAX_DESCRIBED_CALLS);
     });
 
+    it('describes no call past the limit while it waits for a slice', async () => {
+      // The first call's own calls fill the limit, so none of its siblings may be described.
+      const children = Array.from({ length: MAX_DESCRIBED_CALLS - 1 }, (_, i) =>
+        encode('transfer(address to, uint256 amount)', [
+          RECIPIENT,
+          BigInt(i + 1),
+        ]),
+      );
+      const nodes = callSection(
+        MULTI_SEND_1_4_1,
+        batch([
+          [0, POSITIONS, 0n, encode('multicall(bytes[] data)', [children])],
+          ...Array.from(
+            { length: MAX_DESCRIBED_CALLS - 1 },
+            (_, i): Sub => [0, RECIPIENT, BigInt(i + 1), '0x'],
+          ),
+        ]),
+      );
+      const expected = outline(nodes);
+      expect(expected[0]).toBe(LIMIT_WARNING);
+      // Only the first call's slice is looked up, and it is not read yet.
+      readSlices([]);
+      const described = jest.spyOn(callDescription, 'describeCall');
+      expect(outlineAt(await describeInnerCalls(nodes), '')).toEqual(expected);
+      expect(described).toHaveBeenCalledTimes(MAX_DESCRIBED_CALLS);
+    });
+
+    it('decodes as much while it waits for a slice as with the slice read', async () => {
+      const inner = batch(plainCalls(1));
+      const nodes = callSection(
+        MULTI_SEND_1_4_1,
+        batch([
+          [1, MULTI_SEND_1_4_1, 0n, inner],
+          [0, USDT, 0n, transfer],
+        ]),
+      );
+      const decode = jest.spyOn(txParser, 'decodeCalldata');
+      const expected = outline(nodes);
+      // The delegate call's batch once for the call and once for its Operation row.
+      const decoded = [[inner], [inner], [transfer]];
+      expect(decode.mock.calls).toEqual(decoded);
+      decode.mockClear();
+      readSlices([MULTI_SEND_1_4_1]);
+      expect(outlineAt(await describeInnerCalls(nodes), '')).toEqual(expected);
+      expect(decode.mock.calls).toEqual(decoded);
+    });
+
     it('reads every slice a walk reaches at once', async () => {
       const nodes = callSection(
         MULTI_SEND_1_4_1,
@@ -1925,6 +2036,21 @@ describe('describeInnerCalls', () => {
         `end ${usdt}`,
         `end ${usdc}`,
       ]);
+    });
+
+    it('reads no slice of a call past the limit', async () => {
+      const nodes = callSection(
+        MULTI_SEND_1_4_1,
+        batch([
+          ...plainCalls(MAX_DESCRIBED_CALLS - 1),
+          [0, USDT, 0n, transfer],
+          [0, USDC, 0n, transfer],
+        ]),
+      );
+      readSlices([]);
+      await describeInnerCalls(nodes);
+      const usdt = USDT.toLowerCase();
+      expect(reads).toEqual([`start ${usdt}`, `end ${usdt}`]);
     });
   });
 });
