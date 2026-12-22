@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A card the phone reports twice no longer opens "Nothing to send to the card" over a finished read
 - A clear-signing yes/no value shows its label when the descriptor writes its keys `True` and `False`
 - An NFT transfer or approval described by a clear-signing descriptor no longer shows the contract as a token contract with "Add token"
+- A request with a very large number of inner calls no longer freezes the review
 
 ## [1.19.0] - 2026-12-11
 

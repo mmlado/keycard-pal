@@ -1,5 +1,4 @@
-// Every v2 test vector of the clear-signing registry, through the app's own lookup,
-// decoding and display. scripts/check-eip7730-vectors.js runs it and reads the report.
+// Run by scripts/check-eip7730-vectors.js, which reads the report it writes.
 import fs from 'fs';
 import path from 'path';
 import { parseTransaction } from 'viem';
@@ -7,8 +6,8 @@ import { parseTransaction } from 'viem';
 import { describeCall } from '../../src/utils/callDescription';
 import { parseEip712RawTypedData } from '../../src/utils/eip712';
 import {
+  describeInnerCalls,
   displayCallSection,
-  displayInnerCall,
   displayMessage,
   type DescriptorDisplay,
   type DisplayNode,
@@ -86,7 +85,13 @@ function flatten(fields: Expected['fields']): [string, string][] {
   );
 }
 
-// Inner calls are described the way the review describes them; the bundled index never waits.
+// Inner calls are described by the review's own walk; the bundled index never waits.
+function shownNodes(nodes: DisplayNode[]): DisplayNode[] {
+  const described = describeInnerCalls(nodes);
+  if (described instanceof Promise) throw new Error('unexpected promise');
+  return described;
+}
+
 function walk(nodes: DisplayNode[], shown: Shown): void {
   for (const node of nodes) {
     switch (node.kind) {
@@ -111,16 +116,6 @@ function walk(nodes: DisplayNode[], shown: Shown): void {
       case 'entry':
         walk(node.display.nodes, shown);
         break;
-      case 'call': {
-        const description = describeCall(node.request);
-        if (description instanceof Promise)
-          throw new Error('unexpected promise');
-        walk(
-          displayInnerCall(node.request, description, node.calleeShown),
-          shown,
-        );
-        break;
-      }
     }
   }
 }
@@ -223,7 +218,7 @@ test('registry test vectors', () => {
       let prepared: Prepared;
       try {
         prepared = prepare(vector);
-        if ('nodes' in prepared) walk(prepared.nodes, shown);
+        if ('nodes' in prepared) walk(shownNodes(prepared.nodes), shown);
       } catch (e) {
         results.push({ ...base, status: 'error', why: String(e) });
         continue;

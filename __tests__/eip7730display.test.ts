@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import {
   encodeFunctionData,
   encodePacked,
@@ -8,26 +10,30 @@ import {
 import { UNLIMITED_APPROVAL_WARNING } from '../src/constants/approval';
 import { MISCASED_ADDRESS_WARNING } from '../src/constants/eip712';
 import { DESCRIPTOR_CHECK_FAILED_WARNING } from '../src/constants/eip7730';
+import { TOO_MANY_CALLS_WARNING } from '../src/constants/innerCalls';
 import {
   DELEGATE_CALL_WARNING,
   UNKNOWN_MULTI_SEND_WARNING,
   ZERO_ADDRESS_CALL_WARNING,
 } from '../src/constants/safe';
 
+import * as callDescription from '../src/utils/callDescription';
 import {
   describeCall,
+  MAX_DESCRIBED_CALLS,
   type CallDescription,
   type MatchedDescriptor,
 } from '../src/utils/callDescription';
 import { displayDecodedCall } from '../src/utils/decodedCallDisplay';
 import {
+  describeInnerCalls,
   displayCallSection,
   displayDescriptor,
-  displayInnerCall,
   displayMessage,
   ENCRYPTED_VALUE_LABEL,
   MESSAGE_SECTION,
   SIGNER_CAPTION,
+  type CallDescriptions,
   type DisplayNode,
 } from '../src/utils/eip7730/display';
 import {
@@ -47,6 +53,7 @@ import type {
   Eip7730Field,
 } from '../src/utils/eip7730/zip';
 import { checksumEthAddress } from '../src/utils/ethereumAddress';
+import * as txParser from '../src/utils/txParser';
 import { decodeCalldata } from '../src/utils/txParser';
 
 const USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
@@ -82,9 +89,19 @@ function now(description: CallDescription | Promise<CallDescription>) {
   return description;
 }
 
-// Rows as `label: value`, a token as [SYMBOL], warnings and captions under their row,
-// blocks indented under their title; an inner call is described as the review describes it.
-function outline(nodes: DisplayNode[], indent = ''): string[] {
+// The review's own walk describes every inner call; the bundled index never waits.
+function shown(nodes: DisplayNode[]): DisplayNode[] {
+  const described = describeInnerCalls(nodes);
+  if (described instanceof Promise) throw new Error('waited for a slice');
+  return described;
+}
+
+// One line per drawn row, so an expectation reads like the review.
+function outline(nodes: DisplayNode[]): string[] {
+  return outlineAt(shown(nodes), '');
+}
+
+function outlineAt(nodes: DisplayNode[], indent: string): string[] {
   return nodes.flatMap((node): string[] => {
     switch (node.kind) {
       case 'text':
@@ -106,28 +123,66 @@ function outline(nodes: DisplayNode[], indent = ''): string[] {
       case 'item':
         return [
           `${indent}${node.title ?? '-'}`,
-          ...outline(node.nodes, `${indent}  `),
+          ...outlineAt(node.nodes, `${indent}  `),
         ];
       case 'call':
-        return outline(
-          displayInnerCall(
-            node.request,
-            now(describeCall(node.request)),
-            node.calleeShown,
-          ),
-          indent,
-        );
+        throw new Error('an inner call left undescribed');
       case 'token':
         return [`${indent}token ${node.token.symbol}`];
       case 'entry':
         return [
           `${indent}= ${node.display.heading}`,
-          ...outline(node.display.nodes, indent),
+          ...outlineAt(node.display.nodes, indent),
         ];
       case 'group':
-        return [`${indent}group`, ...outline(node.rows, `${indent}  `)];
+        return [`${indent}group`, ...outlineAt(node.rows, `${indent}  `)];
     }
   });
+}
+
+const MULTI_SEND_1_4_1 = '0x38869bf66a61cF6bDB996A6aE40D5853Fd43B526';
+const SAFE = checksumEthAddress('0x5afe5afe5afe5afe5afe5afe5afe5afe5afe5afe');
+
+type Sub = [operation: number, to: string, value: bigint, data: string];
+
+const batch = (calls: Sub[]) =>
+  encode('multiSend(bytes transactions)', [
+    `0x${calls
+      .map(([operation, to, value, data]) =>
+        encodePacked(
+          ['uint8', 'address', 'uint256', 'uint256', 'bytes'],
+          [
+            operation,
+            to as `0x${string}`,
+            value,
+            BigInt((data.length - 2) / 2),
+            data as `0x${string}`,
+          ],
+        ).slice(2),
+      )
+      .join('')}`,
+  ]);
+
+const exec = (to: string, value: bigint, data: string, operation: number) =>
+  encode(
+    'execTransaction(address to, uint256 value, bytes data, uint8 operation, uint256 safeTxGas, uint256 baseGas, uint256 gasPrice, address gasToken, address refundReceiver, bytes signatures)',
+    [
+      to,
+      value,
+      data,
+      operation,
+      0n,
+      0n,
+      0n,
+      ZERO,
+      ZERO,
+      `0x${'11'.repeat(65)}`,
+    ],
+  );
+
+function callSection(contract: string, data: string): DisplayNode[] {
+  const place = { chainId: 1, contract, depth: 0 };
+  return displayCallSection(now(describeCall({ ...place, data })), place);
 }
 
 function descriptorFor(
@@ -1060,14 +1115,8 @@ describe('displayDescriptor: inner calls', () => {
 });
 
 describe('displayCallSection', () => {
-  const place = (contract: string) => ({ chainId: 1, contract, depth: 0 });
   const section = (contract: string, data: string) =>
-    outline(
-      displayCallSection(
-        now(describeCall({ ...place(contract), data })),
-        place(contract),
-      ),
-    );
+    outline(callSection(contract, data));
   // An entry that reads its token from the contract it is called on.
   const amountAtTo = (signature: string) => ({
     intent: 'Approve',
@@ -1296,33 +1345,9 @@ describe('displayDecodedCall', () => {
 
 describe('a Safe MultiSend batch', () => {
   const MULTI_SEND_1_3_0 = '0xA238CBeb142c10Ef7Ad8442C6D1f9E89e07e7761';
-  const MULTI_SEND_1_4_1 = '0x38869bf66a61cF6bDB996A6aE40D5853Fd43B526';
   const MULTI_SEND_1_5_0 = '0x218543288004CD07832472D464648173c77D7eB7';
-
-  type Sub = [operation: number, to: string, value: bigint, data: string];
-  const batch = (calls: Sub[]) =>
-    encode('multiSend(bytes transactions)', [
-      `0x${calls
-        .map(([operation, to, value, data]) =>
-          encodePacked(
-            ['uint8', 'address', 'uint256', 'uint256', 'bytes'],
-            [
-              operation,
-              to as `0x${string}`,
-              value,
-              BigInt((data.length - 2) / 2),
-              data as `0x${string}`,
-            ],
-          ).slice(2),
-        )
-        .join('')}`,
-    ]);
-  const review = (contract: string, data: string) => {
-    const place = { chainId: 1, contract, depth: 0 };
-    return outline(
-      displayCallSection(now(describeCall({ ...place, data })), place),
-    );
-  };
+  const review = (contract: string, data: string) =>
+    outline(callSection(contract, data));
 
   it('describes every call on its own, a delegate call with a warning', () => {
     const data = batch([
@@ -1456,30 +1481,7 @@ describe('a Safe MultiSend batch', () => {
 });
 
 describe('a Safe execTransaction', () => {
-  const SAFE = checksumEthAddress('0x5afe5afe5afe5afe5afe5afe5afe5afe5afe5afe');
-  const MULTI_SEND_1_4_1 = '0x38869bf66a61cF6bDB996A6aE40D5853Fd43B526';
-  const exec = (to: string, value: bigint, data: string, operation: number) =>
-    encode(
-      'execTransaction(address to, uint256 value, bytes data, uint8 operation, uint256 safeTxGas, uint256 baseGas, uint256 gasPrice, address gasToken, address refundReceiver, bytes signatures)',
-      [
-        to,
-        value,
-        data,
-        operation,
-        0n,
-        0n,
-        0n,
-        ZERO,
-        ZERO,
-        `0x${'11'.repeat(65)}`,
-      ],
-    );
-  const review = (data: string) => {
-    const place = { chainId: 1, contract: SAFE, depth: 0 };
-    return outline(
-      displayCallSection(now(describeCall({ ...place, data })), place),
-    );
-  };
+  const review = (data: string) => outline(callSection(SAFE, data));
 
   it('names the operation, describes the call the Safe makes, then the refund fields', () => {
     const data = exec(
@@ -1519,7 +1521,7 @@ describe('a Safe execTransaction', () => {
       '  Contract call: 0xdeadbeef',
       '  Data: 0xdeadbeef',
     ]);
-    const batch = review(
+    const lines = review(
       exec(
         MULTI_SEND_1_4_1,
         0n,
@@ -1527,7 +1529,7 @@ describe('a Safe execTransaction', () => {
         1,
       ),
     );
-    expect(batch.slice(0, 7)).toEqual([
+    expect(lines.slice(0, 7)).toEqual([
       '# Safe Transaction',
       `To: ${MULTI_SEND_1_4_1}`,
       'Operation: Delegate call',
@@ -1633,5 +1635,422 @@ describe('displayMessage', () => {
     expect(outline(displayMessage(descriptor([amount]), domain).nodes)).toEqual(
       [`# ${MESSAGE_SECTION}`, 'Amount: 7', `  ! ${UNKNOWN_TOKEN_WARNING}`],
     );
+  });
+});
+
+describe('describeInnerCalls', () => {
+  // Uniswap V3 positions: its bundled entry describes every element of multicall(bytes[]).
+  const POSITIONS = '0xC36442b4a4522E871399CD717aBDD847Ab11FE88';
+  const word = (n: number) => n.toString(16).padStart(64, '0');
+  // Every offset points at one element, so the calls grow faster than the bytes.
+  const aliased = (count: number, inner: string) => {
+    const body = inner.slice(2);
+    const padded = body.padEnd(Math.ceil(body.length / 64) * 64, '0');
+    return `0xac9650d8${word(0x20)}${word(count)}${word(32 * count).repeat(
+      count,
+    )}${word(body.length / 2)}${padded}`;
+  };
+  // As deep as the review draws: the last level is past MAX_CALL_DEPTH.
+  const levels = (count: number) => {
+    const all = [`0xac9650d8${word(0x20)}${word(0)}`];
+    for (let level = 0; level < 4; level++) {
+      all.push(aliased(count, all[level]));
+    }
+    return all;
+  };
+  // A call left as written, by depth or by the limit, draws only its selector.
+  const callsDrawn = (lines: string[]) =>
+    lines.filter(
+      line => /^\s+= /.test(line) || line.endsWith('Contract call: 0xac9650d8'),
+    ).length;
+  const plainCalls = (count: number) =>
+    Array.from({ length: count }, (): Sub => [0, RECIPIENT, 1n, '0x']);
+  const LIMIT_WARNING = `! ${TOO_MANY_CALLS_WARNING}`;
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('counts the calls of every level together, describes the first ones up to the limit and shows the rest as written', () => {
+    const [, , , call, data] = levels(12);
+    expect((data.length - 2) / 2).toBe(2116);
+    const nodes = callSection(POSITIONS, data);
+    const asWritten = jest.spyOn(callDescription, 'callAsWritten');
+    const shownLines = outline(nodes);
+    expect(callsDrawn(shownLines) - asWritten.mock.calls.length).toBe(
+      MAX_DESCRIBED_CALLS,
+    );
+    expect(shownLines[0]).toBe(LIMIT_WARNING);
+    expect(
+      shownLines.filter(line => line.includes(TOO_MANY_CALLS_WARNING)),
+    ).toHaveLength(1);
+    expect(shownLines.slice(shownLines.indexOf('Call 12 of 12'))).toEqual([
+      'Call 12 of 12',
+      `  Contract: ${POSITIONS}`,
+      '  Contract call: 0xac9650d8',
+      `  Data: ${call}`,
+    ]);
+  });
+
+  it('describes every call of a request under the limit, with no warning', () => {
+    const nodes = callSection(POSITIONS, levels(4)[4]);
+    const asWritten = jest.spyOn(callDescription, 'callAsWritten');
+    const shownLines = outline(nodes);
+    expect(callsDrawn(shownLines)).toBe(4 + 4 ** 2 + 4 ** 3 + 4 ** 4);
+    expect(asWritten).not.toHaveBeenCalled();
+    expect(shownLines.some(line => line.includes(TOO_MANY_CALLS_WARNING))).toBe(
+      false,
+    );
+  });
+
+  it('describes a call the request repeats once', () => {
+    const nodes = callSection(POSITIONS, levels(4)[4]);
+    const described = jest.spyOn(callDescription, 'describeCall');
+    outline(nodes);
+    // The aliased offsets repeat one call per level.
+    expect(described).toHaveBeenCalledTimes(4);
+  });
+
+  it('describes no call again for a walk given the descriptions of an earlier one', () => {
+    const descriptions: CallDescriptions = new Map();
+    const first = describeInnerCalls(
+      callSection(POSITIONS, levels(4)[4]),
+      descriptions,
+    );
+    const again = callSection(POSITIONS, levels(4)[4]);
+    const described = jest.spyOn(callDescription, 'describeCall');
+    expect(describeInnerCalls(again, descriptions)).toEqual(first);
+    expect(described).not.toHaveBeenCalled();
+  });
+
+  it('describes every call of the largest real batch found, a Yearn Safe transaction of 302', () => {
+    const { to, input } = JSON.parse(
+      readFileSync(
+        join(__dirname, 'fixtures', 'safe', 'yearn-302-calls.json'),
+        'utf8',
+      ),
+    );
+    const nodes = callSection(to, input);
+    const asWritten = jest.spyOn(callDescription, 'callAsWritten');
+    const shownLines = outline(nodes);
+    expect(asWritten).not.toHaveBeenCalled();
+    expect(shownLines.some(line => line.includes(TOO_MANY_CALLS_WARNING))).toBe(
+      false,
+    );
+    expect(shownLines).toContain('  Call 302 of 302');
+  });
+
+  it('shows a call of a batch past the limit as written, after the ones it describes', () => {
+    const count = MAX_DESCRIBED_CALLS + 1;
+    const shownLines = outline(
+      callSection(
+        MULTI_SEND_1_4_1,
+        batch(
+          Array.from({ length: count }, (): Sub => [0, USDT, 0n, transfer]),
+        ),
+      ),
+    );
+    expect(shownLines[0]).toBe(LIMIT_WARNING);
+    const last = shownLines.indexOf(`Call ${count} of ${count}`);
+    expect(shownLines.slice(last - 3)).toEqual([
+      '  = Send',
+      '  Amount: 1.5 USDT',
+      `  To: ${RECIPIENT}`,
+      `Call ${count} of ${count}`,
+      '  Operation: Call',
+      '  Value: 0',
+      `  Contract: ${USDT}`,
+      '  Contract call: 0xa9059cbb',
+      `  Data: ${transfer}`,
+    ]);
+  });
+
+  it('decodes no batch of a delegate call past the limit, and keeps the warning on its Operation row', () => {
+    const inner = batch(plainCalls(1));
+    const count = MAX_DESCRIBED_CALLS + 2;
+    const data = batch([
+      ...plainCalls(MAX_DESCRIBED_CALLS),
+      [1, MULTI_SEND_1_4_1, 0n, inner],
+      [1, SOME_CONTRACT, 0n, '0xdeadbeef'],
+    ]);
+    // Started before the rows are built, so building them counts too.
+    const decode = jest.spyOn(txParser, 'decodeCalldata');
+    const shownLines = outline(callSection(MULTI_SEND_1_4_1, data));
+    expect(decode.mock.calls).toEqual([[data]]);
+    expect(
+      shownLines.slice(shownLines.indexOf(`Call ${count - 1} of ${count}`)),
+    ).toEqual([
+      `Call ${count - 1} of ${count}`,
+      '  Operation: Delegate call',
+      `    ! ${DELEGATE_CALL_WARNING}`,
+      `  Contract: ${MULTI_SEND_1_4_1}`,
+      '  Contract call: 0x8d80ff0a',
+      `  Data: ${inner}`,
+      `Call ${count} of ${count}`,
+      '  Operation: Delegate call',
+      `    ! ${DELEGATE_CALL_WARNING}`,
+      `  Contract: ${SOME_CONTRACT}`,
+      '  Contract call: 0xdeadbeef',
+      '  Data: 0xdeadbeef',
+    ]);
+  });
+
+  it("decodes no batch of a Safe's delegate call past the limit, and keeps the warning on its Operation row", () => {
+    const inner = batch(plainCalls(1));
+    const safeCall = exec(MULTI_SEND_1_4_1, 0n, inner, 1);
+    const data = batch([
+      ...plainCalls(MAX_DESCRIBED_CALLS - 1),
+      [0, SAFE, 0n, safeCall],
+    ]);
+    const decode = jest.spyOn(txParser, 'decodeCalldata');
+    const shownLines = outline(callSection(MULTI_SEND_1_4_1, data));
+    expect(decode.mock.calls).toEqual([[data], [safeCall]]);
+    const safe = shownLines.indexOf('  # Safe Transaction');
+    expect(shownLines.slice(safe, safe + 8)).toEqual([
+      '  # Safe Transaction',
+      `  To: ${MULTI_SEND_1_4_1}`,
+      '  Operation: Delegate call',
+      `    ! ${DELEGATE_CALL_WARNING}`,
+      '  -',
+      '    Contract call: 0x8d80ff0a',
+      `    Data: ${inner}`,
+      '  Safe tx gas: 0',
+    ]);
+  });
+
+  it('lifts the warning off a delegate call it describes into a known MultiSend whose batch it decodes, and off no other', () => {
+    const inner = batch(plainCalls(1));
+    const safeCall = (to: string, data: string) => exec(to, 0n, data, 1);
+    expect(
+      outline(
+        callSection(
+          MULTI_SEND_1_4_1,
+          batch([
+            [1, MULTI_SEND_1_4_1, 0n, inner],
+            [1, SOME_CONTRACT, 0n, '0xdeadbeef'],
+            [0, SAFE, 0n, safeCall(MULTI_SEND_1_4_1, inner)],
+            [0, SAFE, 0n, safeCall(SOME_CONTRACT, '0xdeadbeef')],
+          ]),
+        ),
+      ).filter(line => /Operation: Delegate call|!/.test(line)),
+    ).toEqual([
+      '  Operation: Delegate call',
+      '  Operation: Delegate call',
+      `    ! ${DELEGATE_CALL_WARNING}`,
+      '  Operation: Delegate call',
+      '  Operation: Delegate call',
+      `    ! ${DELEGATE_CALL_WARNING}`,
+    ]);
+  });
+
+  it("builds a delegate call's Operation row with its warning, and shows nothing of what lifts it", () => {
+    const nodes = callSection(
+      MULTI_SEND_1_4_1,
+      batch([[1, MULTI_SEND_1_4_1, 0n, batch(plainCalls(1))]]),
+    );
+    const operation = (list: DisplayNode[]) =>
+      list.flatMap(node => (node.kind === 'item' ? node.nodes : []))[0];
+    expect(operation(nodes)).toMatchObject({
+      label: 'Operation',
+      warnings: [DELEGATE_CALL_WARNING],
+    });
+    expect(operation(shown(nodes))).toStrictEqual({
+      kind: 'text',
+      label: 'Operation',
+      value: 'Delegate call',
+      warnings: [],
+    });
+  });
+
+  it('keeps the warning of an Operation row whose next call is not its own', () => {
+    const inner = batch(plainCalls(1));
+    const row: DisplayNode = {
+      kind: 'text',
+      label: 'Operation',
+      value: 'Delegate call',
+      warnings: [DELEGATE_CALL_WARNING],
+      delegateCall: { target: MULTI_SEND_1_4_1, depth: 1, data: inner },
+    };
+    const callTo = (contract: string): DisplayNode => ({
+      kind: 'call',
+      request: { chainId: 1, contract, data: inner, depth: 1 },
+    });
+    expect(outline([row, callTo(SOME_CONTRACT)]).slice(0, 2)).toEqual([
+      'Operation: Delegate call',
+      `  ! ${DELEGATE_CALL_WARNING}`,
+    ]);
+    expect(outline([row, callTo(MULTI_SEND_1_4_1)]).slice(0, 2)).toEqual([
+      'Operation: Delegate call',
+      `Contract: ${MULTI_SEND_1_4_1}`,
+    ]);
+  });
+
+  it('puts the warning above an entry it walks', () => {
+    const calls = Array.from(
+      { length: MAX_DESCRIBED_CALLS + 1 },
+      (): DisplayNode => ({
+        kind: 'call',
+        request: { chainId: 1, contract: USDT, data: transfer, depth: 1 },
+      }),
+    );
+    const lines = outline([
+      {
+        kind: 'entry',
+        display: {
+          heading: 'Batch',
+          interpolated: false,
+          source: true,
+          review: NOT_REVIEWED_TEXT,
+          nodes: calls,
+        },
+      },
+    ]);
+    expect(lines.slice(0, 2)).toEqual([LIMIT_WARNING, '= Batch']);
+  });
+
+  it('passes on an error from describing a call', () => {
+    const nodes = callSection(POSITIONS, levels(1)[4]);
+    jest.spyOn(callDescription, 'describeCall').mockImplementation(() => {
+      throw new Error('broken');
+    });
+    expect(() => describeInnerCalls(nodes)).toThrow('broken');
+  });
+
+  describe('with saved slices still to read', () => {
+    const bundled = eip7730Lookup.lookupCalldata;
+    // Alternating slices make a walk wait on two reads; one call past the limit makes it cut.
+    const calls = Array.from(
+      { length: MAX_DESCRIBED_CALLS + 1 },
+      (_, i): Sub => [0, i % 2 ? USDC : USDT, 0n, transfer],
+    );
+    const reads: string[] = [];
+    const readSlices = (cached: string[]) => {
+      const read = new Set(cached.map(address => address.toLowerCase()));
+      reads.length = 0;
+      jest
+        .spyOn(eip7730Lookup, 'lookupCalldata')
+        .mockImplementation((chainId, contract, selector) => {
+          const format = bundled(chainId, contract, selector);
+          const slice = contract.toLowerCase();
+          if (read.has(slice)) return format;
+          reads.push(`start ${slice}`);
+          return Promise.resolve().then(() => {
+            read.add(slice);
+            reads.push(`end ${slice}`);
+            return format;
+          });
+        });
+    };
+
+    it('describes the same calls whichever slices are read already', async () => {
+      const nodes = callSection(MULTI_SEND_1_4_1, batch(calls));
+      const expected = outline(nodes);
+      expect(expected[0]).toBe(LIMIT_WARNING);
+      for (const cached of [[USDT], [USDC], []]) {
+        readSlices(cached);
+        const pending = describeInnerCalls(nodes);
+        expect(pending).toBeInstanceOf(Promise);
+        expect(outlineAt(await pending, '')).toEqual(expected);
+        jest.restoreAllMocks();
+      }
+    });
+
+    it('describes each call once, however many slices it waits for', async () => {
+      const distinct = calls.map(
+        ([operation, to, value], i): Sub => [
+          operation,
+          to,
+          value,
+          encode('transfer(address to, uint256 amount)', [
+            RECIPIENT,
+            BigInt(i + 1),
+          ]),
+        ],
+      );
+      const nodes = callSection(MULTI_SEND_1_4_1, batch(distinct));
+      readSlices([]);
+      const described = jest.spyOn(callDescription, 'describeCall');
+      await describeInnerCalls(nodes);
+      expect(described).toHaveBeenCalledTimes(MAX_DESCRIBED_CALLS);
+    });
+
+    it('describes no call past the limit while it waits for a slice', async () => {
+      // The first call's own calls fill the limit, so none of its siblings may be described.
+      const children = Array.from({ length: MAX_DESCRIBED_CALLS - 1 }, (_, i) =>
+        encode('transfer(address to, uint256 amount)', [
+          RECIPIENT,
+          BigInt(i + 1),
+        ]),
+      );
+      const nodes = callSection(
+        MULTI_SEND_1_4_1,
+        batch([
+          [0, POSITIONS, 0n, encode('multicall(bytes[] data)', [children])],
+          ...Array.from(
+            { length: MAX_DESCRIBED_CALLS - 1 },
+            (_, i): Sub => [0, RECIPIENT, BigInt(i + 1), '0x'],
+          ),
+        ]),
+      );
+      const expected = outline(nodes);
+      expect(expected[0]).toBe(LIMIT_WARNING);
+      // Only the first call's slice is looked up, and it is not read yet.
+      readSlices([]);
+      const described = jest.spyOn(callDescription, 'describeCall');
+      expect(outlineAt(await describeInnerCalls(nodes), '')).toEqual(expected);
+      expect(described).toHaveBeenCalledTimes(MAX_DESCRIBED_CALLS);
+    });
+
+    it('decodes as much while it waits for a slice as with the slice read', async () => {
+      const inner = batch(plainCalls(1));
+      const nodes = callSection(
+        MULTI_SEND_1_4_1,
+        batch([
+          [1, MULTI_SEND_1_4_1, 0n, inner],
+          [0, USDT, 0n, transfer],
+        ]),
+      );
+      const decode = jest.spyOn(txParser, 'decodeCalldata');
+      const expected = outline(nodes);
+      // The delegate call's batch once for the call and once for its Operation row.
+      const decoded = [[inner], [inner], [transfer]];
+      expect(decode.mock.calls).toEqual(decoded);
+      decode.mockClear();
+      readSlices([MULTI_SEND_1_4_1]);
+      expect(outlineAt(await describeInnerCalls(nodes), '')).toEqual(expected);
+      expect(decode.mock.calls).toEqual(decoded);
+    });
+
+    it('reads every slice a walk reaches at once', async () => {
+      const nodes = callSection(
+        MULTI_SEND_1_4_1,
+        batch([
+          [0, USDT, 0n, transfer],
+          [0, USDC, 0n, transfer],
+        ]),
+      );
+      readSlices([]);
+      await describeInnerCalls(nodes);
+      const [usdt, usdc] = [USDT.toLowerCase(), USDC.toLowerCase()];
+      expect(reads).toEqual([
+        `start ${usdt}`,
+        `start ${usdc}`,
+        `end ${usdt}`,
+        `end ${usdc}`,
+      ]);
+    });
+
+    it('reads no slice of a call past the limit', async () => {
+      const nodes = callSection(
+        MULTI_SEND_1_4_1,
+        batch([
+          ...plainCalls(MAX_DESCRIBED_CALLS - 1),
+          [0, USDT, 0n, transfer],
+          [0, USDC, 0n, transfer],
+        ]),
+      );
+      readSlices([]);
+      await describeInnerCalls(nodes);
+      const usdt = USDT.toLowerCase();
+      expect(reads).toEqual([`start ${usdt}`, `end ${usdt}`]);
+    });
   });
 });

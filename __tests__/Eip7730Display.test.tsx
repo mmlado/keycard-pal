@@ -12,6 +12,8 @@ import Eip7730Display, {
   DisplayNodes,
 } from '../src/components/SignRequestDetail/eth/DataTabPanel/Eip7730Display';
 
+import * as callDescription from '../src/utils/callDescription';
+import * as displayModel from '../src/utils/eip7730/display';
 import type {
   DescriptorDisplay,
   DisplayNode,
@@ -232,6 +234,76 @@ describe('Eip7730Display', () => {
     expect(screen.queryByTestId('descriptor-source')).toBeNull();
   });
 
+  it("describes an entry's inner calls before drawing it", () => {
+    render(
+      <Eip7730Display
+        display={display({
+          heading: 'Batch',
+          nodes: [
+            {
+              kind: 'call',
+              request: { chainId: 1, contract: USDT, data: transfer, depth: 1 },
+            },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByText('Batch')).toBeTruthy();
+    expect(screen.getByText('Amount: 1.5 USDT')).toBeTruthy();
+  });
+
+  it('draws nothing of an entry while a saved slice of its calls is read', async () => {
+    setSavedIndex({ generatedAt: '2026-10-12T00:00:00.000Z' });
+    try {
+      const view = render(
+        <Eip7730Display
+          display={display({
+            heading: 'Batch',
+            nodes: [
+              {
+                kind: 'call',
+                request: {
+                  chainId: 1,
+                  contract: USDT,
+                  data: transfer,
+                  depth: 1,
+                },
+              },
+            ],
+          })}
+        />,
+      );
+      expect(view.toJSON()).toBeNull();
+      await act(async () => {});
+      expect(screen.getByText('Batch')).toBeTruthy();
+      expect(screen.getByText('ERC-20 Transfer')).toBeTruthy();
+    } finally {
+      act(() => setSavedIndex(null));
+    }
+  });
+
+  it('describes no call again when it is drawn again, until the registry changes', async () => {
+    const nodes = (): DisplayNode[] => [
+      {
+        kind: 'call',
+        request: { chainId: 1, contract: USDT, data: transfer, depth: 1 },
+      },
+    ];
+    const described = jest.spyOn(callDescription, 'describeCall');
+    try {
+      const view = render(<DisplayNodes nodes={nodes()} />);
+      view.rerender(<DisplayNodes nodes={nodes()} />);
+      expect(screen.getByText('Amount: 1.5 USDT')).toBeTruthy();
+      expect(described).toHaveBeenCalledTimes(1);
+      act(() => setSavedIndex({ generatedAt: '2026-10-12T00:00:00.000Z' }));
+      await act(async () => {});
+      expect(described).toHaveBeenCalledTimes(2);
+    } finally {
+      act(() => setSavedIndex(null));
+      described.mockRestore();
+    }
+  });
+
   it('draws nothing for an inner call while its saved slice is read', async () => {
     setSavedIndex({ generatedAt: '2026-10-12T00:00:00.000Z' });
     try {
@@ -251,6 +323,29 @@ describe('Eip7730Display', () => {
       expect(screen.getByText('ERC-20 Transfer')).toBeTruthy();
     } finally {
       act(() => setSavedIndex(null));
+    }
+  });
+
+  it('draws nothing for a call the walk left undescribed', () => {
+    const walk = jest
+      .spyOn(displayModel, 'describeInnerCalls')
+      .mockImplementation(nodes => nodes);
+    try {
+      render(
+        <DisplayNodes
+          nodes={[
+            { kind: 'text', label: 'Amount', value: '7', warnings: [] },
+            {
+              kind: 'call',
+              request: { chainId: 1, contract: USDT, data: transfer, depth: 1 },
+            },
+          ]}
+        />,
+      );
+      expect(screen.getByText('Amount: 7')).toBeTruthy();
+      expect(screen.queryByText(/Transfer|Contract|Data/)).toBeNull();
+    } finally {
+      walk.mockRestore();
     }
   });
 });
