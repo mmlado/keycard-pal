@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SegmentedButtons } from 'react-native-paper';
 
+import { MISENCODED_CALL_WARNING } from '@/constants/abiLayout';
 import { DESCRIPTOR_CHECK_FAILED_WARNING } from '@/constants/eip7730';
 import { CALLDATA_DIGEST_EXPLAINER } from '@/constants/erc8213';
 import type { EthSignRequest } from '@/types';
@@ -70,6 +71,9 @@ export default function TxDataPanel({
     <View style={styles.panel}>
       {description.rejected && (
         <WarningRow text={DESCRIPTOR_CHECK_FAILED_WARNING} />
+      )}
+      {description.misencoded && (
+        <WarningRow text={MISENCODED_CALL_WARNING[description.misencoded]} />
       )}
       <SegmentedButtons
         value={tab}

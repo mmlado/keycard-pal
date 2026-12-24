@@ -3,6 +3,7 @@ import React from 'react';
 import { encodeFunctionData, encodePacked, parseAbi } from 'viem';
 
 import SpecialEip712Section from '../src/components/SignRequestDetail/eth/DataTabPanel/SpecialEip712Section';
+import { MISENCODED_CALL_WARNING } from '../src/constants/abiLayout';
 import { CUSTOM_TOKEN_CAPTION } from '../src/constants/customTokens';
 import { MISCASED_ADDRESS_WARNING } from '../src/constants/eip712';
 import {
@@ -305,6 +306,65 @@ describe('SpecialEip712Section — safe-tx', () => {
     render(<SpecialEip712Section special={special} fallbackChainId={1} />);
     expect(screen.getByText('Data: 0xdeadbeef')).toBeTruthy();
     expect(screen.queryByText(/^Contract: /)).toBeNull();
+  });
+
+  it('shows the data as written, with the warning, when it is not laid out the way an encoder writes it', () => {
+    const word = (n: number) => n.toString(16).padStart(64, '0');
+    const inHead = `0x8d80ff0a${word(0)}${word(0)}`;
+    for (const special of [
+      { ...base, data: inHead },
+      {
+        ...base,
+        to: MULTI_SEND_1_4_1,
+        operation: 'Delegate call',
+        safeOperation: 'delegatecall' as const,
+        data: inHead,
+      },
+    ]) {
+      const { unmount } = render(
+        <SpecialEip712Section special={special} fallbackChainId={1} />,
+      );
+      expect(screen.getByText(MISENCODED_CALL_WARNING.layout)).toBeTruthy();
+      expect(screen.queryByText(MISENCODED_CALL_WARNING.value)).toBeNull();
+      expect(screen.getByText(`Data: ${inHead}`)).toBeTruthy();
+      expect(screen.queryByText('Safe MultiSend')).toBeNull();
+      expect(screen.queryAllByText(DELEGATE_CALL_WARNING)).toHaveLength(
+        special.safeOperation === 'delegatecall' ? 1 : 0,
+      );
+      unmount();
+    }
+  });
+
+  it('shows the data as written, with the value warning, when it holds a value no encoder writes', () => {
+    const word = (n: number) => n.toString(16).padStart(64, '0');
+    const approval = `0xa22cb465${'0'.repeat(24)}${'ab'.repeat(20)}${word(2)}`;
+    render(
+      <SpecialEip712Section
+        special={{ ...base, data: approval }}
+        fallbackChainId={1}
+      />,
+    );
+    expect(screen.getByText(MISENCODED_CALL_WARNING.value)).toBeTruthy();
+    expect(screen.queryByText(MISENCODED_CALL_WARNING.layout)).toBeNull();
+    expect(screen.getByText(`Data: ${approval}`)).toBeTruthy();
+    expect(screen.queryByText('Approved: true')).toBeNull();
+  });
+
+  it('shows a transfer whose recipient sits in the first 20 bytes of its word as written, with the value warning', () => {
+    // Made up; its 20 bytes sit at the front of the word, not the end.
+    const leftAligned = `0xa9059cbb${'12'.repeat(20)}${'00'.repeat(12)}${(5)
+      .toString(16)
+      .padStart(64, '0')}`;
+    render(
+      <SpecialEip712Section
+        special={{ ...base, data: leftAligned }}
+        fallbackChainId={1}
+      />,
+    );
+    expect(screen.getByText(MISENCODED_CALL_WARNING.value)).toBeTruthy();
+    expect(screen.getByText(`Data: ${leftAligned}`)).toBeTruthy();
+    expect(screen.queryByText(/^Amount: /)).toBeNull();
+    expect(screen.getAllByText(/^To: /)).toHaveLength(1);
   });
 
   it('warns on a delegate call, to a known MultiSend too when it shows no batch', () => {

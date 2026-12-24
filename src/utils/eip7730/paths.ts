@@ -1,10 +1,11 @@
 import {
-  decodeAbiParameters,
   parseAbiItem,
   toFunctionSelector,
   type AbiFunction,
+  type Hex,
 } from 'viem';
 
+import { decodeArgs, nestsTooDeep, type Misencoding } from '@/utils/abiLayout';
 import {
   eip712FieldType,
   isMiscasedAddress,
@@ -232,28 +233,37 @@ export function resolveEip712FieldValue(
   return valueAt(rest, message);
 }
 
-/** Arguments named as the descriptor's own signature names them, or null when it does not fit. */
+export type SignatureArgs = {
+  /** Named as the descriptor's own signature names them; null when it does not fit. */
+  args: Record<string, unknown> | null;
+  /** Why the bytes are shown as written: their layout, or a value no encoder writes. */
+  misencoded: Misencoding | false;
+};
+
+const NOT_DECODED: SignatureArgs = { args: null, misencoded: false };
+
 export function decodeArgsBySignature(
   signature: string,
   data: string,
-): Record<string, unknown> | null {
-  if (!isWholeBytes(data)) return null;
+): SignatureArgs {
+  // abitype's parse time grows faster than the nesting.
+  if (!isWholeBytes(data) || nestsTooDeep(signature)) return NOT_DECODED;
   try {
     const item = parseAbiItem(`function ${signature}`) as AbiFunction;
     if (toFunctionSelector(item) !== data.slice(0, 10).toLowerCase()) {
-      return null;
+      return NOT_DECODED;
     }
-    // viem refuses stray bytes after a call with no arguments, though it ignores them otherwise.
-    if (item.inputs.length === 0) return {};
-    const values = decodeAbiParameters(
+    const { values, misencoded } = decodeArgs(
       item.inputs,
-      `0x${data.slice(10)}` as `0x${string}`,
+      `0x${data.slice(10)}` as Hex,
     );
-    return Object.fromEntries(
+    if (!values) return { args: null, misencoded };
+    const args = Object.fromEntries(
       item.inputs.map((input, i) => [input.name || String(i), values[i]]),
     );
+    return { args, misencoded: false };
   } catch {
-    return null;
+    return NOT_DECODED;
   }
 }
 

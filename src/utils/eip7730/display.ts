@@ -1,3 +1,4 @@
+import { MISENCODED_CALL_WARNING } from '@/constants/abiLayout';
 import { MISCASED_ADDRESS_WARNING } from '@/constants/eip712';
 import { DESCRIPTOR_CHECK_FAILED_WARNING } from '@/constants/eip7730';
 import { TOO_MANY_CALLS_WARNING } from '@/constants/innerCalls';
@@ -454,6 +455,12 @@ function displayInnerCall(
   const nodes: DisplayNode[] = [];
   if (description.rejected) {
     nodes.push({ kind: 'warning', text: DESCRIPTOR_CHECK_FAILED_WARNING });
+  }
+  if (description.misencoded) {
+    nodes.push({
+      kind: 'warning',
+      text: MISENCODED_CALL_WARNING[description.misencoded],
+    });
   }
   if (description.contractRow === 'contract' && !calleeShown) {
     nodes.push(

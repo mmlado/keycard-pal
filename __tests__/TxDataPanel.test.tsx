@@ -12,6 +12,7 @@ import { useTenderlyConfig } from '../src/hooks/useTenderlyConfig.online';
 
 import SimulationAddressProvider from '../src/components/SignRequestDetail/SimulationAddressProvider';
 import TxDataPanel from '../src/components/SignRequestDetail/eth/DataTabPanel/TxDataPanel';
+import { MISENCODED_CALL_WARNING } from '../src/constants/abiLayout';
 import { DESCRIPTOR_CHECK_FAILED_WARNING } from '../src/constants/eip7730';
 import * as eip7730Lookup from '../src/utils/eip7730/lookup';
 import { setSavedIndex } from '../src/utils/eip7730/lookup';
@@ -333,7 +334,7 @@ describe('TxDataPanel', () => {
       expect(screen.getByText(`Beneficiary: ${RECIPIENT}`)).toBeTruthy();
     });
 
-    it('drops an entry whose signature does not fit the bytes', () => {
+    it('drops an entry whose arguments the bytes cut short, and warns above every tab', () => {
       const cut = swapData.slice(0, 74);
       render(
         <Panel
@@ -344,6 +345,93 @@ describe('TxDataPanel', () => {
       );
       expect(screen.queryByText('Decoded')).toBeNull();
       expect(screen.queryByText(/descriptor:/)).toBeNull();
+      expect(screen.getByText(MISENCODED_CALL_WARNING.layout)).toBeTruthy();
+      fireEvent.press(screen.getByText('Raw'));
+      expect(screen.getByText(MISENCODED_CALL_WARNING.layout)).toBeTruthy();
+    });
+
+    it('shows a call whose array offsets share one element as written, the warning above every tab', () => {
+      const word = (n: number) => n.toString(16).padStart(64, '0');
+      const shared = `0xac9650d8${word(32)}${word(2)}${word(64).repeat(
+        2,
+      )}${word(68)}${CALLDATA.slice(2).padEnd(192, '0')}`;
+      const tx: ParsedTx = {
+        to: '0xC36442b4a4522E871399CD717aBDD847Ab11FE88',
+        data: shared,
+        valueWei: '0',
+        fees: { kind: 'unknown' },
+      };
+      render(
+        <Panel
+          tx={tx}
+          request={{ ...request, signData: shared }}
+          chainId={1}
+        />,
+      );
+      expect(screen.queryByText('Decoded')).toBeNull();
+      expect(screen.queryByText('CallSection')).toBeNull();
+      expect(screen.getByText(MISENCODED_CALL_WARNING.layout)).toBeTruthy();
+      expect(screen.getByText(/Calldata Digest: 0x[0-9a-f]{64}/)).toBeTruthy();
+      fireEvent.press(screen.getByText('Raw'));
+      expect(screen.getByText(MISENCODED_CALL_WARNING.layout)).toBeTruthy();
+      expect(screen.queryByText(DESCRIPTOR_CHECK_FAILED_WARNING)).toBeNull();
+    });
+
+    it('shows no warning for a call laid out the way an encoder writes it', () => {
+      render(<Panel tx={txWithDecoded} request={request} chainId={1} />);
+      expect(screen.queryByText(MISENCODED_CALL_WARNING.layout)).toBeNull();
+      expect(screen.queryByText(MISENCODED_CALL_WARNING.value)).toBeNull();
+    });
+
+    it('shows a BAYC approval of 2 as written, the value warning above every tab', () => {
+      const approval = `0xa22cb465${'0'.repeat(24)}${'ab'.repeat(
+        20,
+      )}${'2'.padStart(64, '0')}`;
+      const tx: ParsedTx = {
+        to: '0xBC4CA0EdA7647A8aB7C2061c2E118A18a936f13D',
+        data: approval,
+        valueWei: '0',
+        fees: { kind: 'unknown' },
+      };
+      render(
+        <Panel
+          tx={tx}
+          request={{ ...request, signData: approval }}
+          chainId={1}
+        />,
+      );
+      expect(screen.queryByText('Decoded')).toBeNull();
+      expect(screen.getByText(MISENCODED_CALL_WARNING.value)).toBeTruthy();
+      expect(screen.queryByText(MISENCODED_CALL_WARNING.layout)).toBeNull();
+      fireEvent.press(screen.getByText('Raw'));
+      expect(screen.getByText(MISENCODED_CALL_WARNING.value)).toBeTruthy();
+      expect(screen.getByText(`Data: ${approval}`)).toBeTruthy();
+    });
+
+    it('shows a USDT transfer whose recipient sits in the first 20 bytes of its word as written, the value warning above every tab', () => {
+      // Made up; its 20 bytes sit at the front of the word, not the end.
+      const leftAligned = `0xa9059cbb${'12'.repeat(20)}${'00'.repeat(
+        12,
+      )}${(1_500_000).toString(16).padStart(64, '0')}`;
+      const tx: ParsedTx = {
+        to: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
+        data: leftAligned,
+        valueWei: '0',
+        fees: { kind: 'unknown' },
+      };
+      render(
+        <Panel
+          tx={tx}
+          request={{ ...request, signData: leftAligned }}
+          chainId={1}
+        />,
+      );
+      expect(screen.queryByText('Decoded')).toBeNull();
+      expect(screen.getByText(MISENCODED_CALL_WARNING.value)).toBeTruthy();
+      expect(screen.queryByText(MISENCODED_CALL_WARNING.layout)).toBeNull();
+      fireEvent.press(screen.getByText('Raw'));
+      expect(screen.getByText(MISENCODED_CALL_WARNING.value)).toBeTruthy();
+      expect(screen.getByText(`Data: ${leftAligned}`)).toBeTruthy();
     });
 
     it('falls back to the app view of a known call when the entry does not fit', () => {

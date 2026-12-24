@@ -5,11 +5,13 @@ import { join } from 'path';
 import { strToU8, zipSync } from 'fflate';
 
 import bundled from '../src/data/eip7730.json';
+import { describeCall } from '../src/utils/callDescription';
 import { displayDescriptor } from '../src/utils/eip7730/display';
 import {
   formatEip7730Field,
   interpolateIntent,
 } from '../src/utils/eip7730/format';
+import * as eip7730Lookup from '../src/utils/eip7730/lookup';
 import { withMapValues } from '../src/utils/eip7730/maps';
 import {
   buildArgsPathResolver,
@@ -425,7 +427,101 @@ describe('decoding untrusted calldata by an untrusted signature', () => {
           decodeArgsBySignature(signature, `0x${hex}`),
         ).not.toThrow();
       }
-      expect(decodeArgsBySignature(signature, '0x')).toBeNull();
+      expect(decodeArgsBySignature(signature, '0x').args).toBeNull();
     }
+  });
+
+  describe('nested deep', () => {
+    const word = (n: number) => n.toString(16).padStart(64, '0');
+    const COUNT = 468;
+    const element = `${word(1)}${word(64)}${word(0)}`;
+    // 60 KB as an encoder writes it: z, then elements of one word of `a` and an empty `b`.
+    const call = (selector: string, last = element) => {
+      const offsets = Array.from(Array(COUNT).keys(), i =>
+        word(32 * COUNT + 96 * i),
+      ).join('');
+      return `${selector}${word(1)}${word(64)}${word(
+        COUNT,
+      )}${offsets}${element.repeat(COUNT - 1)}${last}`;
+    };
+    const tuples = (levels: number) =>
+      `${'('.repeat(levels)}uint256 v${')'.repeat(levels)}`;
+    const fixedArrays = (levels: number) => `uint256${'[1]'.repeat(levels)}`;
+    // The array of elements and each element's tuple are two of the levels.
+    const signatureAt = (levels: number, type: (levels: number) => string) =>
+      `f(bool z, (${type(levels - 2)} a, bytes b)[] xs)`;
+    function entryFor(signature: string) {
+      const index = buildIndexFromDescriptors([
+        {
+          context: {
+            contract: { deployments: [{ chainId: 1, address: ADDRESS }] },
+          },
+          display: { formats: { [signature]: { intent: 'Deep', fields: [] } } },
+        },
+      ]);
+      const [[selector, format]] = Object.entries(
+        nested(index).contracts[`1:${ADDRESS}`],
+      );
+      expect(format.signature).toBe(signature);
+      return { selector, format };
+    }
+
+    beforeAll(() => jest.useRealTimers());
+    afterAll(() => jest.useFakeTimers());
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each([
+      ['tuples', tuples],
+      ['fixed arrays', fixedArrays],
+    ])(
+      'decodes or refuses 60 KB nested 16 levels deep under %s within 1,000 ms',
+      (_, type) => {
+        const signature = signatureAt(16, type);
+        const data = call(entryFor(signature).selector);
+        expect((data.length - 10) / 2).toBe(60_000);
+        // Refused only at its last element, so the whole walk is timed.
+        const lastOverlaps = call(
+          entryFor(signature).selector,
+          `${word(1)}${word(32)}${word(0)}`,
+        );
+        const started = Date.now();
+        expect(decodeArgsBySignature(signature, data)).toMatchObject({
+          misencoded: false,
+          args: { z: true },
+        });
+        expect(decodeArgsBySignature(signature, lastOverlaps)).toEqual({
+          args: null,
+          misencoded: 'layout',
+        });
+        expect(Date.now() - started).toBeLessThan(1000);
+      },
+    );
+
+    // Fixed arrays 2,500 deep overflow abitype's stack before the walk's bound is reached.
+    it.each([
+      ['tuples', 2500, tuples],
+      ['fixed arrays', 600, fixedArrays],
+    ])(
+      'describes 60 KB of a call whose %s nest %i levels deep as written within 1,000 ms',
+      (_, levels, type) => {
+        const { selector, format } = entryFor(signatureAt(levels, type));
+        jest.spyOn(eip7730Lookup, 'lookupCalldata').mockReturnValue(format);
+        const data = call(selector);
+        const started = Date.now();
+        const description = describeCall({
+          chainId: 1,
+          contract: ADDRESS,
+          data,
+          depth: 0,
+        });
+        expect(Date.now() - started).toBeLessThan(1000);
+        expect(description).toMatchObject({
+          view: 'raw',
+          descriptor: null,
+          rejected: false,
+          misencoded: false,
+        });
+      },
+    );
   });
 });

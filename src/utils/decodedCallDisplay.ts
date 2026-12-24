@@ -1,3 +1,4 @@
+import { MISENCODED_INPUT_WARNING } from '@/constants/abiLayout';
 import { UNLIMITED_APPROVAL_WARNING } from '@/constants/approval';
 import {
   DELEGATE_CALL_WARNING,
@@ -308,7 +309,16 @@ export function displayDecodedCall(
               ),
               ...command.args.map(argRow),
               ...(command.error ? [textRow('Decode', command.error)] : []),
-              ...(command.rawInput ? [textRow('Input', command.rawInput)] : []),
+              ...(command.rawInput
+                ? [
+                    {
+                      ...textRow('Input', command.rawInput),
+                      warnings: command.misencoded
+                        ? [MISENCODED_INPUT_WARNING[command.misencoded]]
+                        : [],
+                    },
+                  ]
+                : []),
             ],
           }),
         ),
@@ -326,6 +336,7 @@ export function displayDecodedCall(
         depth,
       });
     case 'unknown-call':
+    case 'misencoded-call':
       return [textRow('Contract call', call.selector)];
   }
 }
