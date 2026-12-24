@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - A clear-signing summary sentence is shown however long the descriptor's own wording is; only the values it fills in are limited to 200 characters
+- Updated semver and es-toolkit, flagged by Dependabot
 
 ### Fixed
 
