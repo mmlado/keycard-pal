@@ -26,6 +26,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A clear-signing yes/no value shows its label when the descriptor writes its keys `True` and `False`
 - An NFT transfer or approval described by a clear-signing descriptor no longer shows the contract as a token contract with "Add token"
 - A request with a very large number of inner calls no longer freezes the review
+- A call whose array offsets all point at one value no longer freezes the review
+- A call whose values overlap, or whose data ends before its values do, is shown as written under a warning
+- A call holding a value that does not fit its type, such as a yes/no of 2, is shown as written under a warning
+- A clear-signing descriptor whose signature nests its types very deep no longer freezes the review
+- A call with no arguments followed by a few stray bytes is decoded like one without them
 
 ## [1.19.0] - 2026-12-11
 

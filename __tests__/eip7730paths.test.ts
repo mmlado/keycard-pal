@@ -10,6 +10,14 @@ import {
   sliceRange,
 } from '../src/utils/eip7730/paths';
 
+// Counts the signature parses; it parses as before.
+jest.mock('viem', () => {
+  const actual = jest.requireActual('viem');
+  return { ...actual, parseAbiItem: jest.fn(actual.parseAbiItem) };
+});
+
+const parse = parseAbiItem as unknown as jest.Mock;
+
 const SWAP =
   'swap(address executor,(address srcToken,address dstToken,uint256 amount) desc,bytes data,uint256[] ids)';
 const RECIPIENT = '0xD3CDa913deb6F4967B2eF3Aa68F5a843da74c4Ef';
@@ -29,10 +37,13 @@ const swapData = calldata(SWAP, [
   [7n, 8n],
 ]);
 
+const notDecoded = { args: null, misencoded: false };
+const misencoded = { args: null, misencoded: 'layout' };
+
 describe('decodeArgsBySignature', () => {
   it("names arguments, structs included, by the descriptor's own signature", () => {
-    const args = decodeArgsBySignature(SWAP, swapData);
-    expect(args).not.toBeNull();
+    const { args, misencoded: refused } = decodeArgsBySignature(SWAP, swapData);
+    expect(refused).toBe(false);
     expect(args!.executor).toBe(RECIPIENT);
     expect(args!.desc).toEqual({
       srcToken: TOKEN,
@@ -45,8 +56,8 @@ describe('decodeArgsBySignature', () => {
   it('names an unnamed parameter by its position', () => {
     const data = calldata('transfer(address,uint256)', [RECIPIENT, 5n]);
     expect(decodeArgsBySignature('transfer(address,uint256)', data)).toEqual({
-      0: RECIPIENT,
-      1: 5n,
+      args: { 0: RECIPIENT, 1: 5n },
+      misencoded: false,
     });
   });
 
@@ -57,22 +68,109 @@ describe('decodeArgsBySignature', () => {
     ]);
     expect(
       decodeArgsBySignature('transfer(address to,uint256 amount)', data),
-    ).toBeNull();
+    ).toEqual(notDecoded);
   });
 
-  it('refuses bytes that do not fit the types, and a signature it cannot parse', () => {
+  it('refuses a signature it cannot parse', () => {
+    expect(decodeArgsBySignature('not a signature', swapData)).toEqual(
+      notDecoded,
+    );
+  });
+
+  it('refuses arguments the data cuts short, and says so', () => {
     expect(
       decodeArgsBySignature(
         'transfer(address to,uint256 amount)',
         '0xa9059cbb1234',
       ),
-    ).toBeNull();
-    expect(decodeArgsBySignature('not a signature', swapData)).toBeNull();
+    ).toEqual(misencoded);
+  });
+
+  it('refuses array offsets that share one element, and says so', () => {
+    const word = (n: number) => n.toString(16).padStart(64, '0');
+    const item = `${word(2)}${'ab'.padEnd(64, '0')}`;
+    expect(
+      decodeArgsBySignature(
+        'multicall(bytes[] data)',
+        `0xac9650d8${word(32)}${word(2)}${word(64).repeat(2)}${item}`,
+      ),
+    ).toEqual(misencoded);
+  });
+
+  it('reads past bytes after the arguments', () => {
+    expect(decodeArgsBySignature(SWAP, `${swapData}deadbeef`)).toEqual(
+      decodeArgsBySignature(SWAP, swapData),
+    );
+  });
+
+  it('refuses a value no encoder writes, and says so', () => {
+    const signature = 'setApprovalForAll(address operator, bool approved)';
+    const approval = calldata(signature, [RECIPIENT, true]);
+    expect(decodeArgsBySignature(signature, approval).args).toEqual({
+      operator: RECIPIENT,
+      approved: true,
+    });
+    expect(
+      decodeArgsBySignature(signature, `${approval.slice(0, -1)}2`),
+    ).toEqual({ args: null, misencoded: 'value' });
+  });
+
+  it('refuses a narrow integer or an address past its size, and says so', () => {
+    const word = (n: bigint) => n.toString(16).padStart(64, '0');
+    const signature = 'lock(address owner, uint8 level, int24 tick)';
+    const data = calldata(signature, [RECIPIENT, 5, -3]);
+    expect(decodeArgsBySignature(signature, data)).toEqual({
+      args: { owner: RECIPIENT, level: 5, tick: -3 },
+      misencoded: false,
+    });
+    const words = data.slice(10).match(/.{64}/g)!;
+    for (const [at, dirty] of [
+      [0, `${RECIPIENT.slice(2).toLowerCase()}${'00'.repeat(12)}`],
+      [1, word(0x105n)],
+      [2, word(BigInt.asUintN(24, -3n))],
+    ] as const) {
+      const dirtied = `${data.slice(0, 10)}${words
+        .map((w, i) => (i === at ? dirty : w))
+        .join('')}`;
+      expect(decodeArgsBySignature(signature, dirtied)).toEqual({
+        args: null,
+        misencoded: 'value',
+      });
+    }
+  });
+
+  // Each value nests a single element per level, as an array or a tuple of one.
+  const nested = (levels: number): unknown =>
+    levels === 0 ? 5n : [nested(levels - 1)];
+
+  it('leaves a signature nested past 16 levels undecoded, with no warning', () => {
+    const at = (levels: number) => `f(uint256${'[]'.repeat(levels)} deep)`;
+    expect(
+      decodeArgsBySignature(at(16), calldata(at(16), [nested(16)])).args,
+    ).toEqual({ deep: nested(16) });
+    expect(
+      decodeArgsBySignature(at(17), calldata(at(17), [nested(17)])),
+    ).toEqual(notDecoded);
+  });
+
+  it('never parses a signature whose tuples nest past 16 levels', () => {
+    const at = (levels: number) =>
+      `f(${'('.repeat(levels)}uint256${')'.repeat(levels)} deep)`;
+    const at16 = calldata(at(16), [nested(16)]);
+    const at17 = calldata(at(17), [nested(17)]);
+    parse.mockClear();
+    expect(decodeArgsBySignature(at(16), at16).args).toEqual({
+      deep: nested(16),
+    });
+    expect(parse).toHaveBeenCalledTimes(1);
+    parse.mockClear();
+    expect(decodeArgsBySignature(at(17), at17)).toEqual(notDecoded);
+    expect(parse).not.toHaveBeenCalled();
   });
 });
 
 describe('buildArgsPathResolver', () => {
-  const r = buildArgsPathResolver(decodeArgsBySignature(SWAP, swapData)!, {
+  const r = buildArgsPathResolver(decodeArgsBySignature(SWAP, swapData).args!, {
     from: '0xsigner',
     to: '0xrouter',
     value: '0',
@@ -389,17 +487,24 @@ describe('numbers in an EIP-712 message', () => {
 
 describe('a call with no arguments', () => {
   it('decodes despite a stray byte after its selector', () => {
-    expect(decodeArgsBySignature('deposit()', '0xd0e30db076')).toEqual({});
-    expect(decodeArgsBySignature('deposit()', '0xd0e30db0')).toEqual({});
-    expect(decodeArgsBySignature('deposit()', '0x12345678')).toBeNull();
+    const none = { args: {}, misencoded: false };
+    expect(decodeArgsBySignature('deposit()', '0xd0e30db076')).toEqual(none);
+    expect(decodeArgsBySignature('deposit()', '0xd0e30db0')).toEqual(none);
+    expect(decodeArgsBySignature('deposit()', '0x12345678')).toEqual(
+      notDecoded,
+    );
   });
 
   it('refuses data that is not whole bytes, which would decode shifted', () => {
     const transfer =
       '0xa9059cbb000000000000000000000000dac17f958d2ee523a2206206994597c13d831ec7000000000000000000000000000000000000000000000000000000000000007b';
     const sig = 'transfer(address to,uint256 value)';
-    expect(decodeArgsBySignature(sig, transfer)).not.toBeNull();
-    expect(decodeArgsBySignature(sig, transfer.slice(0, -1))).toBeNull();
-    expect(decodeArgsBySignature(sig, `${transfer.slice(0, -2)}zz`)).toBeNull();
+    expect(decodeArgsBySignature(sig, transfer).args).not.toBeNull();
+    expect(decodeArgsBySignature(sig, transfer.slice(0, -1))).toEqual(
+      notDecoded,
+    );
+    expect(decodeArgsBySignature(sig, `${transfer.slice(0, -2)}zz`)).toEqual(
+      notDecoded,
+    );
   });
 });

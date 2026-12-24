@@ -403,11 +403,11 @@ describe('sentences', () => {
     const token = '0x004e9c3ef86bc1ca1f0bb5c7662861ee93350568';
     const data = '0xa9059cbb' + word(RECIPIENT) + word(150_000_000n);
     const descriptor = lookupCalldata(1, token, '0xa9059cbb')!;
-    const args = decodeArgsBySignature(descriptor.signature!, data)!;
+    const { args } = decodeArgsBySignature(descriptor.signature!, data);
     const sentence = interpolateIntent(descriptor, {
       chainId: 1,
       contractAddress: token,
-      resolvePath: buildArgsPathResolver(args, { to: token, chainId: 1 }),
+      resolvePath: buildArgsPathResolver(args!, { to: token, chainId: 1 }),
     });
     expect(sentence).toBe(
       'Send 1.5 uniBTC to 0xD3CDa913deb6F4967B2eF3Aa68F5a843da74c4Ef',
@@ -425,7 +425,7 @@ describe('sentences', () => {
         args: item.inputs.map(p => sample(p, 20)),
       });
       const resolvePath = buildArgsPathResolver(
-        decodeArgsBySignature(format.signature, data)!,
+        decodeArgsBySignature(format.signature, data).args!,
         { from: RECIPIENT, to: USDT, value: '1', chainId: 1 },
       );
       const sentence = interpolateIntent(format, {
@@ -465,8 +465,8 @@ describe('every bundled calldata descriptor', () => {
         abi: [item],
         args: item.inputs.map(p => sample(p)),
       });
-      const args = decodeArgsBySignature(format.signature!, data);
-      expect(args).not.toBeNull();
+      const { args } = decodeArgsBySignature(format.signature!, data);
+      expect([format.signature, args]).not.toEqual([format.signature, null]);
       const resolve = buildArgsPathResolver(args!, {
         from: RECIPIENT,
         to: USDT,

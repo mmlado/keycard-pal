@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/react-native';
 import React from 'react';
 
+import {
+  MISENCODED_CALL_WARNING,
+  MISENCODED_INPUT_WARNING,
+} from '../src/constants/abiLayout';
 import { DELEGATE_CALL_WARNING } from '../src/constants/safe';
 
 import { DisplayNodes } from '../src/components/SignRequestDetail/eth/DataTabPanel/Eip7730Display';
@@ -177,6 +181,18 @@ describe('DecodedCallSection', () => {
     });
   });
 
+  describe('misencoded-call', () => {
+    it('shows raw selector', () => {
+      const call: DecodedCall = {
+        kind: 'misencoded-call',
+        selector: '0xac9650d8',
+        misencoded: 'layout',
+      };
+      render(<DecodedCallSection call={call} />);
+      expect(screen.getByText('Contract call: 0xac9650d8')).toBeTruthy();
+    });
+  });
+
   describe('contract-call', () => {
     it('shows function signature and decoded args', () => {
       const call: DecodedCall = {
@@ -288,6 +304,36 @@ describe('DecodedCallSection', () => {
       ).toBeTruthy();
       expect(screen.getByText('Input: 0xdeadbeef')).toBeTruthy();
     });
+
+    it.each(['layout', 'value'] as const)(
+      'shows an input refused for its %s as written, with the input warning',
+      misencoded => {
+        const call: DecodedCall = {
+          kind: 'universal-router-execute',
+          commands: [
+            {
+              index: 0,
+              command: '0x08',
+              name: 'V2 Swap Exact In',
+              allowRevert: false,
+              args: [],
+              rawInput: '0xdeadbeef',
+              misencoded,
+            },
+          ],
+        };
+        render(<DecodedCallSection call={call} />);
+
+        expect(screen.getByText('Input: 0xdeadbeef')).toBeTruthy();
+        expect(
+          screen.getByText(MISENCODED_INPUT_WARNING[misencoded]),
+        ).toBeTruthy();
+        expect(
+          screen.queryByText(MISENCODED_CALL_WARNING[misencoded]),
+        ).toBeNull();
+        expect(screen.queryByText(/^Decode: /)).toBeNull();
+      },
+    );
 
     it('shows top-level router error', () => {
       const call: DecodedCall = {

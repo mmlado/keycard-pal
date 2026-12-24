@@ -1,3 +1,4 @@
+import type { Misencoding } from '@/utils/abiLayout';
 import { lookupCalldata, type FormatLookup } from '@/utils/eip7730/lookup';
 import { withMapValues } from '@/utils/eip7730/maps';
 import {
@@ -13,7 +14,7 @@ import { decodeCalldata, type DecodedCall } from '@/utils/txParser';
 // Deeper than this a crafted registry or calldata could nest without end.
 export const MAX_CALL_DEPTH = 3;
 
-// An ABI array can point every element at one call, so the calls grow faster than the bytes.
+// A request laid out the way an encoder writes it can still hold thousands of calls.
 export const MAX_DESCRIBED_CALLS = 512;
 
 export type CallRequest = {
@@ -42,6 +43,8 @@ export type CallDescription = {
   descriptor: MatchedDescriptor | null;
   /** An entry names the call but the request fails its rules; the review warns over its own view. */
   rejected: boolean;
+  /** Why the call is shown as written, when the decoder whose view the review would show refuses it. */
+  misencoded: Misencoding | false;
   /** The app's own decoding, through selectors.json. */
   decoded: DecodedCall | null;
   /** When the data is whole bytes that begin with a selector. */
@@ -50,9 +53,13 @@ export type CallDescription = {
   contractRow: 'to' | 'contract' | 'token-contract';
 };
 
-type Match = Pick<CallDescription, 'descriptor' | 'rejected'>;
+type Match = Pick<CallDescription, 'descriptor' | 'rejected' | 'misencoded'>;
 
-const NO_MATCH: Match = { descriptor: null, rejected: false };
+const NO_MATCH: Match = {
+  descriptor: null,
+  rejected: false,
+  misencoded: false,
+};
 
 const TOKEN_CALLS: readonly DecodedCall['kind'][] = [
   'erc20-transfer',
@@ -65,9 +72,12 @@ function matchEntry(
   format: Eip7730DisplayFormat | null,
 ): Match {
   if (!format?.signature) return NO_MATCH;
+  const { args, misencoded } = decodeArgsBySignature(
+    format.signature,
+    request.data,
+  );
   // An entry whose signature does not fit the bytes is not describing this call.
-  const args = decodeArgsBySignature(format.signature, request.data);
-  if (!args) return NO_MATCH;
+  if (!args) return { ...NO_MATCH, misencoded };
   const container = {
     from: request.from,
     to: request.contract,
@@ -78,7 +88,7 @@ function matchEntry(
   const resolveEach = buildArgsEachResolver(args, container);
   // Decoded calldata already reads in the canonical key form.
   const resolved = withMapValues(format, resolveEach);
-  if (!resolved) return { descriptor: null, rejected: true };
+  if (!resolved) return { ...NO_MATCH, rejected: true };
   const descriptor = {
     format: resolved,
     resolvePath,
@@ -87,8 +97,8 @@ function matchEntry(
     miscasedAt: () => false,
   };
   return fitsRequest(resolved, descriptor)
-    ? { descriptor, rejected: false }
-    : { descriptor: null, rejected: true };
+    ? { ...NO_MATCH, descriptor }
+    : { ...NO_MATCH, rejected: true };
 }
 
 // ERC-721's transferFrom and approve share ERC-20's selectors; only an entry tells them apart.
@@ -110,17 +120,24 @@ function describe(
   selector: string | null,
 ): CallDescription {
   const match = matchEntry(request, format);
+  // The entry's refusal stands, so the app's own decoding never shows what the entry refused.
+  const misencoded =
+    match.misencoded ||
+    (!match.descriptor && decoded?.kind === 'misencoded-call'
+      ? decoded.misencoded
+      : false);
   const view = match.descriptor
     ? 'descriptor'
-    : decoded && decoded.kind !== 'unknown-call'
-    ? 'decoded'
-    : 'raw';
-  const contractRow = isTokenCall(decoded, match.descriptor)
-    ? 'token-contract'
-    : request.depth === 0
-    ? 'to'
-    : 'contract';
-  return { view, ...match, decoded, selector, contractRow };
+    : misencoded || !decoded || decoded.kind === 'unknown-call'
+    ? 'raw'
+    : 'decoded';
+  const contractRow =
+    view !== 'raw' && isTokenCall(decoded, match.descriptor)
+      ? 'token-contract'
+      : request.depth === 0
+      ? 'to'
+      : 'contract';
+  return { view, ...match, misencoded, decoded, selector, contractRow };
 }
 
 // Data that is not whole bytes decodes shifted, so it is only ever shown as written.

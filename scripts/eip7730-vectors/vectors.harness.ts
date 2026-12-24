@@ -144,6 +144,10 @@ function prepare(vector: Vector): Prepared {
       return {
         why: described.rejected
           ? 'entry rejected (mustMatch or lengths)'
+          : described.misencoded === 'layout'
+          ? 'calldata not laid out the way an encoder writes it'
+          : described.misencoded === 'value'
+          ? 'calldata holds a value no encoder writes'
           : 'no entry for the call, or its signature did not decode',
       };
     const nodes = displayCallSection(described, {

@@ -1,12 +1,18 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
+  encodeAbiParameters,
   encodeFunctionData,
   encodePacked,
   parseAbiItem,
+  parseAbiParameters,
   type AbiFunction,
 } from 'viem';
 
+import {
+  MISENCODED_CALL_WARNING,
+  MISENCODED_INPUT_WARNING,
+} from '../src/constants/abiLayout';
 import { UNLIMITED_APPROVAL_WARNING } from '../src/constants/approval';
 import { MISCASED_ADDRESS_WARNING } from '../src/constants/eip712';
 import { DESCRIPTOR_CHECK_FAILED_WARNING } from '../src/constants/eip7730';
@@ -17,6 +23,7 @@ import {
   ZERO_ADDRESS_CALL_WARNING,
 } from '../src/constants/safe';
 
+import * as abiLayout from '../src/utils/abiLayout';
 import * as callDescription from '../src/utils/callDescription';
 import {
   describeCall,
@@ -1330,6 +1337,40 @@ describe('displayDecodedCall', () => {
     ]);
   });
 
+  it.each(['layout', 'value'] as const)(
+    'warns under a Universal Router input shown as written for its %s',
+    misencoded => {
+      expect(
+        outline(
+          displayDecodedCall(
+            {
+              kind: 'universal-router-execute',
+              commands: [
+                {
+                  index: 0,
+                  command: '0x08',
+                  name: 'V2 Swap Exact In',
+                  allowRevert: false,
+                  args: [],
+                  rawInput: '0xdeadbeef',
+                  misencoded,
+                },
+              ],
+            },
+            undefined,
+            1,
+          ),
+        ),
+      ).toEqual([
+        '# Uniswap Universal Router',
+        'group',
+        '  Command 1: V2 Swap Exact In',
+        '  Input: 0xdeadbeef',
+        `    ! ${MISENCODED_INPUT_WARNING[misencoded]}`,
+      ]);
+    },
+  );
+
   it('names a selector nothing decodes', () => {
     expect(
       outline(
@@ -1641,20 +1682,13 @@ describe('displayMessage', () => {
 describe('describeInnerCalls', () => {
   // Uniswap V3 positions: its bundled entry describes every element of multicall(bytes[]).
   const POSITIONS = '0xC36442b4a4522E871399CD717aBDD847Ab11FE88';
-  const word = (n: number) => n.toString(16).padStart(64, '0');
-  // Every offset points at one element, so the calls grow faster than the bytes.
-  const aliased = (count: number, inner: string) => {
-    const body = inner.slice(2);
-    const padded = body.padEnd(Math.ceil(body.length / 64) * 64, '0');
-    return `0xac9650d8${word(0x20)}${word(count)}${word(32 * count).repeat(
-      count,
-    )}${word(body.length / 2)}${padded}`;
-  };
-  // As deep as the review draws: the last level is past MAX_CALL_DEPTH.
-  const levels = (count: number) => {
-    const all = [`0xac9650d8${word(0x20)}${word(0)}`];
-    for (let level = 0; level < 4; level++) {
-      all.push(aliased(count, all[level]));
+  const multicall = (calls: string[]) =>
+    encode('multicall(bytes[] data)', [calls]);
+  // Each level holds `count` copies of the one below; at depth 4 a call is past MAX_CALL_DEPTH.
+  const levels = (count: number, depth = 4) => {
+    const all = [multicall([])];
+    for (let level = 0; level < depth; level++) {
+      all.push(multicall(Array(count).fill(all[level])));
     }
     return all;
   };
@@ -1670,11 +1704,11 @@ describe('describeInnerCalls', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('counts the calls of every level together, describes the first ones up to the limit and shows the rest as written', () => {
-    const [, , , call, data] = levels(12);
-    expect((data.length - 2) / 2).toBe(2116);
+    const [, call, , data] = levels(8, 3);
     const nodes = callSection(POSITIONS, data);
     const asWritten = jest.spyOn(callDescription, 'callAsWritten');
     const shownLines = outline(nodes);
+    expect(callsDrawn(shownLines)).toBe(7 * (1 + 8 + 64) + 1 + 8);
     expect(callsDrawn(shownLines) - asWritten.mock.calls.length).toBe(
       MAX_DESCRIBED_CALLS,
     );
@@ -1682,12 +1716,30 @@ describe('describeInnerCalls', () => {
     expect(
       shownLines.filter(line => line.includes(TOO_MANY_CALLS_WARNING)),
     ).toHaveLength(1);
-    expect(shownLines.slice(shownLines.indexOf('Call 12 of 12'))).toEqual([
-      'Call 12 of 12',
-      `  Contract: ${POSITIONS}`,
-      '  Contract call: 0xac9650d8',
-      `  Data: ${call}`,
+    expect(shownLines.slice(-4)).toEqual([
+      '  Call 8 of 8',
+      `    Contract: ${POSITIONS}`,
+      '    Contract call: 0xac9650d8',
+      `    Data: ${call}`,
     ]);
+  });
+
+  it('counts the calls past three levels toward the limit too', () => {
+    const deepest = multicall(
+      Array(MAX_DESCRIBED_CALLS + 1).fill(multicall([])),
+    );
+    const data = multicall([multicall([multicall([deepest])])]);
+    const nodes = callSection(POSITIONS, data);
+    const asWritten = jest.spyOn(callDescription, 'callAsWritten');
+    const shownLines = outline(nodes);
+    expect(callsDrawn(shownLines)).toBe(3 + MAX_DESCRIBED_CALLS + 1);
+    expect(callsDrawn(shownLines) - asWritten.mock.calls.length).toBe(
+      MAX_DESCRIBED_CALLS,
+    );
+    expect(shownLines[0]).toBe(LIMIT_WARNING);
+    expect(
+      shownLines.filter(line => line.includes(TOO_MANY_CALLS_WARNING)),
+    ).toHaveLength(1);
   });
 
   it('describes every call of a request under the limit, with no warning', () => {
@@ -1705,7 +1757,7 @@ describe('describeInnerCalls', () => {
     const nodes = callSection(POSITIONS, levels(4)[4]);
     const described = jest.spyOn(callDescription, 'describeCall');
     outline(nodes);
-    // The aliased offsets repeat one call per level.
+    // Each level repeats one call.
     expect(described).toHaveBeenCalledTimes(4);
   });
 
@@ -1728,14 +1780,46 @@ describe('describeInnerCalls', () => {
         'utf8',
       ),
     );
+    const layout = jest.spyOn(abiLayout, 'decodeArgs');
     const nodes = callSection(to, input);
+    const asWritten = jest.spyOn(callDescription, 'callAsWritten');
+    const shownLines = outline(nodes);
+    expect(asWritten).not.toHaveBeenCalled();
+    expect(
+      shownLines.some(
+        line =>
+          line.includes(TOO_MANY_CALLS_WARNING) ||
+          line.includes(MISENCODED_CALL_WARNING.layout) ||
+          line.includes(MISENCODED_CALL_WARNING.value),
+      ),
+    ).toBe(false);
+    expect(shownLines).toContain('  Call 302 of 302');
+    expect(layout).toHaveBeenCalled();
+    expect(layout.mock.results.filter(({ value }) => value.misencoded)).toEqual(
+      [],
+    );
+  });
+
+  it('describes every call of a batch at the limit, with no warning', () => {
+    const count = MAX_DESCRIBED_CALLS;
+    const nodes = callSection(
+      MULTI_SEND_1_4_1,
+      batch(Array.from({ length: count }, (): Sub => [0, USDT, 0n, transfer])),
+    );
     const asWritten = jest.spyOn(callDescription, 'callAsWritten');
     const shownLines = outline(nodes);
     expect(asWritten).not.toHaveBeenCalled();
     expect(shownLines.some(line => line.includes(TOO_MANY_CALLS_WARNING))).toBe(
       false,
     );
-    expect(shownLines).toContain('  Call 302 of 302');
+    const last = shownLines.indexOf(`Call ${count} of ${count}`);
+    expect(shownLines.slice(last + 3)).toEqual([
+      '  token USDT',
+      `  Token contract: ${USDT}`,
+      '  = Send',
+      '  Amount: 1.5 USDT',
+      `  To: ${RECIPIENT}`,
+    ]);
   });
 
   it('shows a call of a batch past the limit as written, after the ones it describes', () => {
@@ -2051,6 +2135,440 @@ describe('describeInnerCalls', () => {
       await describeInnerCalls(nodes);
       const usdt = USDT.toLowerCase();
       expect(reads).toEqual([`start ${usdt}`, `end ${usdt}`]);
+    });
+  });
+
+  describe('with array offsets that share one element', () => {
+    const word = (n: number) => n.toString(16).padStart(64, '0');
+    // Every offset points at one element, so a decoder that follows each one decodes it again.
+    const aliased = (count: number, inner: string, selector = '0xac9650d8') => {
+      const body = inner.slice(2);
+      const padded = body.padEnd(Math.ceil(body.length / 64) * 64, '0');
+      return `${selector}${word(0x20)}${word(count)}${word(32 * count).repeat(
+        count,
+      )}${word(body.length / 2)}${padded}`;
+    };
+    const MISENCODED = `! ${MISENCODED_CALL_WARNING.layout}`;
+    const approve = encode('approve(address spender, uint256 amount)', [
+      '0x000000000000000000000000000000000000beef',
+      2n ** 256n - 1n,
+    ]);
+
+    it('shows the call as written, with the warning, and describes none of its calls', () => {
+      const data = aliased(3, transfer);
+      const nodes = callSection(
+        MULTI_SEND_1_4_1,
+        batch([[0, POSITIONS, 0n, data]]),
+      );
+      const described = jest.spyOn(callDescription, 'describeCall');
+      expect(outline(nodes)).toEqual([
+        '# Safe MultiSend',
+        'Call 1 of 1',
+        '  Operation: Call',
+        '  Value: 0',
+        `  ${MISENCODED}`,
+        `  Contract: ${POSITIONS}`,
+        '  Contract call: 0xac9650d8',
+        `  Data: ${data}`,
+      ]);
+      expect(described).toHaveBeenCalledTimes(1);
+    });
+
+    it('describes the call after a nested prefix of shared offsets, an unlimited USDT approve', () => {
+      let prefix = multicall([]);
+      for (let level = 0; level < 4; level++) prefix = aliased(8, prefix);
+      const shownLines = outline(
+        callSection(
+          MULTI_SEND_1_4_1,
+          batch([
+            [0, POSITIONS, 0n, prefix],
+            [0, USDT, 0n, approve],
+          ]),
+        ),
+      );
+      expect(shownLines.slice(0, 8)).toEqual([
+        '# Safe MultiSend',
+        'Call 1 of 2',
+        '  Operation: Call',
+        '  Value: 0',
+        `  ${MISENCODED}`,
+        `  Contract: ${POSITIONS}`,
+        '  Contract call: 0xac9650d8',
+        `  Data: ${prefix}`,
+      ]);
+      expect(shownLines.slice(8)).toContain(
+        `    ! ${UNLIMITED_APPROVAL_WARNING}`,
+      );
+      expect(shownLines.slice(8)).not.toContain('  Contract call: 0x095ea7b3');
+      expect(
+        shownLines.some(line => line.includes(TOO_MANY_CALLS_WARNING)),
+      ).toBe(false);
+      expect(
+        shownLines.filter(line =>
+          line.includes(MISENCODED_CALL_WARNING.layout),
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('keeps the warning of a delegate call into a known MultiSend whose batch is not laid out as an encoder writes it', () => {
+      const inHead = `0x8d80ff0a${word(0)}${word(0)}`;
+      expect(
+        outline(
+          callSection(
+            MULTI_SEND_1_4_1,
+            batch([[1, MULTI_SEND_1_4_1, 0n, inHead]]),
+          ),
+        ),
+      ).toEqual([
+        '# Safe MultiSend',
+        'Call 1 of 1',
+        '  Operation: Delegate call',
+        `    ! ${DELEGATE_CALL_WARNING}`,
+        `  ${MISENCODED}`,
+        `  Contract: ${MULTI_SEND_1_4_1}`,
+        '  Contract call: 0x8d80ff0a',
+        `  Data: ${inHead}`,
+      ]);
+    });
+
+    it("warns in the block of a Safe's call, which names its callee once", () => {
+      const data = aliased(2, transfer);
+      const shownLines = outline(
+        callSection(SAFE, exec(POSITIONS, 0n, data, 0)),
+      );
+      const block = shownLines.indexOf('-');
+      expect(shownLines.slice(block, block + 4)).toEqual([
+        '-',
+        `  ${MISENCODED}`,
+        '  Contract call: 0xac9650d8',
+        `  Data: ${data}`,
+      ]);
+    });
+
+    describe('timed', () => {
+      // About 60 KB: a call of 375 transfers, each of its offsets as an encoder writes it.
+      const element = multicall(Array(375).fill(transfer));
+      // Its bundled entry describes buy(bytes[]), which selectors.json does not know.
+      const NFT_LOANS = '0xf46a58cada29ff34cf62f72357d2b37815506feb';
+
+      beforeAll(() => jest.useRealTimers());
+      afterAll(() => jest.useFakeTimers());
+
+      it.each([
+        ['its entry and selectors.json', POSITIONS, '0xac9650d8'],
+        ['selectors.json alone', UNKNOWN, '0xac9650d8'],
+        ['its entry alone', NFT_LOANS, '0x903da4ed'],
+      ])(
+        'shows 1,000 offsets at one 60 KB element as written within a second, read by %s',
+        (_, contract, selector) => {
+          expect((element.length - 2) / 2).toBeGreaterThan(60_000);
+          const data = aliased(1000, element, selector);
+          const started = Date.now();
+          const place = { chainId: 1, contract, depth: 0 };
+          const description = now(describeCall({ ...place, data }));
+          const own = outline(displayCallSection(description, place));
+          const inner = outline(
+            callSection(MULTI_SEND_1_4_1, batch([[0, contract, 0n, data]])),
+          );
+          expect(Date.now() - started).toBeLessThan(1000);
+          expect(description).toMatchObject({
+            view: 'raw',
+            misencoded: 'layout',
+          });
+          expect(own).toEqual([]);
+          expect(inner.slice(4, 8)).toEqual([
+            `  ${MISENCODED}`,
+            `  Contract: ${checksumEthAddress(contract)}`,
+            `  Contract call: ${selector}`,
+            `  Data: ${data}`,
+          ]);
+        },
+      );
+    });
+  });
+
+  describe('with values that start after a gap', () => {
+    const word = (n: number) => n.toString(16).padStart(64, '0');
+    const bytesValue = (data: string) =>
+      `${word((data.length - 2) / 2)}${data
+        .slice(2)
+        .padEnd(Math.ceil((data.length - 2) / 64) * 64, '0')}`;
+
+    it('describes every element of a multicall whose second element starts a word late', () => {
+      const first = encode('burn(uint256 tokenId)', [7n]);
+      const second = encode('burn(uint256 tokenId)', [8n]);
+      // The first element takes a length word and two content words.
+      const late = `0xac9650d8${word(32)}${word(2)}${word(64)}${word(
+        64 + 3 * 32 + 32,
+      )}${bytesValue(first)}${word(0)}${bytesValue(second)}`;
+      const shownLines = outline(callSection(POSITIONS, late));
+      expect(shownLines).toEqual(
+        outline(callSection(POSITIONS, multicall([first, second]))),
+      );
+      expect(shownLines).toContain('Call 2 of 2');
+      expect(
+        shownLines.some(line => line.includes(MISENCODED_CALL_WARNING.layout)),
+      ).toBe(false);
+    });
+
+    it('shows the Safe Transaction section of a Safe transaction with a zero word before its signatures', () => {
+      const plain = exec(USDT, 0n, '0x', 0);
+      const words = plain.slice(10).match(/.{64}/g)!;
+      const gapped = `${plain.slice(0, 10)}${[
+        ...words.slice(0, 9),
+        word(12 * 32),
+        words[10],
+        word(0),
+        ...words.slice(11),
+      ].join('')}`;
+      const shownLines = outline(callSection(SAFE, gapped));
+      expect(shownLines).toEqual(outline(callSection(SAFE, plain)));
+      expect(shownLines.slice(0, 4)).toEqual([
+        '# Safe Transaction',
+        `To: ${USDT}`,
+        'Operation: Call',
+        'Value: 0',
+      ]);
+      expect(shownLines).toContain('Signatures: 65 bytes');
+    });
+  });
+
+  describe('with a value no encoder writes', () => {
+    const word = (n: number) => n.toString(16).padStart(64, '0');
+    const BAYC = '0xBC4CA0EdA7647A8aB7C2061c2E118A18a936f13D';
+    const VALUE = `! ${MISENCODED_CALL_WARNING.value}`;
+    const approval = (approved: number) =>
+      `${encode('setApprovalForAll(address operator, bool approved)', [
+        RECIPIENT,
+        true,
+      ]).slice(0, -1)}${approved}`;
+
+    it('shows a call of a MultiSend as written, with the warning in its block', () => {
+      const data = approval(2);
+      expect(
+        outline(callSection(MULTI_SEND_1_4_1, batch([[0, BAYC, 0n, data]]))),
+      ).toEqual([
+        '# Safe MultiSend',
+        'Call 1 of 1',
+        '  Operation: Call',
+        '  Value: 0',
+        `  ${VALUE}`,
+        `  Contract: ${BAYC}`,
+        '  Contract call: 0xa22cb465',
+        `  Data: ${data}`,
+      ]);
+      expect(callSection(BAYC, data)).toEqual([]);
+    });
+
+    it("warns in the block of a Safe's call and of a multicall element", () => {
+      const data = approval(2);
+      const safe = outline(callSection(SAFE, exec(BAYC, 0n, data, 0)));
+      const block = safe.indexOf('-');
+      expect(safe.slice(block, block + 4)).toEqual([
+        '-',
+        `  ${VALUE}`,
+        '  Contract call: 0xa22cb465',
+        `  Data: ${data}`,
+      ]);
+      const actions = outline(callSection(POSITIONS, multicall([data])));
+      expect(actions.slice(actions.indexOf('# Action'))).toEqual([
+        '# Action',
+        '-',
+        `  ${VALUE}`,
+        `  Contract: ${POSITIONS}`,
+        '  Contract call: 0xa22cb465',
+        `  Data: ${data}`,
+      ]);
+    });
+
+    it('shows a Universal Router input as written, with the warning on its Input row', () => {
+      const ROUTER = '0x66a9893cC07D91D95644AEDD05D03f95e1dBA8Af';
+      const input = encodeAbiParameters(
+        parseAbiParameters(
+          'address recipient, uint256 amountIn, uint256 amountOutMin, bytes path, bool payerIsUser',
+        ),
+        [RECIPIENT, 1n, 2n, '0xabcdef', true],
+      );
+      const notBool = `${input.slice(0, 2 + 64 * 4)}${word(2)}${input.slice(
+        2 + 64 * 5,
+      )}`;
+      const data = encode(
+        'execute(bytes commands, bytes[] inputs, uint256 deadline)',
+        ['0x00', [notBool], 1800000000n],
+      );
+      expect(outline(callSection(ROUTER, data))).toEqual([
+        '# Uniswap Universal Router',
+        'Deadline: 1800000000',
+        'group',
+        '  Command 1: V3 Swap Exact In',
+        `  Input: ${notBool}`,
+        `    ! ${MISENCODED_INPUT_WARNING.value}`,
+      ]);
+    });
+
+    it("shows a call its entry decodes as written, with the warning in its block, never the app's own view", () => {
+      const lookup = eip7730Lookup.lookupCalldata;
+      jest
+        .spyOn(eip7730Lookup, 'lookupCalldata')
+        .mockImplementation((chainId, address, selector) =>
+          address.toLowerCase() === SOME_CONTRACT.toLowerCase()
+            ? {
+                intent: 'Approve all',
+                signature: 'setApprovalForAll(address operator, bool approved)',
+                fields: [
+                  { path: 'approved', label: 'Approved', format: 'raw' },
+                ],
+              }
+            : lookup(chainId, address, selector),
+        );
+      const data = approval(2);
+      expect(
+        outline(
+          callSection(MULTI_SEND_1_4_1, batch([[0, SOME_CONTRACT, 0n, data]])),
+        ).slice(4),
+      ).toEqual([
+        `  ${VALUE}`,
+        `  Contract: ${SOME_CONTRACT}`,
+        '  Contract call: 0xa22cb465',
+        `  Data: ${data}`,
+      ]);
+      expect(
+        outline(
+          callSection(
+            MULTI_SEND_1_4_1,
+            batch([[0, SOME_CONTRACT, 0n, approval(1)]]),
+          ),
+        ).slice(4),
+      ).toEqual([
+        `  Contract: ${SOME_CONTRACT}`,
+        '  = Approve all',
+        '  Approved: true',
+      ]);
+    });
+  });
+
+  describe('with a word Solidity ABI coder v2 refuses', () => {
+    const word = (n: bigint) => n.toString(16).padStart(64, '0');
+    const VALUE = `! ${MISENCODED_CALL_WARNING.value}`;
+    // Made up; its 20 bytes sit at the front of the word, not the end.
+    const leftAligned = `0xa9059cbb${'12'.repeat(20)}${'00'.repeat(
+      12,
+    )}${transfer.slice(-64)}`;
+
+    it('shows a transfer whose recipient sits in the first 20 bytes of its word as written, never as a transfer', () => {
+      expect(callSection(USDT, leftAligned)).toEqual([]);
+      expect(
+        outline(
+          callSection(MULTI_SEND_1_4_1, batch([[0, USDT, 0n, leftAligned]])),
+        ),
+      ).toEqual([
+        '# Safe MultiSend',
+        'Call 1 of 1',
+        '  Operation: Call',
+        '  Value: 0',
+        `  ${VALUE}`,
+        `  Contract: ${USDT}`,
+        '  Contract call: 0xa9059cbb',
+        `  Data: ${leftAligned}`,
+      ]);
+    });
+
+    it('warns in the block of a multicall element and of a Safe call', () => {
+      const actions = outline(callSection(POSITIONS, multicall([leftAligned])));
+      expect(actions.slice(actions.indexOf('# Action'))).toEqual([
+        '# Action',
+        '-',
+        `  ${VALUE}`,
+        `  Contract: ${POSITIONS}`,
+        '  Contract call: 0xa9059cbb',
+        `  Data: ${leftAligned}`,
+      ]);
+      const safe = outline(callSection(SAFE, exec(USDT, 0n, leftAligned, 0)));
+      const block = safe.indexOf('-');
+      expect(safe.slice(block, block + 4)).toEqual([
+        '-',
+        `  ${VALUE}`,
+        '  Contract call: 0xa9059cbb',
+        `  Data: ${leftAligned}`,
+      ]);
+    });
+
+    it('shows a Universal Router input with an amount past 160 bits or a recipient with a top byte set as written, with the warning on its Input row', () => {
+      const ROUTER = '0x66a9893cC07D91D95644AEDD05D03f95e1dBA8Af';
+      const permit = encodeAbiParameters(
+        parseAbiParameters('address token, address recipient, uint160 amount'),
+        [USDT, RECIPIENT, 5n],
+      );
+      const past = `${permit.slice(0, 2 + 2 * 64)}${word(2n ** 160n + 5n)}`;
+      const swap = encodeAbiParameters(
+        parseAbiParameters(
+          'address recipient, uint256 amountIn, uint256 amountOutMin, address[] path, bool payerIsUser',
+        ),
+        [RECIPIENT, 1n, 2n, [USDT, WETH], true],
+      );
+      const topByte = `0x01${swap.slice(4)}`;
+      const data = encode(
+        'execute(bytes commands, bytes[] inputs, uint256 deadline)',
+        ['0x0208', [past, topByte], 1800000000n],
+      );
+      expect(outline(callSection(ROUTER, data))).toEqual([
+        '# Uniswap Universal Router',
+        'Deadline: 1800000000',
+        'group',
+        '  Command 1: Permit2 Transfer From',
+        `  Input: ${past}`,
+        `    ! ${MISENCODED_INPUT_WARNING.value}`,
+        'group',
+        '  Command 2: V2 Swap Exact In',
+        `  Input: ${topByte}`,
+        `    ! ${MISENCODED_INPUT_WARNING.value}`,
+      ]);
+    });
+
+    it("shows a call its entry decodes with a narrow integer past its size as written, with the warning in its block, never the app's own view", () => {
+      const lookup = eip7730Lookup.lookupCalldata;
+      const signature = 'lock(uint8 level, address owner)';
+      jest
+        .spyOn(eip7730Lookup, 'lookupCalldata')
+        .mockImplementation((chainId, address, selector) =>
+          address.toLowerCase() === SOME_CONTRACT.toLowerCase()
+            ? {
+                intent: 'Lock',
+                signature,
+                fields: [{ path: 'level', label: 'Level', format: 'raw' }],
+              }
+            : lookup(chainId, address, selector),
+        );
+      const clean = encode(signature, [5, RECIPIENT]);
+      const dirty = `${clean.slice(0, 10)}${word(0x105n)}${clean.slice(74)}`;
+      // As a decoder that reads the whole word would.
+      const decode = txParser.decodeCalldata;
+      jest.spyOn(txParser, 'decodeCalldata').mockImplementation(data =>
+        data === dirty
+          ? {
+              kind: 'contract-call',
+              selector: clean.slice(0, 10),
+              functionName: 'lock',
+              signature: 'lock(uint8,address)',
+              args: [{ name: 'level', type: 'uint8', value: '261' }],
+            }
+          : decode(data),
+      );
+      expect(
+        outline(
+          callSection(MULTI_SEND_1_4_1, batch([[0, SOME_CONTRACT, 0n, dirty]])),
+        ).slice(4),
+      ).toEqual([
+        `  ${VALUE}`,
+        `  Contract: ${SOME_CONTRACT}`,
+        `  Contract call: ${clean.slice(0, 10)}`,
+        `  Data: ${dirty}`,
+      ]);
+      expect(
+        outline(
+          callSection(MULTI_SEND_1_4_1, batch([[0, SOME_CONTRACT, 0n, clean]])),
+        ).slice(4),
+      ).toEqual([`  Contract: ${SOME_CONTRACT}`, '  = Lock', '  Level: 5']);
     });
   });
 });

@@ -1,14 +1,15 @@
 /* eslint-disable no-bitwise */
 import {
-  decodeAbiParameters,
   formatEther,
   formatGwei,
   type AbiParameter,
+  type Hex,
   parseAbiParameters,
 } from 'viem';
 
 import selectorsData from '../data/selectors.json';
 
+import { decodeArgs, type Misencoding } from './abiLayout';
 import type { TransactionFields } from './ethPayload';
 import { checksumEthAddress } from './ethereumAddress';
 import { isWholeBytes } from './hex';
@@ -41,6 +42,8 @@ export type UniversalRouterCommand = {
   args: DecodedCallArg[];
   rawInput?: string;
   error?: string;
+  /** Why the input is shown as written: its layout, or a value no encoder writes. */
+  misencoded?: Misencoding;
 };
 
 export type DecodedCall =
@@ -80,7 +83,9 @@ export type DecodedCall =
       refundReceiver: string;
       signatures: string;
     }
-  | { kind: 'unknown-call'; selector: string };
+  | { kind: 'unknown-call'; selector: string }
+  // Shown as written, for its layout or a value no encoder writes.
+  | { kind: 'misencoded-call'; selector: string; misencoded: Misencoding };
 
 export type SafeOperation = 'call' | 'delegatecall';
 
@@ -218,25 +223,26 @@ function decodeUniversalRouterCommand(
     };
   }
 
-  try {
-    const params = parseAbiParameters(definition.params);
-    const decodedArgs = decodeAbiParameters(params, input as `0x${string}`);
-    return {
-      ...base,
-      args: params.map((arg, argIndex) => ({
-        name: arg.name || `arg${argIndex}`,
-        type: arg.type,
-        value: formatDecodedValue(decodedArgs[argIndex]),
-      })),
-    };
-  } catch {
+  const params = parseAbiParameters(definition.params);
+  const { values, misencoded } = decodeArgs(params, input as Hex);
+  if (!values) {
     return {
       ...base,
       args: [],
       rawInput: input,
-      error: 'Could not decode command input',
+      ...(misencoded
+        ? { misencoded }
+        : { error: 'Could not decode command input' }),
     };
   }
+  return {
+    ...base,
+    args: params.map((arg, argIndex) => ({
+      name: arg.name || `arg${argIndex}`,
+      type: arg.type,
+      value: formatDecodedValue(values[argIndex]),
+    })),
+  };
 }
 
 function decodeUniversalRouterExecute(
@@ -365,17 +371,13 @@ export function decodeCalldata(dataHex: string): DecodedCall | null {
   if (!isWholeBytes(dataHex)) return null;
 
   const selector = dataHex.slice(0, 10).toLowerCase();
-  const encodedArgs = `0x${dataHex.slice(10)}` as `0x${string}`;
+  const encodedArgs = `0x${dataHex.slice(10)}` as Hex;
   if (selector === MULTI_SEND_SELECTOR) {
-    try {
-      const [transactions] = decodeAbiParameters(
-        [{ type: 'bytes' }],
-        encodedArgs,
-      );
-      return decodeMultiSend(transactions);
-    } catch {
-      return { kind: 'unknown-call', selector };
-    }
+    const { values, misencoded } = decodeArgs([{ type: 'bytes' }], encodedArgs);
+    if (values) return decodeMultiSend(values[0]);
+    return misencoded
+      ? { kind: 'misencoded-call', selector, misencoded }
+      : { kind: 'unknown-call', selector };
   }
 
   const entries = selectors[selector];
@@ -384,29 +386,31 @@ export function decodeCalldata(dataHex: string): DecodedCall | null {
   }
 
   for (const entry of entries) {
-    try {
-      const decodedArgs = decodeAbiParameters(entry.args, encodedArgs);
-      const specialized = toSpecializedDecodedCall(entry, decodedArgs);
-      if (specialized) return specialized;
+    const { values: decodedArgs, misencoded } = decodeArgs(
+      entry.args,
+      encodedArgs,
+    );
+    // A later entry that reads the bytes otherwise must not drop the warning.
+    if (misencoded) return { kind: 'misencoded-call', selector, misencoded };
+    if (!decodedArgs) continue;
+    const specialized = toSpecializedDecodedCall(entry, decodedArgs);
+    if (specialized) return specialized;
 
-      const isHighRiskApproval =
-        entry.name === 'setApprovalForAll' && decodedArgs[1] === true;
-      return {
-        kind: 'contract-call',
-        selector,
-        functionName: entry.name,
-        signature: entry.signature,
-        args: entry.args.map((arg, index) => ({
-          name: arg.name || `arg${index}`,
-          type: arg.type,
-          value: formatDecodedValue(decodedArgs[index]),
-        })),
-        highRisk: entry.highRisk && isHighRiskApproval,
-        risk: entry.highRisk && isHighRiskApproval ? entry.risk : undefined,
-      };
-    } catch {
-      // Try the next overloaded ABI entry for this selector.
-    }
+    const isHighRiskApproval =
+      entry.name === 'setApprovalForAll' && decodedArgs[1] === true;
+    return {
+      kind: 'contract-call',
+      selector,
+      functionName: entry.name,
+      signature: entry.signature,
+      args: entry.args.map((arg, index) => ({
+        name: arg.name || `arg${index}`,
+        type: arg.type,
+        value: formatDecodedValue(decodedArgs[index]),
+      })),
+      highRisk: entry.highRisk && isHighRiskApproval,
+      risk: entry.highRisk && isHighRiskApproval ? entry.risk : undefined,
+    };
   }
 
   return { kind: 'unknown-call', selector };
@@ -414,14 +418,14 @@ export function decodeCalldata(dataHex: string): DecodedCall | null {
 
 export type ParsedTx = {
   to?: string;
-  value?: string; // in ETH, e.g. "0.01"
-  valueWei?: string; // raw value in Wei as decimal string, for simulation
-  data?: string; // hex calldata
+  value?: string;
+  valueWei?: string; // for simulation
+  data?: string;
   fees: ParsedFees;
 };
 
 export type ParsedFees =
-  | { kind: 'legacy'; gasPrice: string; gasLimit: string } // gasPrice in Gwei
+  | { kind: 'legacy'; gasPrice: string; gasLimit: string }
   | {
       kind: 'eip1559';
       maxFeePerGas: string;

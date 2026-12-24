@@ -1,5 +1,7 @@
 import { RLP } from '@ethereumjs/rlp';
 import {
+  checksumAddress,
+  decodeAbiParameters,
   encodeAbiParameters,
   encodeFunctionData,
   encodePacked,
@@ -7,6 +9,7 @@ import {
   parseAbiParameters,
 } from 'viem';
 
+import * as abiLayout from '../src/utils/abiLayout';
 import {
   classifyEthPayload,
   payloadTransaction,
@@ -322,6 +325,16 @@ describe('decodeCalldata', () => {
     });
   });
 
+  it('decodes a call with no arguments whatever bytes follow its selector', () => {
+    for (const data of ['0xd0e30db0ab', `0xd0e30db0${'ab'.repeat(31)}`]) {
+      expect(decodeCalldata(data)).toMatchObject({
+        kind: 'contract-call',
+        signature: 'deposit()',
+        args: [],
+      });
+    }
+  });
+
   it('decodes NFT setApprovalForAll and flags approving calls as high-risk', () => {
     const result = decodeCalldata(SET_APPROVAL_FOR_ALL_HEX);
     expect(result).toEqual({
@@ -351,6 +364,16 @@ describe('decodeCalldata', () => {
       ],
     });
     expect(result).not.toMatchObject({ highRisk: true });
+  });
+
+  it('shows NFT setApprovalForAll with an approval other than 0 and 1 as written', () => {
+    expect(decodeCalldata(`${SET_APPROVAL_FOR_ALL_HEX.slice(0, -1)}2`)).toEqual(
+      {
+        kind: 'misencoded-call',
+        selector: '0xa22cb465',
+        misencoded: 'value',
+      },
+    );
   });
 
   it('formats array arguments in generic selector-map calls', () => {
@@ -393,9 +416,34 @@ describe('decodeCalldata', () => {
     }
   });
 
-  it('returns unknown-call when a known selector has invalid encoded args', () => {
-    const result = decodeCalldata('0xa22cb465');
-    expect(result).toEqual({ kind: 'unknown-call', selector: '0xa22cb465' });
+  it('shows a known selector whose arguments the data cuts short as written', () => {
+    expect(decodeCalldata('0xa22cb465')).toEqual({
+      kind: 'misencoded-call',
+      selector: '0xa22cb465',
+      misencoded: 'layout',
+    });
+    expect(decodeCalldata(TRANSFER_HEX.slice(0, -2))).toEqual({
+      kind: 'misencoded-call',
+      selector: '0xa9059cbb',
+      misencoded: 'layout',
+    });
+  });
+
+  it('still decodes a call with bytes after its arguments', () => {
+    expect(decodeCalldata(`${TRANSFER_HEX}deadbeef`)).toEqual({
+      kind: 'erc20-transfer',
+      to: RECIPIENT,
+      amount: 1000000n,
+    });
+    const multicall = encodeFunctionData({
+      abi: parseAbi(['function multicall(bytes[] data)']),
+      args: [[TRANSFER_HEX]],
+    });
+    expect(decodeCalldata(`${multicall}00`)).toMatchObject({
+      kind: 'contract-call',
+      signature: 'multicall(bytes[])',
+      args: [{ name: 'data', value: JSON.stringify([TRANSFER_HEX]) }],
+    });
   });
 
   it('returns null for empty calldata', () => {
@@ -467,24 +515,193 @@ describe('decodeCalldata', () => {
     });
   });
 
-  it('keeps malformed Universal Router command inputs visible', () => {
-    const data = encodeFunctionData({
-      abi: parseAbi([
-        'function execute(bytes commands, bytes[] inputs, uint256 deadline)',
-      ]),
-      functionName: 'execute',
-      args: ['0x08', ['0xdeadbeef'], 1712345678n],
+  describe('a Universal Router command input it cannot decode', () => {
+    const execute = (input: string, command = '0x08') =>
+      encodeFunctionData({
+        abi: parseAbi([
+          'function execute(bytes commands, bytes[] inputs, uint256 deadline)',
+        ]),
+        functionName: 'execute',
+        args: [command as `0x${string}`, [input as `0x${string}`], 1712345678n],
+      });
+    const swapInput = encodeAbiParameters(
+      parseAbiParameters(
+        'address recipient, uint256 amountIn, uint256 amountOutMin, address[] path, bool payerIsUser',
+      ),
+      [RECIPIENT, 1n, 2n, [SPENDER, FROM], true],
+    );
+    const words = swapInput.slice(2).match(/.{64}/g)!;
+    const commandOf = (input: string, command?: string) => {
+      const decoded = decodeCalldata(execute(input, command));
+      if (decoded?.kind !== 'universal-router-execute') {
+        throw new Error('not a router call');
+      }
+      return decoded.commands[0];
+    };
+
+    it('keeps an input the data cuts short visible, as written', () => {
+      expect(commandOf('0xdeadbeef')).toEqual({
+        index: 0,
+        command: '0x08',
+        name: 'V2 Swap Exact In',
+        allowRevert: false,
+        args: [],
+        rawInput: '0xdeadbeef',
+        misencoded: 'layout',
+      });
     });
 
-    expect(decodeCalldata(data)).toMatchObject({
-      kind: 'universal-router-execute',
-      commands: [
-        {
+    it('keeps an input whose path starts inside its head visible, as written', () => {
+      const inHead = `0x${[
+        ...words.slice(0, 3),
+        (2 * 32).toString(16).padStart(64, '0'),
+        ...words.slice(4),
+      ].join('')}`;
+      expect(commandOf(inHead)).toEqual(
+        expect.objectContaining({
+          args: [],
+          rawInput: inHead,
+          misencoded: 'layout',
+        }),
+      );
+      expect(commandOf(inHead).error).toBeUndefined();
+    });
+
+    it('keeps an input whose payerIsUser is neither 0 nor 1 visible, as written', () => {
+      const notBool = `0x${[
+        ...words.slice(0, 4),
+        '2'.padStart(64, '0'),
+        ...words.slice(5),
+      ].join('')}`;
+      expect(commandOf(notBool)).toEqual(
+        expect.objectContaining({
+          args: [],
+          rawInput: notBool,
+          misencoded: 'value',
+        }),
+      );
+      expect(commandOf(notBool).error).toBeUndefined();
+    });
+
+    it('keeps an input whose recipient or path address has a top byte set visible, as written', () => {
+      const topByte = (address: string) => `01${'00'.repeat(11)}${address}`;
+      for (const at of [0, 7]) {
+        const dirty = `0x${words
+          .map((w, i) => (i === at ? topByte(w.slice(24)) : w))
+          .join('')}`;
+        expect(
+          decodeAbiParameters(
+            parseAbiParameters(
+              'address recipient, uint256 amountIn, uint256 amountOutMin, address[] path, bool payerIsUser',
+            ),
+            dirty as `0x${string}`,
+          ),
+        ).toEqual([RECIPIENT, 1n, 2n, [SPENDER, FROM], true]);
+        expect(commandOf(dirty)).toEqual({
+          index: 0,
+          command: '0x08',
           name: 'V2 Swap Exact In',
-          error: 'Could not decode command input',
-          rawInput: '0xdeadbeef',
-        },
+          allowRevert: false,
+          args: [],
+          rawInput: dirty,
+          misencoded: 'value',
+        });
+      }
+    });
+
+    it('keeps a Permit2 transfer whose uint160 amount runs past 160 bits visible, as written', () => {
+      const types = parseAbiParameters(
+        'address token, address recipient, uint160 amount',
+      );
+      const input = encodeAbiParameters(types, [SPENDER, RECIPIENT, 5n]);
+      expect(commandOf(input, '0x02').args.map(arg => arg.value)).toEqual([
+        SPENDER,
+        RECIPIENT,
+        '5',
+      ]);
+      const past = `${input.slice(0, 2 + 2 * 64)}${(2n ** 160n + 5n)
+        .toString(16)
+        .padStart(64, '0')}`;
+      expect(decodeAbiParameters(types, past as `0x${string}`)[2]).toBe(
+        2n ** 160n + 5n,
+      );
+      expect(commandOf(past, '0x02')).toEqual({
+        index: 0,
+        command: '0x02',
+        name: 'Permit2 Transfer From',
+        allowRevert: false,
+        args: [],
+        rawInput: past,
+        misencoded: 'value',
+      });
+    });
+
+    // Router V2_1 adds a parameter the command table does not name, so the path starts a word late.
+    it.each([
+      [
+        '0x08',
+        'V2 Swap Exact In',
+        'address[] path',
+        [SPENDER, FROM],
+        JSON.stringify([SPENDER, FROM]),
       ],
+      ['0x00', 'V3 Swap Exact In', 'bytes path', '0xabcdef', '0xabcdef'],
+      ['0x01', 'V3 Swap Exact Out', 'bytes path', '0xabcdef', '0xabcdef'],
+    ])(
+      'decodes a %s input with a sixth parameter as the router reads it',
+      (command, name, pathType, path, pathText) => {
+        const input = encodeAbiParameters(
+          parseAbiParameters(
+            `address, uint256, uint256, ${pathType}, bool, uint256[]`,
+          ),
+          [RECIPIENT, 1n, 2n, path, true, [3n, 4n]] as never,
+        );
+        const five = parseAbiParameters(
+          `address, uint256, uint256, ${pathType}, bool`,
+        );
+        expect(decodeAbiParameters(five, input)).toEqual([
+          RECIPIENT,
+          1n,
+          2n,
+          path,
+          true,
+        ]);
+        const decoded = commandOf(input, command);
+        expect(decoded.name).toBe(name);
+        expect(decoded.rawInput).toBeUndefined();
+        expect(decoded.misencoded).toBeUndefined();
+        expect(decoded.args.map(arg => arg.value)).toEqual([
+          RECIPIENT,
+          '1',
+          '2',
+          pathText,
+          'true',
+        ]);
+      },
+    );
+
+    it('says it could not decode an input decodeArgs leaves undecoded without a warning', () => {
+      const actual = abiLayout.decodeArgs;
+      const layout = jest
+        .spyOn(abiLayout, 'decodeArgs')
+        .mockImplementation((params, data) =>
+          data === swapInput
+            ? { values: null, misencoded: false }
+            : actual(params, data),
+        );
+      try {
+        expect(commandOf(swapInput)).toEqual({
+          index: 0,
+          command: '0x08',
+          name: 'V2 Swap Exact In',
+          allowRevert: false,
+          args: [],
+          rawInput: swapInput,
+          error: 'Could not decode command input',
+        });
+      } finally {
+        layout.mockRestore();
+      }
     });
   });
 
@@ -716,10 +933,42 @@ describe('decodeCalldata on a Safe MultiSend batch', () => {
     });
   });
 
-  it('names only the selector when the argument is not bytes', () => {
-    expect(decodeCalldata(`0x8d80ff0a${'ff'.repeat(32)}`)).toEqual({
-      kind: 'unknown-call',
-      selector: '0x8d80ff0a',
+  it('shows a batch whose bytes are not laid out as an encoder writes them as written', () => {
+    const word = (n: number) => n.toString(16).padStart(64, '0');
+    for (const data of [
+      `0x8d80ff0a${'ff'.repeat(32)}`,
+      `0x8d80ff0a${word(0)}${word(0)}`,
+    ]) {
+      expect(decodeCalldata(data)).toEqual({
+        kind: 'misencoded-call',
+        selector: '0x8d80ff0a',
+        misencoded: 'layout',
+      });
+    }
+  });
+
+  it('shows a batch decodeArgs leaves undecoded without a warning as an unknown call', () => {
+    const layout = jest
+      .spyOn(abiLayout, 'decodeArgs')
+      .mockReturnValueOnce({ values: null, misencoded: false });
+    try {
+      expect(decodeCalldata(multiSend(packed(0, USDC, 0n, TRANSFER)))).toEqual({
+        kind: 'unknown-call',
+        selector: '0x8d80ff0a',
+      });
+    } finally {
+      layout.mockRestore();
+    }
+  });
+
+  it('splits a batch that starts a word after the head', () => {
+    const word = (n: number) => n.toString(16).padStart(64, '0');
+    const data = multiSend(packed(0, USDC, 0n, TRANSFER));
+    const late = `0x8d80ff0a${word(64)}${word(0)}${data.slice(74)}`;
+    expect(decodeCalldata(late)).toEqual(decodeCalldata(data));
+    expect(decodeCalldata(late)).toMatchObject({
+      kind: 'multi-send',
+      calls: [{ to: USDC, data: TRANSFER }],
     });
   });
 });
@@ -729,7 +978,7 @@ describe('decodeCalldata on a Safe execTransaction', () => {
   const RECIPIENT = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
   const ZERO = '0x0000000000000000000000000000000000000000';
   const SIGNATURES = `0x${'11'.repeat(65)}` as const;
-  const exec = (operation: number) =>
+  const exec = (operation: number, data: `0x${string}` = '0xdeadbeef') =>
     encodeFunctionData({
       abi: parseAbi([
         'function execTransaction(address to, uint256 value, bytes data, uint8 operation, uint256 safeTxGas, uint256 baseGas, uint256 gasPrice, address gasToken, address refundReceiver, bytes signatures)',
@@ -737,7 +986,7 @@ describe('decodeCalldata on a Safe execTransaction', () => {
       args: [
         USDC,
         5n,
-        '0xdeadbeef',
+        data,
         operation,
         1n,
         2n,
@@ -773,5 +1022,241 @@ describe('decodeCalldata on a Safe execTransaction', () => {
       kind: 'contract-call',
       functionName: 'execTransaction',
     });
+  });
+
+  it('shows a Safe transaction whose data and signatures share bytes as written', () => {
+    const data = exec(0);
+    const words = data.slice(10).match(/.{64}/g)!;
+    const shared = `${data.slice(0, 10)}${[
+      ...words.slice(0, 9),
+      words[2],
+      ...words.slice(10),
+    ].join('')}`;
+    expect(decodeCalldata(shared)).toEqual({
+      kind: 'misencoded-call',
+      selector: '0x6a761202',
+      misencoded: 'layout',
+    });
+  });
+
+  it('decodes a Safe transaction with a zero word between its empty data and its signatures', () => {
+    const data = exec(0, '0x');
+    const words = data.slice(10).match(/.{64}/g)!;
+    const gapped = `${data.slice(0, 10)}${[
+      ...words.slice(0, 9),
+      (12 * 32).toString(16).padStart(64, '0'),
+      words[10],
+      '0'.repeat(64),
+      ...words.slice(11),
+    ].join('')}`;
+    expect(decodeCalldata(gapped)).toEqual(decodeCalldata(data));
+    expect(decodeCalldata(gapped)).toMatchObject({
+      kind: 'safe-exec-transaction',
+      data: '0x',
+      signatures: SIGNATURES,
+    });
+  });
+
+  it('shows a Safe transaction whose operation no encoder writes as written', () => {
+    const data = exec(0);
+    const words = data.slice(10).match(/.{64}/g)!;
+    const operation = `${data.slice(0, 10)}${[
+      ...words.slice(0, 3),
+      (2n ** 64n + 1n).toString(16).padStart(64, '0'),
+      ...words.slice(4),
+    ].join('')}`;
+    expect(decodeCalldata(operation)).toEqual({
+      kind: 'misencoded-call',
+      selector: '0x6a761202',
+      misencoded: 'value',
+    });
+  });
+
+  it('shows a Safe transaction whose operation or callee has a word coder v2 refuses as written', () => {
+    const data = exec(0);
+    const words = data.slice(10).match(/.{64}/g)!;
+    for (const [at, dirty] of [
+      [3, (0x100).toString(16).padStart(64, '0')],
+      [0, `ff${words[0].slice(2)}`],
+    ] as const) {
+      const dirtied = `${data.slice(0, 10)}${words
+        .map((w, i) => (i === at ? dirty : w))
+        .join('')}`;
+      expect(decodeCalldata(dirtied)).toEqual({
+        kind: 'misencoded-call',
+        selector: '0x6a761202',
+        misencoded: 'value',
+      });
+    }
+  });
+});
+
+describe('decodeCalldata on a word Solidity ABI coder v2 refuses', () => {
+  const word = (n: number | bigint) => n.toString(16).padStart(64, '0');
+  // Made up; its 20 bytes sit at the front of the word, not the end.
+  const LEFT = '1234567890abcdef1234567890abcdef12345678';
+
+  it('shows a transfer whose recipient sits in the first 20 bytes of its word as written, never as a transfer', () => {
+    const data = `0xa9059cbb${LEFT}${'00'.repeat(12)}${word(1_000_000)}`;
+    expect(
+      decodeAbiParameters(
+        parseAbiParameters('address, uint256'),
+        `0x${data.slice(10)}`,
+      ),
+    ).toEqual([
+      checksumAddress(`0x${LEFT.slice(24)}${'00'.repeat(12)}`),
+      1000000n,
+    ]);
+    expect(decodeCalldata(data)).toEqual({
+      kind: 'misencoded-call',
+      selector: '0xa9059cbb',
+      misencoded: 'value',
+    });
+    expect(
+      decodeCalldata(`0xa9059cbb${'00'.repeat(12)}${LEFT}${word(1_000_000)}`),
+    ).toEqual({
+      kind: 'erc20-transfer',
+      to: checksumAddress(`0x${LEFT}`),
+      amount: 1000000n,
+    });
+  });
+
+  it('shows an approve or a transferFrom with an address word coder v2 refuses as written', () => {
+    const SPENDER = '1111111111111111111111111111111111111111';
+    expect(
+      decodeCalldata(`0x095ea7b3${'00'.repeat(11)}01${SPENDER}${word(5)}`),
+    ).toEqual({
+      kind: 'misencoded-call',
+      selector: '0x095ea7b3',
+      misencoded: 'value',
+    });
+    expect(
+      decodeCalldata(
+        `0x23b872dd${'00'.repeat(12)}${SPENDER}${'ff'.repeat(
+          12,
+        )}${SPENDER}${word(5)}`,
+      ),
+    ).toEqual({
+      kind: 'misencoded-call',
+      selector: '0x23b872dd',
+      misencoded: 'value',
+    });
+  });
+});
+
+// No selector in selectors.json has the entries a case needs, so the case hands them over.
+function withSelectors(
+  entries: unknown[],
+  run: (decode: typeof decodeCalldata) => void,
+) {
+  jest.isolateModules(() => {
+    jest.doMock('../src/data/selectors.json', () => ({
+      selectors: { '0x12345678': entries },
+    }));
+    run(require('../src/utils/txParser').decodeCalldata);
+  });
+  jest.dontMock('../src/data/selectors.json');
+}
+const entry = (name: string, types: string[]) => ({
+  name,
+  signature: `${name}(${types.join(',')})`,
+  args: types.map((type, i) => ({ name: `a${i}`, type })),
+});
+
+describe('decodeCalldata on a call whose array offsets share one element', () => {
+  const word = (n: number) => n.toString(16).padStart(64, '0');
+  const TRANSFER =
+    '0xa9059cbb000000000000000000000000d8da6bf26964af9d7eed9e03e53415d37aa9604500000000000000000000000000000000000000000000000000000000000f4240';
+  const shared = (count: number, inner: string) => {
+    const body = inner
+      .slice(2)
+      .padEnd(Math.ceil((inner.length - 2) / 64) * 64, '0');
+    return `0xac9650d8${word(32)}${word(count)}${word(32 * count).repeat(
+      count,
+    )}${word((inner.length - 2) / 2)}${body}`;
+  };
+
+  it('shows the call as written', () => {
+    expect(decodeCalldata(shared(3, TRANSFER))).toEqual({
+      kind: 'misencoded-call',
+      selector: '0xac9650d8',
+      misencoded: 'layout',
+    });
+  });
+
+  it('decodes a call whose second element starts a word late, as the contract reads it', () => {
+    const APPROVE =
+      '0x095ea7b30000000000000000000000001111111111111111111111111111111111111111ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
+    const value = (call: string) =>
+      `${word((call.length - 2) / 2)}${call
+        .slice(2)
+        .padEnd(Math.ceil((call.length - 2) / 64) * 64, '0')}`;
+    // The first element takes a length word and three content words.
+    const late = `0xac9650d8${word(32)}${word(2)}${word(64)}${word(
+      64 + 4 * 32 + 32,
+    )}${value(TRANSFER)}${word(0)}${value(APPROVE)}`;
+    expect(decodeCalldata(late)).toMatchObject({
+      kind: 'contract-call',
+      signature: 'multicall(bytes[])',
+      args: [{ name: 'data', value: JSON.stringify([TRANSFER, APPROVE]) }],
+    });
+  });
+
+  it('stops at the first entry that refuses the layout, though a later one would read it', () => {
+    const data = `0x12345678${word(32)}${word(2)}${word(64)}${word(64)}`;
+    withSelectors(
+      [entry('f', ['bytes[]']), entry('g', Array(4).fill('uint256'))],
+      decode =>
+        expect(decode(data)).toEqual({
+          kind: 'misencoded-call',
+          selector: '0x12345678',
+          misencoded: 'layout',
+        }),
+    );
+  });
+
+  it('stops at the first entry that refuses a value, though a later one would read it', () => {
+    withSelectors([entry('f', ['bool']), entry('g', ['uint256'])], decode =>
+      expect(decode(`0x12345678${word(2)}`)).toEqual({
+        kind: 'misencoded-call',
+        selector: '0x12345678',
+        misencoded: 'value',
+      }),
+    );
+    for (const narrow of ['uint8', 'int8', 'address', 'bytes4']) {
+      withSelectors([entry('f', [narrow]), entry('g', ['uint256'])], decode =>
+        expect(decode(`0x12345678${'ff'.repeat(31)}01`)).toEqual({
+          kind: 'misencoded-call',
+          selector: '0x12345678',
+          misencoded: 'value',
+        }),
+      );
+    }
+  });
+});
+
+describe('decodeCalldata on the entries for one selector', () => {
+  const word = (n: number) => n.toString(16).padStart(64, '0');
+
+  it('passes the bytes to the next entry when one holds a type it does not know', () => {
+    withSelectors([entry('f', ['function']), entry('g', ['uint256'])], decode =>
+      expect(decode(`0x12345678${word(1)}`)).toMatchObject({
+        kind: 'contract-call',
+        functionName: 'g',
+        args: [{ name: 'a0', type: 'uint256', value: '1' }],
+      }),
+    );
+  });
+
+  it('names an argument the ABI leaves unnamed by its position', () => {
+    withSelectors(
+      [{ name: 'f', signature: 'f(uint256)', args: [{ type: 'uint256' }] }],
+      decode =>
+        expect(decode(`0x12345678${word(1)}`)).toMatchObject({
+          kind: 'contract-call',
+          functionName: 'f',
+          args: [{ name: 'arg0', type: 'uint256', value: '1' }],
+        }),
+    );
   });
 });
