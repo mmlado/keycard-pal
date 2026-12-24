@@ -274,6 +274,22 @@ describe('decodeArgs', () => {
       expect(decoder).not.toHaveBeenCalled();
     },
   );
+
+  it('gives no warning for data that is not hex, since only its own refusal is a layout', () => {
+    expect(decodeArgs([{ type: 'bytes' }], `0x${'zz'.repeat(32)}`)).toEqual(
+      undecoded,
+    );
+    expect(decoder).not.toHaveBeenCalled();
+  });
+
+  it('shows the data as written under the value warning should the decoder refuse what the checks took', () => {
+    decoder.mockImplementationOnce(() => {
+      throw new Error('refused');
+    });
+    expect(decodeArgs(parseAbiParameters('uint256'), `0x${word(1)}`)).toEqual(
+      value,
+    );
+  });
 });
 
 describe('decodeArgs on a word Solidity ABI coder v2 refuses', () => {

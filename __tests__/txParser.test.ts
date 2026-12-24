@@ -9,6 +9,7 @@ import {
   parseAbiParameters,
 } from 'viem';
 
+import * as abiLayout from '../src/utils/abiLayout';
 import {
   classifyEthPayload,
   payloadTransaction,
@@ -678,6 +679,30 @@ describe('decodeCalldata', () => {
         ]);
       },
     );
+
+    it('says it could not decode an input decodeArgs leaves undecoded without a warning', () => {
+      const actual = abiLayout.decodeArgs;
+      const layout = jest
+        .spyOn(abiLayout, 'decodeArgs')
+        .mockImplementation((params, data) =>
+          data === swapInput
+            ? { values: null, misencoded: false }
+            : actual(params, data),
+        );
+      try {
+        expect(commandOf(swapInput)).toEqual({
+          index: 0,
+          command: '0x08',
+          name: 'V2 Swap Exact In',
+          allowRevert: false,
+          args: [],
+          rawInput: swapInput,
+          error: 'Could not decode command input',
+        });
+      } finally {
+        layout.mockRestore();
+      }
+    });
   });
 
   it('keeps unsupported Universal Router commands visible', () => {
@@ -922,6 +947,20 @@ describe('decodeCalldata on a Safe MultiSend batch', () => {
     }
   });
 
+  it('shows a batch decodeArgs leaves undecoded without a warning as an unknown call', () => {
+    const layout = jest
+      .spyOn(abiLayout, 'decodeArgs')
+      .mockReturnValueOnce({ values: null, misencoded: false });
+    try {
+      expect(decodeCalldata(multiSend(packed(0, USDC, 0n, TRANSFER)))).toEqual({
+        kind: 'unknown-call',
+        selector: '0x8d80ff0a',
+      });
+    } finally {
+      layout.mockRestore();
+    }
+  });
+
   it('splits a batch that starts a word after the head', () => {
     const word = (n: number) => n.toString(16).padStart(64, '0');
     const data = multiSend(packed(0, USDC, 0n, TRANSFER));
@@ -1105,6 +1144,25 @@ describe('decodeCalldata on a word Solidity ABI coder v2 refuses', () => {
   });
 });
 
+// No selector in selectors.json has the entries a case needs, so the case hands them over.
+function withSelectors(
+  entries: unknown[],
+  run: (decode: typeof decodeCalldata) => void,
+) {
+  jest.isolateModules(() => {
+    jest.doMock('../src/data/selectors.json', () => ({
+      selectors: { '0x12345678': entries },
+    }));
+    run(require('../src/utils/txParser').decodeCalldata);
+  });
+  jest.dontMock('../src/data/selectors.json');
+}
+const entry = (name: string, types: string[]) => ({
+  name,
+  signature: `${name}(${types.join(',')})`,
+  args: types.map((type, i) => ({ name: `a${i}`, type })),
+});
+
 describe('decodeCalldata on a call whose array offsets share one element', () => {
   const word = (n: number) => n.toString(16).padStart(64, '0');
   const TRANSFER =
@@ -1144,25 +1202,6 @@ describe('decodeCalldata on a call whose array offsets share one element', () =>
     });
   });
 
-  // selectors.json holds one entry here; the test hands it two that read the bytes differently.
-  function withSelectors(
-    entries: unknown[],
-    run: (decode: typeof decodeCalldata) => void,
-  ) {
-    jest.isolateModules(() => {
-      jest.doMock('../src/data/selectors.json', () => ({
-        selectors: { '0x12345678': entries },
-      }));
-      run(require('../src/utils/txParser').decodeCalldata);
-    });
-    jest.dontMock('../src/data/selectors.json');
-  }
-  const entry = (name: string, types: string[]) => ({
-    name,
-    signature: `${name}(${types.join(',')})`,
-    args: types.map((type, i) => ({ name: `a${i}`, type })),
-  });
-
   it('stops at the first entry that refuses the layout, though a later one would read it', () => {
     const data = `0x12345678${word(32)}${word(2)}${word(64)}${word(64)}`;
     withSelectors(
@@ -1193,5 +1232,31 @@ describe('decodeCalldata on a call whose array offsets share one element', () =>
         }),
       );
     }
+  });
+});
+
+describe('decodeCalldata on the entries for one selector', () => {
+  const word = (n: number) => n.toString(16).padStart(64, '0');
+
+  it('passes the bytes to the next entry when one holds a type it does not know', () => {
+    withSelectors([entry('f', ['function']), entry('g', ['uint256'])], decode =>
+      expect(decode(`0x12345678${word(1)}`)).toMatchObject({
+        kind: 'contract-call',
+        functionName: 'g',
+        args: [{ name: 'a0', type: 'uint256', value: '1' }],
+      }),
+    );
+  });
+
+  it('names an argument the ABI leaves unnamed by its position', () => {
+    withSelectors(
+      [{ name: 'f', signature: 'f(uint256)', args: [{ type: 'uint256' }] }],
+      decode =>
+        expect(decode(`0x12345678${word(1)}`)).toMatchObject({
+          kind: 'contract-call',
+          functionName: 'f',
+          args: [{ name: 'arg0', type: 'uint256', value: '1' }],
+        }),
+    );
   });
 });
