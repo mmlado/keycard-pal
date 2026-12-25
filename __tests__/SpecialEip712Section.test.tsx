@@ -10,6 +10,7 @@ import {
   DELEGATE_CALL_WARNING,
   UNKNOWN_MULTI_SEND_WARNING,
 } from '../src/constants/safe';
+import { UNLISTED_ROUTER_WARNING } from '../src/constants/uniswap';
 import type { Eip712SpecialReview } from '../src/utils/eip712';
 
 jest.mock('react-native-paper', () => {
@@ -296,6 +297,27 @@ describe('SpecialEip712Section — safe-tx', () => {
     );
     expect(screen.getByText('ERC-20 Transfer')).toBeTruthy();
     expect(screen.getByText('Amount (raw units): 100')).toBeTruthy();
+  });
+
+  it('decodes a Universal Router execute without a deadline as the router section', () => {
+    const data = encodeFunctionData({
+      abi: parseAbi(['function execute(bytes commands, bytes[] inputs)']),
+      args: ['0x', []],
+    });
+    render(
+      <SpecialEip712Section
+        special={{
+          ...base,
+          to: '0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85',
+          data,
+        }}
+        fallbackChainId={1}
+      />,
+    );
+    expect(screen.getByText('Uniswap Universal Router')).toBeTruthy();
+    expect(screen.queryByText(UNLISTED_ROUTER_WARNING)).toBeNull();
+    expect(screen.queryByText(/^Deadline: /)).toBeNull();
+    expect(screen.queryByText(/^Data: /)).toBeNull();
   });
 
   it('shows the data as written when nothing decodes it, without naming the callee again', () => {

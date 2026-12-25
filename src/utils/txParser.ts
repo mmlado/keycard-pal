@@ -7,12 +7,28 @@ import {
   parseAbiParameters,
 } from 'viem';
 
-import selectorsData from '../data/selectors.json';
+import {
+  IDLE_COMMAND_WARNING,
+  REJECTED_COMMAND_WARNING,
+  UNKNOWN_COMMAND_WARNING,
+} from '@/constants/uniswap';
+import selectorsData from '@/data/selectors.json';
 
 import { decodeArgs, type Misencoding } from './abiLayout';
 import type { TransactionFields } from './ethPayload';
 import { checksumEthAddress } from './ethereumAddress';
 import { isWholeBytes } from './hex';
+import {
+  ALLOW_REVERT_FLAG,
+  ROUTER_COMMAND_NAMES,
+  routerByte,
+  routerDeployment,
+  routerRules,
+  type RouterCommand,
+  type RouterDeployment,
+  type RouterRules,
+  type UniversalRouterKind,
+} from './universalRouter';
 
 type SelectorArg = AbiParameter & { name: string };
 
@@ -34,27 +50,83 @@ export type DecodedCallArg = {
   value: string;
 };
 
+export type RouterSwap = {
+  kind: 'swap';
+  pool: 'V2' | 'V3';
+  exactOut: boolean;
+  recipient: string;
+  /** Exact in: the amount sold. Exact out: the amount bought. */
+  amount: bigint;
+  /** Exact in: the least bought. Exact out: the most sold. */
+  limit: bigint;
+  /** From the token sold to the token bought. */
+  path: string[];
+  /** The fee of each V3 pool on the path, in millionths. */
+  fees: number[];
+  payerIsUser: boolean;
+  minHopPrices: bigint[];
+};
+
+export type RouterCommandDetail =
+  | RouterSwap
+  | {
+      kind: 'permit2-transfer';
+      token: string;
+      recipient: string;
+      amount: bigint;
+    }
+  | { kind: 'sweep'; token: string; recipient: string; amountMin: bigint }
+  | { kind: 'transfer'; token: string; recipient: string; value: bigint }
+  | { kind: 'pay-portion'; token: string; recipient: string; bips: bigint }
+  | {
+      kind: 'pay-portion-full-precision';
+      token: string;
+      recipient: string;
+      portion: bigint;
+    }
+  | { kind: 'wrap-eth'; recipient: string; amount: bigint }
+  | { kind: 'unwrap-weth'; recipient: string; amountMin: bigint }
+  | { kind: 'unwrap-weth-exact'; recipient: string; amount: bigint }
+  | {
+      kind: 'balance-check';
+      owner: string;
+      token: string;
+      minBalance: bigint;
+    };
+
 export type UniversalRouterCommand = {
   index: number;
+  /** The byte the router runs, after its mask. */
   command: string;
   name: string;
   allowRevert: boolean;
-  args: DecodedCallArg[];
+  detail?: RouterCommandDetail;
   rawInput?: string;
   error?: string;
   /** Why the input is shown as written: its layout, or a value no encoder writes. */
   misencoded?: Misencoding;
+  /** Set when the router runs no known command for the byte. */
+  warning?: string;
+};
+
+export type UniversalRouterExecute = {
+  deployment: RouterDeployment;
+  deadline?: string;
+  commands: UniversalRouterCommand[];
+  error?: string;
 };
 
 export type DecodedCall =
   | { kind: 'erc20-transfer'; to: string; amount: bigint }
   | { kind: 'erc20-transferFrom'; from: string; to: string; amount: bigint }
   | { kind: 'erc20-approve'; spender: string; amount: bigint }
+  | ({ kind: 'universal-router-execute' } & UniversalRouterExecute)
   | {
-      kind: 'universal-router-execute';
-      deadline?: string;
-      commands: UniversalRouterCommand[];
-      error?: string;
+      kind: 'swap-proxy-execute';
+      router: string;
+      token: string;
+      amount: bigint;
+      execute: UniversalRouterExecute;
     }
   | {
       kind: 'contract-call';
@@ -103,84 +175,155 @@ const SAFE_EXEC_TRANSACTION =
   'execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes)';
 const MULTI_SEND_HEADER = 1 + 20 + 32 + 32;
 
-const UNIVERSAL_ROUTER_COMMAND_MASK = 0x1f;
-const UNIVERSAL_ROUTER_ALLOW_REVERT = 0x80;
+const SWAP_PROXY_SELECTOR = '0x2894adf9';
+const SWAP_PROXY_ARGS = parseAbiParameters(
+  'address router, address token, uint256 amount, bytes commands, bytes[] inputs, uint256 deadline',
+);
 
-const UNIVERSAL_ROUTER_COMMANDS: Record<
-  number,
-  { name: string; params?: string }
+const ADDRESSES_AMOUNT = parseAbiParameters('address, address, uint256');
+// Some routers read these amounts as uint160, so a wider one is not the amount they use.
+const ADDRESSES_UINT160 = parseAbiParameters('address, address, uint160');
+const RECIPIENT_AMOUNT = parseAbiParameters('address, uint256');
+const V3_SWAP = parseAbiParameters('address, uint256, uint256, bytes, bool');
+const V3_SWAP_WITH_HOPS = parseAbiParameters(
+  'address, uint256, uint256, bytes, bool, uint256[]',
+);
+const V2_SWAP = parseAbiParameters(
+  'address, uint256, uint256, address[], bool',
+);
+const V2_SWAP_WITH_HOPS = parseAbiParameters(
+  'address, uint256, uint256, address[], bool, uint256[]',
+);
+const V3_TOKEN_LENGTH = 20;
+const V3_FEE_LENGTH = 3;
+const V3_HOP_LENGTH = V3_FEE_LENGTH + V3_TOKEN_LENGTH;
+
+// Carries decodeArgs' reason out of a command's decoder, so the input shows it.
+class MisencodedInput extends Error {
+  constructor(readonly misencoded: Misencoding) {
+    super(`Misencoded input: ${misencoded}`);
+  }
+}
+
+function inputArgs<const P extends readonly AbiParameter[]>(
+  params: P,
+  input: Hex,
+) {
+  const { values, misencoded } = decodeArgs(params, input);
+  if (values) return values;
+  throw misencoded ? new MisencodedInput(misencoded) : new Error('Undecoded');
+}
+
+function v3Path(path: Hex, exactOut: boolean) {
+  const bytes = Buffer.from(path.slice(2), 'hex');
+  if (
+    bytes.length < V3_TOKEN_LENGTH + V3_HOP_LENGTH ||
+    (bytes.length - V3_TOKEN_LENGTH) % V3_HOP_LENGTH
+  ) {
+    throw new Error('Not a V3 path');
+  }
+  const token = (at: number) =>
+    checksumEthAddress(`0x${bytes.toString('hex', at, at + V3_TOKEN_LENGTH)}`);
+  const tokens = [token(0)];
+  const fees: number[] = [];
+  for (let at = V3_TOKEN_LENGTH; at < bytes.length; at += V3_HOP_LENGTH) {
+    fees.push(parseInt(bytes.toString('hex', at, at + V3_FEE_LENGTH), 16));
+    tokens.push(token(at + V3_FEE_LENGTH));
+  }
+  // An exact output path runs from the token bought to the token sold.
+  return exactOut
+    ? { tokens: tokens.reverse(), fees: fees.reverse() }
+    : { tokens, fees };
+}
+
+// An older router reads five parameters and ignores a sixth.
+function v3Swap(input: Hex, exactOut: boolean, hopPrices: boolean): RouterSwap {
+  const args = hopPrices
+    ? inputArgs(V3_SWAP_WITH_HOPS, input)
+    : inputArgs(V3_SWAP, input);
+  const [recipient, amount, limit, path, payerIsUser] = args;
+  const { tokens, fees } = v3Path(path, exactOut);
+  return {
+    kind: 'swap',
+    pool: 'V3',
+    exactOut,
+    recipient,
+    amount,
+    limit,
+    path: tokens,
+    fees,
+    payerIsUser,
+    minHopPrices: args.length === 6 ? [...args[5]] : [],
+  };
+}
+
+function v2Swap(input: Hex, exactOut: boolean, hopPrices: boolean): RouterSwap {
+  const args = hopPrices
+    ? inputArgs(V2_SWAP_WITH_HOPS, input)
+    : inputArgs(V2_SWAP, input);
+  const [recipient, amount, limit, path, payerIsUser] = args;
+  if (path.length < 2) throw new Error('Not a V2 path');
+  return {
+    kind: 'swap',
+    pool: 'V2',
+    exactOut,
+    recipient,
+    amount,
+    limit,
+    path: [...path],
+    fees: [],
+    payerIsUser,
+    minHopPrices: args.length === 6 ? [...args[5]] : [],
+  };
+}
+
+const addressesAndAmount = (input: Hex) => inputArgs(ADDRESSES_AMOUNT, input);
+const recipientAmount = (input: Hex) => inputArgs(RECIPIENT_AMOUNT, input);
+
+const COMMAND_DECODERS: Partial<
+  Record<RouterCommand, (input: Hex, rules: RouterRules) => RouterCommandDetail>
 > = {
-  0x00: {
-    name: 'V3 Swap Exact In',
-    params:
-      'address recipient, uint256 amountIn, uint256 amountOutMin, bytes path, bool payerIsUser',
+  V3_SWAP_EXACT_IN: (input, rules) => v3Swap(input, false, rules.hopPrices),
+  V3_SWAP_EXACT_OUT: (input, rules) => v3Swap(input, true, rules.hopPrices),
+  PERMIT2_TRANSFER_FROM: input => {
+    const [token, recipient, amount] = inputArgs(ADDRESSES_UINT160, input);
+    return { kind: 'permit2-transfer', token, recipient, amount };
   },
-  0x01: {
-    name: 'V3 Swap Exact Out',
-    params:
-      'address recipient, uint256 amountOut, uint256 amountInMax, bytes path, bool payerIsUser',
+  SWEEP: (input, rules) => {
+    const [token, recipient, amountMin] = rules.sweepMinimumUint256
+      ? addressesAndAmount(input)
+      : inputArgs(ADDRESSES_UINT160, input);
+    return { kind: 'sweep', token, recipient, amountMin };
   },
-  0x02: {
-    name: 'Permit2 Transfer From',
-    params: 'address token, address recipient, uint160 amount',
+  TRANSFER: input => {
+    const [token, recipient, value] = addressesAndAmount(input);
+    return { kind: 'transfer', token, recipient, value };
   },
-  0x03: {
-    name: 'Permit2 Permit Batch',
+  PAY_PORTION: input => {
+    const [token, recipient, bips] = addressesAndAmount(input);
+    return { kind: 'pay-portion', token, recipient, bips };
   },
-  0x04: {
-    name: 'Sweep',
-    params: 'address token, address recipient, uint256 amountMin',
+  PAY_PORTION_FULL_PRECISION: input => {
+    const [token, recipient, portion] = addressesAndAmount(input);
+    return { kind: 'pay-portion-full-precision', token, recipient, portion };
   },
-  0x05: {
-    name: 'Transfer',
-    params: 'address token, address recipient, uint256 value',
+  V2_SWAP_EXACT_IN: (input, rules) => v2Swap(input, false, rules.hopPrices),
+  V2_SWAP_EXACT_OUT: (input, rules) => v2Swap(input, true, rules.hopPrices),
+  WRAP_ETH: input => {
+    const [recipient, amount] = recipientAmount(input);
+    return { kind: 'wrap-eth', recipient, amount };
   },
-  0x06: {
-    name: 'Pay Portion',
-    params: 'address token, address recipient, uint256 bips',
+  UNWRAP_WETH: input => {
+    const [recipient, amountMin] = recipientAmount(input);
+    return { kind: 'unwrap-weth', recipient, amountMin };
   },
-  0x08: {
-    name: 'V2 Swap Exact In',
-    params:
-      'address recipient, uint256 amountIn, uint256 amountOutMin, address[] path, bool payerIsUser',
+  UNWRAP_WETH_EXACT: input => {
+    const [recipient, amount] = recipientAmount(input);
+    return { kind: 'unwrap-weth-exact', recipient, amount };
   },
-  0x09: {
-    name: 'V2 Swap Exact Out',
-    params:
-      'address recipient, uint256 amountOut, uint256 amountInMax, address[] path, bool payerIsUser',
-  },
-  0x0a: {
-    name: 'Permit2 Permit',
-  },
-  0x0b: {
-    name: 'Wrap ETH',
-    params: 'address recipient, uint256 amountMin',
-  },
-  0x0c: {
-    name: 'Unwrap WETH',
-    params: 'address recipient, uint256 amountMin',
-  },
-  0x0d: {
-    name: 'Permit2 Transfer From Batch',
-  },
-  0x0e: {
-    name: 'Balance Check ERC-20',
-    params: 'address owner, address token, uint256 minBalance',
-  },
-  0x10: {
-    name: 'V4 Swap',
-  },
-  0x11: {
-    name: 'V3 Position Manager Permit',
-  },
-  0x12: {
-    name: 'V3 Position Manager Call',
-  },
-  0x13: {
-    name: 'V4 Initialize Pool',
-  },
-  0x14: {
-    name: 'V4 Position Manager Call',
+  BALANCE_CHECK_ERC20: input => {
+    const [owner, token, minBalance] = addressesAndAmount(input);
+    return { kind: 'balance-check', owner, token, minBalance };
   },
 };
 
@@ -198,79 +341,118 @@ function formatCommandByte(command: number): string {
   return `0x${command.toString(16).padStart(2, '0')}`;
 }
 
+const UNREAD_WARNINGS = {
+  reject: REJECTED_COMMAND_WARNING,
+  idle: IDLE_COMMAND_WARNING,
+  unknown: UNKNOWN_COMMAND_WARNING,
+};
+
+const UNREAD_NAMES = {
+  reject: 'Invalid command',
+  idle: 'Empty command',
+  unknown: 'Unknown command',
+};
+
 function decodeUniversalRouterCommand(
   input: string,
-  commandByte: number,
+  raw: number,
   index: number,
+  kind: UniversalRouterKind | null,
 ): UniversalRouterCommand {
-  const command = commandByte & UNIVERSAL_ROUTER_COMMAND_MASK;
-  const definition = UNIVERSAL_ROUTER_COMMANDS[command];
-  const name =
-    definition?.name ?? `Unknown command ${formatCommandByte(command)}`;
+  const read = routerByte(kind, raw);
   const base = {
     index,
-    command: formatCommandByte(command),
-    name,
-    allowRevert: (commandByte & UNIVERSAL_ROUTER_ALLOW_REVERT) !== 0,
+    command: formatCommandByte(read.byte),
+    allowRevert: (raw & ALLOW_REVERT_FLAG) !== 0,
   };
-
-  if (!definition?.params) {
+  if (read.effect !== 'run') {
     return {
       ...base,
-      args: [],
+      name: `${UNREAD_NAMES[read.effect]} ${formatCommandByte(read.byte)}`,
       rawInput: input,
-      error: definition ? 'Unsupported command input' : 'Unknown command',
+      warning: UNREAD_WARNINGS[read.effect],
     };
   }
 
-  const params = parseAbiParameters(definition.params);
-  const { values, misencoded } = decodeArgs(params, input as Hex);
-  if (!values) {
+  const name = ROUTER_COMMAND_NAMES[read.command];
+  const decode = COMMAND_DECODERS[read.command];
+  if (!decode) {
     return {
       ...base,
-      args: [],
+      name,
       rawInput: input,
-      ...(misencoded
-        ? { misencoded }
+      error: 'Unsupported command input',
+    };
+  }
+  try {
+    return {
+      ...base,
+      name,
+      detail: decode(input as Hex, routerRules(kind)),
+    };
+  } catch (failure) {
+    return {
+      ...base,
+      name,
+      rawInput: input,
+      ...(failure instanceof MisencodedInput
+        ? { misencoded: failure.misencoded }
         : { error: 'Could not decode command input' }),
     };
   }
-  return {
-    ...base,
-    args: params.map((arg, argIndex) => ({
-      name: arg.name || `arg${argIndex}`,
-      type: arg.type,
-      value: formatDecodedValue(values[argIndex]),
-    })),
-  };
 }
 
 function decodeUniversalRouterExecute(
-  decodedArgs: readonly unknown[],
-): DecodedCall | null {
-  const commandsHex = decodedArgs[0];
-  const inputs = decodedArgs[1];
-  const deadline = decodedArgs[2];
-
-  if (typeof commandsHex !== 'string' || !Array.isArray(inputs)) {
-    return null;
-  }
-
+  commandsHex: string,
+  inputs: readonly string[],
+  deadline: bigint | undefined,
+  deployment: RouterDeployment,
+): UniversalRouterExecute {
   const commands = Buffer.from(commandsHex.replace(/^0x/, ''), 'hex');
+  const head = {
+    deployment,
+    ...(deadline !== undefined && { deadline: deadline.toString() }),
+  };
   if (commands.length !== inputs.length) {
     return {
-      kind: 'universal-router-execute',
-      deadline: typeof deadline === 'bigint' ? deadline.toString() : undefined,
+      ...head,
       commands: [],
       error: `Command count ${commands.length} does not match input count ${inputs.length}`,
     };
   }
 
   return {
-    kind: 'universal-router-execute',
-    deadline: typeof deadline === 'bigint' ? deadline.toString() : undefined,
+    ...head,
     commands: Array.from(commands).map((command, index) =>
-      decodeUniversalRouterCommand(String(inputs[index]), command, index),
+      decodeUniversalRouterCommand(
+        inputs[index],
+        command,
+        index,
+        deployment.kind,
+      ),
+    ),
+  };
+}
+
+// The route's own router argument names the deployment its commands go to.
+function decodeSwapProxy(args: Hex, chainId: number | undefined): DecodedCall {
+  const { values, misencoded } = decodeArgs(SWAP_PROXY_ARGS, args);
+  if (!values) {
+    return misencoded
+      ? { kind: 'misencoded-call', selector: SWAP_PROXY_SELECTOR, misencoded }
+      : { kind: 'unknown-call', selector: SWAP_PROXY_SELECTOR };
+  }
+  const [router, token, amount, commands, inputs, deadline] = values;
+  return {
+    kind: 'swap-proxy-execute',
+    router,
+    token,
+    amount,
+    execute: decodeUniversalRouterExecute(
+      commands,
+      inputs,
+      deadline,
+      routerDeployment(chainId, router),
     ),
   };
 }
@@ -314,12 +496,32 @@ function decodeMultiSend(transactions: string): DecodedCall {
   return { kind: 'multi-send', calls };
 }
 
+// Every version's deadline form checks the deadline, then runs the form without one.
+const UNIVERSAL_ROUTER_EXECUTES = new Set([
+  'execute(bytes,bytes[],uint256)',
+  'execute(bytes,bytes[])',
+]);
+
 function toSpecializedDecodedCall(
   entry: SelectorEntry,
   decodedArgs: readonly unknown[],
+  target: CallTarget,
 ): DecodedCall | null {
-  if (entry.signature === 'execute(bytes,bytes[],uint256)') {
-    return decodeUniversalRouterExecute(decodedArgs);
+  if (UNIVERSAL_ROUTER_EXECUTES.has(entry.signature)) {
+    const [commands, inputs, deadline] = decodedArgs as [
+      string,
+      readonly string[],
+      bigint | undefined,
+    ];
+    return {
+      kind: 'universal-router-execute',
+      ...decodeUniversalRouterExecute(
+        commands,
+        inputs,
+        deadline,
+        routerDeployment(target.chainId, target.contract),
+      ),
+    };
   }
   if (entry.signature === SAFE_EXEC_TRANSACTION) {
     const operation = decodedArgs[3] as number;
@@ -364,7 +566,18 @@ function toSpecializedDecodedCall(
   return null;
 }
 
-export function decodeCalldata(dataHex: string): DecodedCall | null {
+/** Where a call goes: some contracts read the same calldata differently on each deployment. */
+export type CallTarget = {
+  chainId: number | undefined;
+  contract: string | undefined;
+};
+
+const NO_TARGET: CallTarget = { chainId: undefined, contract: undefined };
+
+export function decodeCalldata(
+  dataHex: string,
+  target: CallTarget = NO_TARGET,
+): DecodedCall | null {
   if (!dataHex || dataHex === '0x' || dataHex.replace('0x', '').length < 8) {
     return null;
   }
@@ -372,6 +585,10 @@ export function decodeCalldata(dataHex: string): DecodedCall | null {
 
   const selector = dataHex.slice(0, 10).toLowerCase();
   const encodedArgs = `0x${dataHex.slice(10)}` as Hex;
+  // selectors.json does not hold SwapProxy.
+  if (selector === SWAP_PROXY_SELECTOR) {
+    return decodeSwapProxy(encodedArgs, target.chainId);
+  }
   if (selector === MULTI_SEND_SELECTOR) {
     const { values, misencoded } = decodeArgs([{ type: 'bytes' }], encodedArgs);
     if (values) return decodeMultiSend(values[0]);
@@ -393,7 +610,7 @@ export function decodeCalldata(dataHex: string): DecodedCall | null {
     // A later entry that reads the bytes otherwise must not drop the warning.
     if (misencoded) return { kind: 'misencoded-call', selector, misencoded };
     if (!decodedArgs) continue;
-    const specialized = toSpecializedDecodedCall(entry, decodedArgs);
+    const specialized = toSpecializedDecodedCall(entry, decodedArgs, target);
     if (specialized) return specialized;
 
     const isHighRiskApproval =

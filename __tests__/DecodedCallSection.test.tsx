@@ -6,6 +6,7 @@ import {
   MISENCODED_INPUT_WARNING,
 } from '../src/constants/abiLayout';
 import { DELEGATE_CALL_WARNING } from '../src/constants/safe';
+import { UNLISTED_ROUTER_WARNING } from '../src/constants/uniswap';
 
 import { DisplayNodes } from '../src/components/SignRequestDetail/eth/DataTabPanel/Eip7730Display';
 
@@ -245,53 +246,55 @@ describe('DecodedCallSection', () => {
   });
 
   describe('universal-router-execute', () => {
-    it('lists Universal Router subcommands with decoded parameters', () => {
+    it('draws the command of a listed router with its amounts and recipient, and no unlisted warning', () => {
       const call: DecodedCall = {
         kind: 'universal-router-execute',
+        deployment: { status: 'listed', kind: 'V2_1_2' },
         deadline: '1712345678',
         commands: [
           {
             index: 0,
             command: '0x08',
             name: 'V2 Swap Exact In',
-            allowRevert: false,
-            args: [
-              { name: 'recipient', type: 'address', value: ADDR_A },
-              { name: 'amountIn', type: 'uint256', value: '1000000' },
-            ],
-          },
-          {
-            index: 1,
-            command: '0x05',
-            name: 'Transfer',
             allowRevert: true,
-            args: [{ name: 'value', type: 'uint256', value: '500' }],
+            detail: {
+              kind: 'swap',
+              pool: 'V2',
+              exactOut: false,
+              recipient: ADDR_A,
+              amount: 25_000_000n,
+              limit: 10n ** 18n,
+              path: [USDC_ADDRESS, DAI_ADDRESS],
+              fees: [],
+              payerIsUser: true,
+              minHopPrices: [],
+            },
           },
         ],
       };
-      render(<DecodedCallSection call={call} />);
+      render(<DecodedCallSection call={call} chainId={MAINNET} />);
 
       expect(screen.getByText('Uniswap Universal Router')).toBeTruthy();
       expect(screen.getByText('Deadline: 1712345678')).toBeTruthy();
-      expect(screen.getByText('Command 1: V2 Swap Exact In')).toBeTruthy();
-      expect(screen.getByText(`recipient (address): ${ADDR_A}`)).toBeTruthy();
-      expect(screen.getByText('amountIn (uint256): 1000000')).toBeTruthy();
       expect(
-        screen.getByText('Command 2: Transfer (allow revert)'),
+        screen.getByText('Command 1: V2 Swap Exact In (allow revert)'),
       ).toBeTruthy();
-      expect(screen.getByText('value (uint256): 500')).toBeTruthy();
+      expect(screen.getByText('Amount in: 25 USDC')).toBeTruthy();
+      expect(screen.getByText('Minimum out: 1 DAI')).toBeTruthy();
+      expect(screen.getByText(`Recipient: ${ADDR_A}`)).toBeTruthy();
+      expect(screen.queryByText(UNLISTED_ROUTER_WARNING)).toBeNull();
     });
 
     it('shows Universal Router decode errors without dropping raw input', () => {
       const call: DecodedCall = {
         kind: 'universal-router-execute',
+        deployment: { status: 'unlisted', kind: null },
         commands: [
           {
             index: 0,
             command: '0x08',
             name: 'V2 Swap Exact In',
             allowRevert: false,
-            args: [],
             error: 'Could not decode command input',
             rawInput: '0xdeadbeef',
           },
@@ -299,6 +302,7 @@ describe('DecodedCallSection', () => {
       };
       render(<DecodedCallSection call={call} />);
 
+      expect(screen.getByText(UNLISTED_ROUTER_WARNING)).toBeTruthy();
       expect(
         screen.getByText('Decode: Could not decode command input'),
       ).toBeTruthy();
@@ -310,13 +314,13 @@ describe('DecodedCallSection', () => {
       misencoded => {
         const call: DecodedCall = {
           kind: 'universal-router-execute',
+          deployment: { status: 'listed', kind: 'V2' },
           commands: [
             {
               index: 0,
               command: '0x08',
               name: 'V2 Swap Exact In',
               allowRevert: false,
-              args: [],
               rawInput: '0xdeadbeef',
               misencoded,
             },
@@ -338,6 +342,7 @@ describe('DecodedCallSection', () => {
     it('shows top-level router error', () => {
       const call: DecodedCall = {
         kind: 'universal-router-execute',
+        deployment: { status: 'listed', kind: 'V2' },
         error: 'Failed to decode commands',
         commands: [],
       };

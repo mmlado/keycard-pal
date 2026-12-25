@@ -10,11 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - What's on this Keycard? in the Keycard menu shows what a card reports without its PIN, then offers the step that fits: initialize, set up a key pair, unblock the PIN, factory reset, or check the fingerprint and name
 - Seed XOR in the key pair menu combines two or more parts of 12, 18 or 24 words, shows the last word and the fingerprint of the result, and imports it to the Keycard or verifies it against the card
+- A swap through Uniswap's SwapProxy shows the token it takes and the router commands it runs, and warns when the contract is not a known SwapProxy
+- The review shows Pay Portion Full Precision and each V2 and V3 swap's minimum hop prices on Universal Router 2.1 and later, and Unwrap WETH Exact and amounts set by Resolve on 2.3.1
+- A Universal Router call without a deadline shows its commands like one with a deadline
 
 ### Changed
 
 - A clear-signing summary sentence is shown however long the descriptor's own wording is; only the values it fills in are limited to 200 characters
 - Updated semver and es-toolkit, flagged by Dependabot
+- A Universal Router command shows its tokens, amounts in token units and recipients instead of its parameters by name and type
 
 ### Fixed
 
@@ -31,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A call holding a value that does not fit its type, such as a yes/no of 2, is shown as written under a warning
 - A clear-signing descriptor whose signature nests its types very deep no longer freezes the review
 - A call with no arguments followed by a few stray bytes is decoded like one without them
+- A Universal Router command is named by the router version it is sent to; at an address not in Uniswap's Universal Router deployment files, only the commands every version shares are named
 
 ## [1.19.0] - 2026-12-11
 

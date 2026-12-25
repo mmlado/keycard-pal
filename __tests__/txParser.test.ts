@@ -2,12 +2,20 @@ import { RLP } from '@ethereumjs/rlp';
 import {
   checksumAddress,
   decodeAbiParameters,
+  decodeFunctionData,
   encodeAbiParameters,
   encodeFunctionData,
   encodePacked,
+  getAddress,
   parseAbi,
   parseAbiParameters,
 } from 'viem';
+
+import {
+  IDLE_COMMAND_WARNING,
+  REJECTED_COMMAND_WARNING,
+  UNKNOWN_COMMAND_WARNING,
+} from '../src/constants/uniswap';
 
 import * as abiLayout from '../src/utils/abiLayout';
 import {
@@ -15,10 +23,12 @@ import {
   payloadTransaction,
 } from '../src/utils/ethPayload';
 import { decodeCalldata, formatTx, type ParsedTx } from '../src/utils/txParser';
+import type {
+  RouterDeployment,
+  UniversalRouterKind,
+} from '../src/utils/universalRouter';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+import uniswapTxs from './fixtures/uniswap/transactions.json';
 
 function hexToBytes(hex: string): Buffer {
   return Buffer.from(hex.replace(/^0x/, ''), 'hex');
@@ -109,10 +119,6 @@ function buildEIP1559TxHex({
   bytes.set(rlp, 1);
   return Buffer.from(bytes).toString('hex');
 }
-
-// ---------------------------------------------------------------------------
-// formatTx
-// ---------------------------------------------------------------------------
 
 /** The review's text for a request the classification accepts as a transaction. */
 function reviewedTx(
@@ -262,10 +268,6 @@ describe('formatTx', () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// decodeCalldata
-// ---------------------------------------------------------------------------
 
 describe('decodeCalldata', () => {
   const RECIPIENT = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
@@ -479,9 +481,9 @@ describe('decodeCalldata', () => {
       args: ['0x0805', [swapInput, transferInput], 1712345678n],
     });
 
-    const result = decodeCalldata(data);
-    expect(result).toMatchObject({
+    expect(decodeCalldata(data)).toEqual({
       kind: 'universal-router-execute',
+      deployment: { status: 'unlisted', kind: null },
       deadline: '1712345678',
       commands: [
         {
@@ -489,27 +491,33 @@ describe('decodeCalldata', () => {
           command: '0x08',
           name: 'V2 Swap Exact In',
           allowRevert: false,
-          args: expect.arrayContaining([
-            { name: 'recipient', type: 'address', value: RECIPIENT },
-            { name: 'amountIn', type: 'uint256', value: '1000000' },
-            { name: 'amountOutMin', type: 'uint256', value: '990000' },
-            { name: 'payerIsUser', type: 'bool', value: 'true' },
-          ]),
+          detail: {
+            kind: 'swap',
+            pool: 'V2',
+            exactOut: false,
+            recipient: RECIPIENT,
+            amount: 1000000n,
+            limit: 990000n,
+            path: [
+              '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+              '0x6B175474E89094C44Da98b954EedeAC495271d0F',
+            ],
+            fees: [],
+            payerIsUser: true,
+            minHopPrices: [],
+          },
         },
         {
           index: 1,
           command: '0x05',
           name: 'Transfer',
           allowRevert: false,
-          args: expect.arrayContaining([
-            {
-              name: 'token',
-              type: 'address',
-              value: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
-            },
-            { name: 'recipient', type: 'address', value: RECIPIENT },
-            { name: 'value', type: 'uint256', value: '1000000' },
-          ]),
+          detail: {
+            kind: 'transfer',
+            token: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+            recipient: RECIPIENT,
+            value: 1000000n,
+          },
         },
       ],
     });
@@ -531,8 +539,16 @@ describe('decodeCalldata', () => {
       [RECIPIENT, 1n, 2n, [SPENDER, FROM], true],
     );
     const words = swapInput.slice(2).match(/.{64}/g)!;
-    const commandOf = (input: string, command?: string) => {
-      const decoded = decodeCalldata(execute(input, command));
+    const V3_PATH = encodePacked(
+      ['address', 'uint24', 'address'],
+      [SPENDER, 3000, FROM],
+    );
+    const commandOf = (
+      input: string,
+      command?: string,
+      target?: { chainId: number; contract: string },
+    ) => {
+      const decoded = decodeCalldata(execute(input, command), target);
       if (decoded?.kind !== 'universal-router-execute') {
         throw new Error('not a router call');
       }
@@ -545,7 +561,6 @@ describe('decodeCalldata', () => {
         command: '0x08',
         name: 'V2 Swap Exact In',
         allowRevert: false,
-        args: [],
         rawInput: '0xdeadbeef',
         misencoded: 'layout',
       });
@@ -559,7 +574,6 @@ describe('decodeCalldata', () => {
       ].join('')}`;
       expect(commandOf(inHead)).toEqual(
         expect.objectContaining({
-          args: [],
           rawInput: inHead,
           misencoded: 'layout',
         }),
@@ -575,7 +589,6 @@ describe('decodeCalldata', () => {
       ].join('')}`;
       expect(commandOf(notBool)).toEqual(
         expect.objectContaining({
-          args: [],
           rawInput: notBool,
           misencoded: 'value',
         }),
@@ -602,7 +615,6 @@ describe('decodeCalldata', () => {
           command: '0x08',
           name: 'V2 Swap Exact In',
           allowRevert: false,
-          args: [],
           rawInput: dirty,
           misencoded: 'value',
         });
@@ -614,11 +626,12 @@ describe('decodeCalldata', () => {
         'address token, address recipient, uint160 amount',
       );
       const input = encodeAbiParameters(types, [SPENDER, RECIPIENT, 5n]);
-      expect(commandOf(input, '0x02').args.map(arg => arg.value)).toEqual([
-        SPENDER,
-        RECIPIENT,
-        '5',
-      ]);
+      expect(commandOf(input, '0x02').detail).toEqual({
+        kind: 'permit2-transfer',
+        token: SPENDER,
+        recipient: RECIPIENT,
+        amount: 5n,
+      });
       const past = `${input.slice(0, 2 + 2 * 64)}${(2n ** 160n + 5n)
         .toString(16)
         .padStart(64, '0')}`;
@@ -630,26 +643,19 @@ describe('decodeCalldata', () => {
         command: '0x02',
         name: 'Permit2 Transfer From',
         allowRevert: false,
-        args: [],
         rawInput: past,
         misencoded: 'value',
       });
     });
 
-    // Router V2_1 adds a parameter the command table does not name, so the path starts a word late.
+    // A router before 2.1 reads five parameters, so a sixth leaves the path where it was.
     it.each([
-      [
-        '0x08',
-        'V2 Swap Exact In',
-        'address[] path',
-        [SPENDER, FROM],
-        JSON.stringify([SPENDER, FROM]),
-      ],
-      ['0x00', 'V3 Swap Exact In', 'bytes path', '0xabcdef', '0xabcdef'],
-      ['0x01', 'V3 Swap Exact Out', 'bytes path', '0xabcdef', '0xabcdef'],
-    ])(
+      ['0x08', 'V2', false, 'address[] path', [SPENDER, FROM], [SPENDER, FROM]],
+      ['0x00', 'V3', false, 'bytes path', V3_PATH, [SPENDER, FROM]],
+      ['0x01', 'V3', true, 'bytes path', V3_PATH, [FROM, SPENDER]],
+    ] as const)(
       'decodes a %s input with a sixth parameter as the router reads it',
-      (command, name, pathType, path, pathText) => {
+      (command, pool, exactOut, pathType, path, tokens) => {
         const input = encodeAbiParameters(
           parseAbiParameters(
             `address, uint256, uint256, ${pathType}, bool, uint256[]`,
@@ -666,17 +672,21 @@ describe('decodeCalldata', () => {
           path,
           true,
         ]);
-        const decoded = commandOf(input, command);
-        expect(decoded.name).toBe(name);
+        const decoded = commandOf(input, command, ROUTERS.V2);
         expect(decoded.rawInput).toBeUndefined();
         expect(decoded.misencoded).toBeUndefined();
-        expect(decoded.args.map(arg => arg.value)).toEqual([
-          RECIPIENT,
-          '1',
-          '2',
-          pathText,
-          'true',
-        ]);
+        expect(decoded.detail).toEqual({
+          kind: 'swap',
+          pool,
+          exactOut,
+          recipient: RECIPIENT,
+          amount: 1n,
+          limit: 2n,
+          path: tokens,
+          fees: pool === 'V3' ? [3000] : [],
+          payerIsUser: true,
+          minHopPrices: [],
+        });
       },
     );
 
@@ -695,7 +705,6 @@ describe('decodeCalldata', () => {
           command: '0x08',
           name: 'V2 Swap Exact In',
           allowRevert: false,
-          args: [],
           rawInput: swapInput,
           error: 'Could not decode command input',
         });
@@ -703,6 +712,70 @@ describe('decodeCalldata', () => {
         layout.mockRestore();
       }
     });
+
+    // A router of each mask, with and without hop prices.
+    it.each([
+      ['V1', false],
+      ['V1_2_V2Support', false],
+      ['V2', false],
+      ['V2_1_2', true],
+      ['V2_3_1', true],
+    ] as const)(
+      'keeps a swap input the %s router refuses as written, under its reason',
+      (kind, hopPrices) => {
+        const target = ROUTERS[kind];
+        const clean = hopPrices
+          ? encodeAbiParameters(
+              parseAbiParameters(
+                'address recipient, uint256 amountIn, uint256 amountOutMin, address[] path, bool payerIsUser, uint256[] minHopPriceX36',
+              ),
+              [RECIPIENT, 1n, 2n, [SPENDER, FROM], true, [7n]],
+            )
+          : swapInput;
+        expect(commandOf(clean, '0x08', target).detail).toMatchObject({
+          pool: 'V2',
+          payerIsUser: true,
+          minHopPrices: hopPrices ? [7n] : [],
+        });
+        const head = clean.slice(2).match(/.{64}/g)!;
+        const notBool = `0x${[
+          ...head.slice(0, 4),
+          '2'.padStart(64, '0'),
+          ...head.slice(5),
+        ].join('')}`;
+        const cut = clean.slice(0, -64);
+        for (const [input, misencoded] of [
+          [notBool, 'value'],
+          [cut, 'layout'],
+        ] as const) {
+          expect(commandOf(input, '0x88', target)).toEqual({
+            index: 0,
+            command: '0x08',
+            name: 'V2 Swap Exact In',
+            allowRevert: true,
+            rawInput: input,
+            misencoded,
+          });
+        }
+      },
+    );
+
+    it.each(['V1', 'V2', 'V2_1_2'] as const)(
+      'keeps a wrap input the %s router refuses as written, under its reason',
+      kind => {
+        const dirty = `0x${'ff'.repeat(12)}${RECIPIENT.slice(
+          2,
+        ).toLowerCase()}${'00'.repeat(31)}01`;
+        expect(commandOf(dirty, '0x0b', ROUTERS[kind])).toEqual({
+          index: 0,
+          command: '0x0b',
+          name: 'Wrap ETH',
+          allowRevert: false,
+          rawInput: dirty,
+          misencoded: 'value',
+        });
+      },
+    );
   });
 
   it('keeps unsupported Universal Router commands visible', () => {
@@ -720,7 +793,6 @@ describe('decodeCalldata', () => {
         {
           command: '0x0a',
           name: 'Permit2 Permit',
-          args: [],
           rawInput: '0x1234',
           error: 'Unsupported command input',
         },
@@ -743,9 +815,8 @@ describe('decodeCalldata', () => {
         {
           command: '0x1f',
           name: 'Unknown command 0x1f',
-          args: [],
           rawInput: '0x1234',
-          error: 'Unknown command',
+          warning: UNKNOWN_COMMAND_WARNING,
         },
       ],
     });
@@ -792,6 +863,7 @@ describe('decodeCalldata', () => {
 
     expect(decodeCalldata(data)).toEqual({
       kind: 'universal-router-execute',
+      deployment: { status: 'unlisted', kind: null },
       deadline: '1712345678',
       commands: [],
       error: 'Command count 2 does not match input count 1',
@@ -799,7 +871,6 @@ describe('decodeCalldata', () => {
   });
 
   it('formatTx carries the calldata of an ERC-20 transfer in a legacy tx', () => {
-    // Build a legacy tx with ERC-20 transfer calldata
     const toContract = Buffer.from(
       'a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
       'hex',
@@ -1258,5 +1329,1029 @@ describe('decodeCalldata on the entries for one selector', () => {
           args: [{ name: 'arg0', type: 'uint256', value: '1' }],
         }),
     );
+  });
+});
+
+const ROUTER_ABI = parseAbi([
+  'function execute(bytes commands, bytes[] inputs, uint256 deadline)',
+]);
+const SWAP_PROXY_ABI = parseAbi([
+  'function execute(address router, address token, uint256 amount, bytes commands, bytes[] inputs, uint256 deadline)',
+]);
+const USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const USDT = '0xdAC17F958D2ee523a2206206994597C13D831ec7';
+const WETH = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
+const FEE_COLLECTOR = '0x942f9CE5D9a33a82F88D233AEb3292E680230348';
+const ADDRESS_THIS = '0x0000000000000000000000000000000000000002';
+const NO_ADDRESS = '0x0000000000000000000000000000000000000000';
+const CONTRACT_BALANCE = 2n ** 255n;
+const UNLISTED_ROUTER: RouterDeployment = { status: 'unlisted', kind: null };
+const UNPUBLISHED_BUILD: RouterDeployment = {
+  status: 'unpublished-build',
+  kind: null,
+};
+const listedRouter = (kind: UniversalRouterKind): RouterDeployment => ({
+  status: 'listed',
+  kind,
+});
+
+// One deployment of each kind, on a chain whose deploy file lists it.
+const ROUTERS = {
+  V1: { chainId: 1, contract: '0xEf1c6E67703c7BD7107eed8303Fbe6EC2554BF6B' },
+  V1_2_V2Support: {
+    chainId: 1,
+    contract: '0x3fC91A3afd70395Cd496C647d5a6CC9D4B2b7FAD',
+  },
+  V1_2_NoV2Support: {
+    chainId: 42161,
+    contract: '0xeC8B0F7Ffe3ae75d7FfAb09429e3675bb63503e4',
+  },
+  V2: { chainId: 1, contract: '0x66a9893cC07D91D95644AEDD05D03f95e1dBA8Af' },
+  V2_NoV2V3Support: {
+    chainId: 1868,
+    contract: '0x4cded7edf52c8aa5259a54ec6a3ce7c6d2a455df',
+  },
+  V2_1_1: {
+    chainId: 1,
+    contract: '0x4C82D1fBFe28C977cBB58D8C7FF8FCF9F70a2cCA',
+  },
+  V2_1_2: {
+    chainId: 1,
+    contract: '0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85',
+  },
+  V2_2_0: {
+    chainId: 999,
+    contract: '0xE783DE89a7F0408687f051e3E6D0BEb62719EbAd',
+  },
+  V2_3_1: {
+    chainId: 1,
+    contract: '0x0000000000f3C8B616435Bd4CF6fd1486AFD02C8',
+  },
+} as const;
+// No Uniswap deploy file lists this address on Ethereum.
+const UNLISTED = { chainId: 1, contract: FEE_COLLECTOR };
+// Tempo's deploy file lists it as 2.1.1, but no source is published for the build there.
+const TEMPO_BUILD = {
+  chainId: 4217,
+  contract: '0xFdf682F51FE81Aa4898F0AE2163d8A55c127fbC7',
+};
+
+function routerCall(commands: string, inputs: `0x${string}`[]): string {
+  return encodeFunctionData({
+    abi: ROUTER_ABI,
+    args: [commands as `0x${string}`, inputs, 1800000000n],
+  });
+}
+
+const PROBE = '0x070e0f10111415161e202122404187';
+const names = (target: { chainId: number; contract: string }) => {
+  const decoded = decodeCalldata(
+    routerCall(PROBE, Array((PROBE.length - 2) / 2).fill('0x')),
+    target,
+  );
+  return decoded?.kind === 'universal-router-execute'
+    ? decoded.commands.map(command => command.name)
+    : [];
+};
+
+describe('decodeCalldata names Universal Router commands by the deployment', () => {
+  const V2_NAMES = [
+    'Invalid command 0x07',
+    'Balance Check ERC-20',
+    'Invalid command 0x0f',
+    'V4 Swap',
+    'V3 Position Manager Permit',
+    'V4 Position Manager Call',
+    'Invalid command 0x15',
+    'Invalid command 0x16',
+    'Invalid command 0x1e',
+    'Invalid command 0x20',
+    'Execute Sub Plan',
+    'Invalid command 0x22',
+    'V3 Swap Exact In',
+    'V3 Swap Exact Out',
+    'Invalid command 0x07',
+  ];
+  const V2_1_NAMES = [
+    'Pay Portion Full Precision',
+    'Balance Check ERC-20',
+    'Invalid command 0x0f',
+    'V4 Swap',
+    'V3 Position Manager Permit',
+    'V4 Position Manager Call',
+    'Invalid command 0x15',
+    'Invalid command 0x16',
+    'Invalid command 0x1e',
+    'Invalid command 0x20',
+    'Execute Sub Plan',
+    'Invalid command 0x22',
+    'Across V4 Deposit V3',
+    'Invalid command 0x41',
+    'Pay Portion Full Precision',
+  ];
+  const V1_2_NAMES = [
+    'Invalid command 0x07',
+    'Balance Check ERC-20',
+    'Invalid command 0x0f',
+    'Seaport 1.5',
+    'LooksRare V2',
+    'Empty command 0x14',
+    'Owner Check ERC-721',
+    'Owner Check ERC-1155',
+    'Element Market',
+    'Seaport 1.4',
+    'Execute Sub Plan',
+    'Approve ERC-20',
+    'V3 Swap Exact In',
+    'V3 Swap Exact Out',
+    'Invalid command 0x07',
+  ];
+
+  it.each([
+    [
+      'V1',
+      [
+        'Invalid command 0x07',
+        'Invalid command 0x0e',
+        'Invalid command 0x0f',
+        'Seaport',
+        'LooksRare ERC-721',
+        'LooksRare ERC-1155',
+        'Owner Check ERC-721',
+        'Owner Check ERC-1155',
+        'Invalid command 0x1e',
+        // Past the mask: 0x20 to 0x22 and 0x40 to 0x41 run as 0x00 to 0x02.
+        'V3 Swap Exact In',
+        'V3 Swap Exact Out',
+        'Permit2 Transfer From',
+        'V3 Swap Exact In',
+        'V3 Swap Exact Out',
+        'Invalid command 0x07',
+      ],
+    ],
+    ['V1_2_V2Support', V1_2_NAMES],
+    ['V1_2_NoV2Support', V1_2_NAMES],
+    ['V2', V2_NAMES],
+    ['V2_NoV2V3Support', V2_NAMES],
+    ['V2_1_1', V2_1_NAMES],
+    ['V2_1_2', V2_1_NAMES],
+    ['V2_2_0', V2_1_NAMES],
+    [
+      'V2_3_1',
+      [
+        'Pay Portion Full Precision',
+        'Balance Check ERC-20',
+        'Unwrap WETH Exact',
+        'V4 Swap',
+        'V3 Position Manager Permit',
+        'V4 Position Manager Call',
+        'Resolve',
+        'V4 Protocol Fee Update',
+        'Invalid command 0x1e',
+        'Invalid command 0x20',
+        'Execute Sub Plan',
+        'Invalid command 0x22',
+        'Across V4 Deposit V3',
+        'Invalid command 0x41',
+        'Pay Portion Full Precision',
+      ],
+    ],
+  ] as const)('%s', (kind, expected) => {
+    expect(names(ROUTERS[kind])).toEqual(expected);
+  });
+
+  it('names only the commands every deployment shares at an unlisted address', () => {
+    expect(names(UNLISTED)).toEqual(
+      [
+        '0x07',
+        '0x0e',
+        '0x0f',
+        '0x10',
+        '0x11',
+        '0x14',
+        '0x15',
+        '0x16',
+        '0x1e',
+        '0x20',
+        '0x21',
+        '0x22',
+        '0x40',
+        '0x41',
+        '0x07',
+      ].map(byte => `Unknown command ${byte}`),
+    );
+    const shared = decodeCalldata(
+      routerCall('0x000b8c', ['0x', '0x', '0x']),
+      UNLISTED,
+    );
+    expect(shared).toMatchObject({
+      deployment: UNLISTED_ROUTER,
+      commands: [
+        { command: '0x00', name: 'V3 Swap Exact In' },
+        { command: '0x0b', name: 'Wrap ETH' },
+        { command: '0x0c', name: 'Unwrap WETH', allowRevert: true },
+      ],
+    });
+  });
+
+  it('reports the byte the router runs, and why it names no command', () => {
+    const decoded = (target: { chainId: number; contract: string }) =>
+      decodeCalldata(routerCall('0x9f14a1', ['0x01', '0x02', '0x03']), target);
+    const v1 = decoded(ROUTERS.V1);
+    expect(v1).not.toHaveProperty('commands.0.error');
+    expect(v1).toMatchObject({
+      deployment: listedRouter('V1'),
+      commands: [
+        {
+          command: '0x1f',
+          name: 'Invalid command 0x1f',
+          allowRevert: true,
+          rawInput: '0x01',
+          warning: REJECTED_COMMAND_WARNING,
+        },
+        { command: '0x14', name: 'LooksRare ERC-1155' },
+        {
+          command: '0x01',
+          name: 'V3 Swap Exact Out',
+          allowRevert: true,
+          rawInput: '0x03',
+          misencoded: 'layout',
+        },
+      ],
+    });
+    expect(decoded(ROUTERS.V1_2_V2Support)).toMatchObject({
+      deployment: listedRouter('V1_2_V2Support'),
+      commands: [
+        { command: '0x1f', warning: REJECTED_COMMAND_WARNING },
+        {
+          command: '0x14',
+          name: 'Empty command 0x14',
+          rawInput: '0x02',
+          warning: IDLE_COMMAND_WARNING,
+        },
+        { command: '0x21', name: 'Execute Sub Plan', allowRevert: true },
+      ],
+    });
+    expect(decoded(UNLISTED)).toMatchObject({
+      deployment: UNLISTED_ROUTER,
+      commands: [
+        { command: '0x1f', warning: UNKNOWN_COMMAND_WARNING },
+        { command: '0x14', warning: UNKNOWN_COMMAND_WARNING },
+        { command: '0x21', warning: UNKNOWN_COMMAND_WARNING, rawInput: '0x03' },
+      ],
+    });
+  });
+
+  it('names only shared commands at the build Uniswap lists at the 2.1.1 address on Tempo, and says why', () => {
+    const onBase = { ...TEMPO_BUILD, chainId: 8453 };
+    expect(names(TEMPO_BUILD)).toEqual(names(UNLISTED));
+    expect(names(onBase)).toEqual(V2_1_NAMES);
+    const plan = routerCall('0x0b', ['0x']);
+    expect(decodeCalldata(plan, TEMPO_BUILD)).toMatchObject({
+      deployment: UNPUBLISHED_BUILD,
+    });
+    expect(decodeCalldata(plan, onBase)).toMatchObject({
+      deployment: listedRouter('V2_1_1'),
+    });
+  });
+
+  it('reads one address by the chain it is on', () => {
+    // A 1.2 router on World Chain, Uniswap's V2 router on Ethereum.
+    const address = '0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D';
+    expect(names({ chainId: 480, contract: address })).toEqual(V1_2_NAMES);
+    expect(names({ chainId: 1, contract: address })[3]).toBe(
+      'Unknown command 0x10',
+    );
+    expect(
+      names({ chainId: 1, contract: ROUTERS.V2_1_2.contract.toLowerCase() }),
+    ).toEqual(V2_1_NAMES);
+  });
+
+  it('reads an exact amount of WETH to unwrap on 2.3.1 only', () => {
+    const input = encodeAbiParameters(
+      parseAbiParameters('address recipient, uint256 amount'),
+      [FEE_COLLECTOR, 5n],
+    );
+    expect(
+      decodeCalldata(routerCall('0x0f', [input]), ROUTERS.V2_3_1),
+    ).toMatchObject({
+      commands: [
+        {
+          name: 'Unwrap WETH Exact',
+          detail: {
+            kind: 'unwrap-weth-exact',
+            recipient: FEE_COLLECTOR,
+            amount: 5n,
+          },
+        },
+      ],
+    });
+    expect(
+      decodeCalldata(routerCall('0x0f', [input]), ROUTERS.V2_1_2),
+    ).toMatchObject({
+      commands: [
+        { name: 'Invalid command 0x0f', warning: REJECTED_COMMAND_WARNING },
+      ],
+    });
+  });
+});
+
+describe('decodeCalldata reads swap inputs by the deployment', () => {
+  const v3Input = (hops: readonly bigint[] | null) => {
+    const path = encodePacked(
+      ['address', 'uint24', 'address'],
+      [USDC, 500, WETH],
+    );
+    return hops
+      ? encodeAbiParameters(
+          parseAbiParameters(
+            'address recipient, uint256 amountIn, uint256 amountOutMin, bytes path, bool payerIsUser, uint256[] minHopPriceX36',
+          ),
+          [FEE_COLLECTOR, 1000n, 900n, path, false, hops],
+        )
+      : encodeAbiParameters(
+          parseAbiParameters(
+            'address recipient, uint256 amountIn, uint256 amountOutMin, bytes path, bool payerIsUser',
+          ),
+          [FEE_COLLECTOR, 1000n, 900n, path, false],
+        );
+  };
+  const swapOf = (
+    input: `0x${string}`,
+    target: { chainId: number; contract: string },
+  ) => {
+    const decoded = decodeCalldata(routerCall('0x00', [input]), target);
+    return decoded?.kind === 'universal-router-execute'
+      ? decoded.commands[0]
+      : undefined;
+  };
+
+  it('reads the minimum hop prices only where the router reads them', () => {
+    for (const kind of ['V2_1_1', 'V2_1_2', 'V2_2_0', 'V2_3_1'] as const) {
+      expect(swapOf(v3Input([7n]), ROUTERS[kind])?.detail).toMatchObject({
+        path: [USDC, WETH],
+        fees: [500],
+        minHopPrices: [7n],
+      });
+    }
+    for (const target of [ROUTERS.V1, ROUTERS.V1_2_V2Support, ROUTERS.V2]) {
+      expect(swapOf(v3Input([7n]), target)?.detail).toMatchObject({
+        path: [USDC, WETH],
+        minHopPrices: [],
+      });
+    }
+    for (const target of [UNLISTED, TEMPO_BUILD]) {
+      expect(swapOf(v3Input([7n]), target)?.detail).toMatchObject({
+        amount: 1000n,
+        minHopPrices: [],
+      });
+    }
+  });
+
+  it('keeps a five-parameter swap a 2.1 router cannot read as written', () => {
+    const input = v3Input(null);
+    // Its sixth head word is the path's length, which points back into the head.
+    expect(swapOf(input, ROUTERS.V2_1_2)).toEqual({
+      index: 0,
+      command: '0x00',
+      name: 'V3 Swap Exact In',
+      allowRevert: false,
+      rawInput: input,
+      misencoded: 'layout',
+    });
+    expect(swapOf(input, ROUTERS.V2)?.detail).toMatchObject({
+      amount: 1000n,
+      limit: 900n,
+      minHopPrices: [],
+    });
+  });
+
+  it('reads the hop prices of a V2 swap', () => {
+    const input = encodeAbiParameters(
+      parseAbiParameters(
+        'address recipient, uint256 amountIn, uint256 amountOutMin, address[] path, bool payerIsUser, uint256[] minHopPriceX36',
+      ),
+      [FEE_COLLECTOR, 1000n, 900n, [USDC, WETH], false, [7n]],
+    );
+    expect(
+      decodeCalldata(routerCall('0x08', [input]), ROUTERS.V2_1_2),
+    ).toMatchObject({
+      commands: [{ detail: { pool: 'V2', minHopPrices: [7n] } }],
+    });
+  });
+});
+
+describe('decodeCalldata on a Universal Router execute without a deadline', () => {
+  const NO_DEADLINE_ABI = parseAbi([
+    'function execute(bytes commands, bytes[] inputs)',
+  ]);
+  const withoutDeadline = (commands: string, inputs: `0x${string}`[]) =>
+    encodeFunctionData({
+      abi: NO_DEADLINE_ABI,
+      args: [commands as `0x${string}`, inputs],
+    });
+  const wrap = encodeAbiParameters(
+    parseAbiParameters('address recipient, uint256 amount'),
+    [ADDRESS_THIS, 1n],
+  );
+
+  it('reads every router as the form with a deadline does, with no deadline', () => {
+    const inputs = Array((PROBE.length - 2) / 2).fill('0x');
+    for (const target of [...Object.values(ROUTERS), UNLISTED, TEMPO_BUILD]) {
+      const { deadline, ...rest } = decodeCalldata(
+        routerCall(PROBE, inputs),
+        target,
+      ) as { deadline?: string };
+      expect(deadline).toBe('1800000000');
+      expect(
+        decodeCalldata(withoutDeadline(PROBE, inputs), target),
+      ).toStrictEqual(rest);
+    }
+  });
+
+  it('names the commands by the table of a listed router', () => {
+    const decoded = decodeCalldata(
+      withoutDeadline('0x070b', ['0x', wrap]),
+      ROUTERS.V2_1_2,
+    );
+    expect(decoded).toMatchObject({
+      kind: 'universal-router-execute',
+      deployment: listedRouter('V2_1_2'),
+      commands: [
+        { command: '0x07', name: 'Pay Portion Full Precision' },
+        {
+          command: '0x0b',
+          name: 'Wrap ETH',
+          detail: { kind: 'wrap-eth', recipient: ADDRESS_THIS, amount: 1n },
+        },
+      ],
+    });
+    expect(decoded).not.toHaveProperty('deadline');
+  });
+
+  it('names only the commands every version shares at an unlisted address', () => {
+    expect(
+      decodeCalldata(withoutDeadline('0x070b', ['0x', wrap]), UNLISTED),
+    ).toMatchObject({
+      kind: 'universal-router-execute',
+      deployment: UNLISTED_ROUTER,
+      commands: [
+        {
+          command: '0x07',
+          name: 'Unknown command 0x07',
+          warning: UNKNOWN_COMMAND_WARNING,
+        },
+        { command: '0x0b', name: 'Wrap ETH', detail: { amount: 1n } },
+      ],
+    });
+  });
+
+  it('returns the count mismatch error with no deadline', () => {
+    expect(decodeCalldata(withoutDeadline('0x0805', ['0x1234']))).toStrictEqual(
+      {
+        kind: 'universal-router-execute',
+        deployment: UNLISTED_ROUTER,
+        commands: [],
+        error: 'Command count 2 does not match input count 1',
+      },
+    );
+  });
+
+  it('shows a call whose bytes are not laid out as an encoder writes them as written', () => {
+    const data = withoutDeadline('0x0b', [wrap]);
+    for (const cut of ['0x24856bc3deadbeef', data.slice(0, -64)]) {
+      expect(decodeCalldata(cut, ROUTERS.V2_1_2)).toEqual({
+        kind: 'misencoded-call',
+        selector: '0x24856bc3',
+        misencoded: 'layout',
+      });
+    }
+  });
+
+  it('decodes the call a Safe MultiSend batch makes to a router', () => {
+    const data = withoutDeadline('0x0b', [wrap]);
+    const batch = encodeFunctionData({
+      abi: parseAbi(['function multiSend(bytes transactions)']),
+      args: [
+        encodePacked(
+          ['uint8', 'address', 'uint256', 'uint256', 'bytes'],
+          [0, ROUTERS.V2_1_2.contract, 1n, BigInt((data.length - 2) / 2), data],
+        ),
+      ],
+    });
+    const decoded = decodeCalldata(batch);
+    const [item] = decoded?.kind === 'multi-send' ? decoded.calls : [];
+    expect(item).toEqual({
+      operation: 'call',
+      to: ROUTERS.V2_1_2.contract,
+      value: 1n,
+      data,
+    });
+    expect(
+      decodeCalldata(item.data, { chainId: 1, contract: item.to }),
+    ).toMatchObject({
+      kind: 'universal-router-execute',
+      deployment: listedRouter('V2_1_2'),
+      commands: [{ name: 'Wrap ETH', detail: { amount: 1n } }],
+    });
+  });
+});
+
+describe('Universal Router command inputs', () => {
+  const v3Exact = (path: `0x${string}`) =>
+    encodeAbiParameters(
+      parseAbiParameters(
+        'address recipient, uint256 amount, uint256 limit, bytes path, bool payerIsUser, uint256[] minHopPriceX36',
+      ),
+      [FEE_COLLECTOR, 1000n, 900n, path, true, []],
+    );
+
+  it('reads a V3 exact output path from the token sold', () => {
+    const path = encodePacked(
+      ['address', 'uint24', 'address', 'uint24', 'address'],
+      [USDC, 3000, USDT, 500, WETH],
+    );
+    expect(
+      decodeCalldata(routerCall('0x01', [v3Exact(path)]), ROUTERS.V2_1_2),
+    ).toMatchObject({
+      commands: [
+        {
+          name: 'V3 Swap Exact Out',
+          detail: {
+            exactOut: true,
+            path: [WETH, USDT, USDC],
+            fees: [500, 3000],
+          },
+        },
+      ],
+    });
+  });
+
+  it('keeps a V3 path that is not whole hops as written', () => {
+    const path = encodePacked(['address', 'uint8'], [USDC, 1]);
+    expect(
+      decodeCalldata(routerCall('0x00', [v3Exact(path)]), ROUTERS.V2_1_2),
+    ).toMatchObject({
+      commands: [
+        {
+          name: 'V3 Swap Exact In',
+          error: 'Could not decode command input',
+          rawInput: expect.stringMatching(/^0x/),
+        },
+      ],
+    });
+  });
+
+  const payment = (amount: bigint) =>
+    encodeAbiParameters(
+      parseAbiParameters('address token, address recipient, uint256 amount'),
+      [USDC, FEE_COLLECTOR, amount],
+    );
+  const past160 = payment(2n ** 160n);
+
+  it.each([
+    ['V1', ROUTERS.V1],
+    ['V2_3_1', ROUTERS.V2_3_1],
+  ] as const)(
+    'reads a sweep minimum past 160 bits for the %s router, which reads a uint256, but no Permit2 amount',
+    (_, target) => {
+      expect(
+        decodeCalldata(routerCall('0x0402', [past160, past160]), target),
+      ).toMatchObject({
+        commands: [
+          { name: 'Sweep', detail: { kind: 'sweep', amountMin: 2n ** 160n } },
+          {
+            name: 'Permit2 Transfer From',
+            rawInput: past160,
+            misencoded: 'value',
+          },
+        ],
+      });
+    },
+  );
+
+  // 1.2 to 2.2 read a uint160, and an unlisted router may be one of them.
+  it.each([
+    ['V1_2_V2Support', ROUTERS.V1_2_V2Support],
+    ['V2', ROUTERS.V2],
+    ['V2_1_2', ROUTERS.V2_1_2],
+    ['V2_2_0', ROUTERS.V2_2_0],
+    ['unlisted', UNLISTED],
+  ] as const)(
+    'refuses a sweep minimum past 160 bits for the %s router',
+    (_, target) => {
+      expect(
+        decodeCalldata(
+          routerCall('0x0404', [payment(2n ** 160n - 1n), past160]),
+          target,
+        ),
+      ).toMatchObject({
+        commands: [
+          {
+            name: 'Sweep',
+            detail: { kind: 'sweep', amountMin: 2n ** 160n - 1n },
+          },
+          { name: 'Sweep', rawInput: past160, misencoded: 'value' },
+        ],
+      });
+    },
+  );
+
+  it('reads a portion in basis points, a V2 exact output swap and an unwrap', () => {
+    const portion = encodeAbiParameters(
+      parseAbiParameters('address token, address recipient, uint256 bips'),
+      [USDC, FEE_COLLECTOR, 25n],
+    );
+    const v2Out = encodeAbiParameters(
+      parseAbiParameters(
+        'address recipient, uint256 amountOut, uint256 amountInMax, address[] path, bool payerIsUser',
+      ),
+      [FEE_COLLECTOR, 5n, 7n, [USDC, WETH], true],
+    );
+    const unwrap = encodeAbiParameters(
+      parseAbiParameters('address recipient, uint256 amountMin'),
+      [FEE_COLLECTOR, 9n],
+    );
+    expect(
+      decodeCalldata(
+        routerCall('0x06090c', [portion, v2Out, unwrap]),
+        ROUTERS.V2,
+      ),
+    ).toMatchObject({
+      commands: [
+        {
+          name: 'Pay Portion',
+          detail: {
+            kind: 'pay-portion',
+            token: USDC,
+            recipient: FEE_COLLECTOR,
+            bips: 25n,
+          },
+        },
+        {
+          name: 'V2 Swap Exact Out',
+          detail: {
+            kind: 'swap',
+            pool: 'V2',
+            exactOut: true,
+            amount: 5n,
+            limit: 7n,
+            path: [USDC, WETH],
+            payerIsUser: true,
+            minHopPrices: [],
+          },
+        },
+        {
+          name: 'Unwrap WETH',
+          detail: {
+            kind: 'unwrap-weth',
+            recipient: FEE_COLLECTOR,
+            amountMin: 9n,
+          },
+        },
+      ],
+    });
+  });
+
+  it('reads a portion in full precision and a balance check', () => {
+    const portion = encodeAbiParameters(
+      parseAbiParameters('address token, address recipient, uint256 portion'),
+      [USDC, FEE_COLLECTOR, 25n * 10n ** 14n],
+    );
+    const check = encodeAbiParameters(
+      parseAbiParameters('address owner, address token, uint256 minBalance'),
+      [FEE_COLLECTOR, USDC, 5n],
+    );
+    expect(
+      decodeCalldata(routerCall('0x070e', [portion, check]), ROUTERS.V2_1_2),
+    ).toMatchObject({
+      commands: [
+        {
+          detail: {
+            kind: 'pay-portion-full-precision',
+            token: USDC,
+            recipient: FEE_COLLECTOR,
+            portion: 25n * 10n ** 14n,
+          },
+        },
+        {
+          name: 'Balance Check ERC-20',
+          detail: {
+            kind: 'balance-check',
+            owner: FEE_COLLECTOR,
+            token: USDC,
+            minBalance: 5n,
+          },
+        },
+      ],
+    });
+  });
+});
+
+describe('decodeCalldata on a Uniswap SwapProxy route', () => {
+  const SWAP_PROXY = { chainId: 1, contract: uniswapTxs.swapProxyV4Route.to };
+
+  it('reads a real route by the router it names, leaving its V4 swap as written', () => {
+    const tx = uniswapTxs.swapProxyV4Route;
+    const recipient = getAddress(tx.from);
+    const { args } = decodeFunctionData({
+      abi: SWAP_PROXY_ABI,
+      data: tx.input as `0x${string}`,
+    });
+    expect(decodeCalldata(tx.input, SWAP_PROXY)).toEqual({
+      kind: 'swap-proxy-execute',
+      router: ROUTERS.V2_1_2.contract,
+      token: getAddress('0xa1313eb9f3a445606d9583bcac3ebeb56a858279'),
+      amount: 15636564402236462651n,
+      execute: {
+        deployment: listedRouter('V2_1_2'),
+        deadline: '1797173008',
+        commands: [
+          {
+            index: 0,
+            command: '0x10',
+            name: 'V4 Swap',
+            allowRevert: false,
+            rawInput: args[4][0],
+            error: 'Unsupported command input',
+          },
+          {
+            index: 1,
+            command: '0x07',
+            name: 'Pay Portion Full Precision',
+            allowRevert: false,
+            detail: {
+              kind: 'pay-portion-full-precision',
+              token: USDC,
+              recipient: FEE_COLLECTOR,
+              portion: 5n * 10n ** 15n,
+            },
+          },
+          {
+            index: 2,
+            command: '0x04',
+            name: 'Sweep',
+            allowRevert: false,
+            detail: {
+              kind: 'sweep',
+              token: USDC,
+              recipient,
+              amountMin: 19533691n,
+            },
+          },
+          {
+            index: 3,
+            command: '0x04',
+            name: 'Sweep',
+            allowRevert: false,
+            detail: {
+              kind: 'sweep',
+              token: NO_ADDRESS,
+              recipient,
+              amountMin: 0n,
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it('reads the hop prices of a real route to a 2.1 router', () => {
+    const tx = uniswapTxs.swapProxyV3Route;
+    expect(decodeCalldata(tx.input, SWAP_PROXY)).toMatchObject({
+      kind: 'swap-proxy-execute',
+      execute: {
+        deployment: listedRouter('V2_1_2'),
+        commands: [
+          {
+            name: 'V3 Swap Exact In',
+            detail: {
+              recipient: ADDRESS_THIS,
+              amount: CONTRACT_BALANCE,
+              limit: 0n,
+              path: [
+                getAddress('0x0b57b7333c43fe900d17a81bddc67c88c825afd6'),
+                USDC,
+                getAddress('0xa038a26bf960451b8ce75ec4c92013c6307f8e4e'),
+              ],
+              fees: [3000, 3000],
+              payerIsUser: false,
+              minHopPrices: [],
+            },
+          },
+          { name: 'Pay Portion Full Precision' },
+          { name: 'Sweep', detail: { amountMin: 23217498935454400927n } },
+          { name: 'Sweep' },
+        ],
+      },
+    });
+  });
+
+  it('reads five swap parameters for a real route to an older router', () => {
+    const tx = uniswapTxs.swapProxyToRouterV2;
+    expect(decodeCalldata(tx.input, SWAP_PROXY)).toMatchObject({
+      kind: 'swap-proxy-execute',
+      router: ROUTERS.V2.contract,
+      execute: {
+        deployment: listedRouter('V2'),
+        commands: [
+          {
+            name: 'V3 Swap Exact In',
+            detail: {
+              recipient: getAddress(tx.from),
+              amount: 154998889n,
+              limit: 154694677n,
+              path: [
+                '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf',
+                '0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599',
+              ],
+              fees: [100],
+              payerIsUser: false,
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it('names only shared commands for a router no deploy file lists on the chain', () => {
+    const route = (chainId: number, router: string) =>
+      decodeCalldata(
+        encodeFunctionData({
+          abi: SWAP_PROXY_ABI,
+          args: [
+            router as `0x${string}`,
+            USDC,
+            1n,
+            '0x0710',
+            ['0x', '0x'],
+            1800000000n,
+          ],
+        }),
+        { chainId, contract: SWAP_PROXY.contract },
+      );
+    expect(route(1, ROUTERS.V2_1_2.contract)).toMatchObject({
+      execute: {
+        deployment: listedRouter('V2_1_2'),
+        commands: [{ name: 'Pay Portion Full Precision' }, { name: 'V4 Swap' }],
+      },
+    });
+    // Gnosis, where Uniswap lists no Universal Router.
+    for (const target of [
+      route(100, ROUTERS.V2_1_2.contract),
+      route(1, FEE_COLLECTOR),
+    ]) {
+      expect(target).toMatchObject({
+        execute: {
+          deployment: UNLISTED_ROUTER,
+          commands: [
+            { name: 'Unknown command 0x07', warning: UNKNOWN_COMMAND_WARNING },
+            { name: 'Unknown command 0x10', warning: UNKNOWN_COMMAND_WARNING },
+          ],
+        },
+      });
+    }
+  });
+
+  it('names only shared commands for the build Uniswap lists at the 2.1.1 address on Tempo, and says why', () => {
+    const route = encodeFunctionData({
+      abi: SWAP_PROXY_ABI,
+      args: [
+        TEMPO_BUILD.contract as `0x${string}`,
+        USDC,
+        1n,
+        '0x0710',
+        ['0x', '0x'],
+        1800000000n,
+      ],
+    });
+    const through = (chainId: number) =>
+      decodeCalldata(route, { chainId, contract: SWAP_PROXY.contract });
+    expect(through(4217)).toMatchObject({
+      kind: 'swap-proxy-execute',
+      router: TEMPO_BUILD.contract,
+      execute: {
+        deployment: UNPUBLISHED_BUILD,
+        commands: [
+          { name: 'Unknown command 0x07', warning: UNKNOWN_COMMAND_WARNING },
+          { name: 'Unknown command 0x10', warning: UNKNOWN_COMMAND_WARNING },
+        ],
+      },
+    });
+    expect(through(8453)).toMatchObject({
+      execute: {
+        deployment: listedRouter('V2_1_1'),
+        commands: [{ name: 'Pay Portion Full Precision' }, { name: 'V4 Swap' }],
+      },
+    });
+  });
+
+  describe('a route an encoder would not write', () => {
+    const word = (n: bigint) => n.toString(16).padStart(64, '0');
+    const route = encodeFunctionData({
+      abi: SWAP_PROXY_ABI,
+      args: [
+        ROUTERS.V2_1_2.contract,
+        USDC,
+        1n,
+        '0x0b',
+        [
+          encodeAbiParameters(parseAbiParameters('address, uint256'), [
+            ADDRESS_THIS,
+            1n,
+          ]),
+        ],
+        1800000000n,
+      ],
+    });
+    const words = route.slice(10).match(/.{64}/g)!;
+    const withWord = (at: number, value: string) =>
+      `${route.slice(0, 10)}${words
+        .map((w, i) => (i === at ? value : w))
+        .join('')}`;
+
+    it('decodes the route as an encoder writes it', () => {
+      expect(decodeCalldata(route, SWAP_PROXY)).toMatchObject({
+        kind: 'swap-proxy-execute',
+        execute: {
+          deployment: listedRouter('V2_1_2'),
+          commands: [{ name: 'Wrap ETH', detail: { amount: 1n } }],
+        },
+      });
+    });
+
+    it('shows a route the data cuts short as written, for its layout', () => {
+      for (const data of ['0x2894adf9deadbeef', route.slice(0, -64)]) {
+        expect(decodeCalldata(data, SWAP_PROXY)).toEqual({
+          kind: 'misencoded-call',
+          selector: '0x2894adf9',
+          misencoded: 'layout',
+        });
+      }
+    });
+
+    it('shows a route whose commands start inside its head as written, for its layout', () => {
+      expect(decodeCalldata(withWord(3, word(32n)), SWAP_PROXY)).toEqual({
+        kind: 'misencoded-call',
+        selector: '0x2894adf9',
+        misencoded: 'layout',
+      });
+    });
+
+    it('shows a route whose router has a top byte set as written, for its value', () => {
+      const dirty = withWord(0, `01${words[0].slice(2)}`);
+      expect(
+        decodeAbiParameters(
+          SWAP_PROXY_ABI[0].inputs,
+          `0x${dirty.slice(10)}` as `0x${string}`,
+        )[0],
+      ).toBe(ROUTERS.V2_1_2.contract);
+      expect(decodeCalldata(dirty, SWAP_PROXY)).toEqual({
+        kind: 'misencoded-call',
+        selector: '0x2894adf9',
+        misencoded: 'value',
+      });
+    });
+
+    it('shows a route decodeArgs leaves undecoded without a warning as an unknown call', () => {
+      const layout = jest
+        .spyOn(abiLayout, 'decodeArgs')
+        .mockReturnValueOnce({ values: null, misencoded: false });
+      try {
+        expect(decodeCalldata(route, SWAP_PROXY)).toEqual({
+          kind: 'unknown-call',
+          selector: '0x2894adf9',
+        });
+      } finally {
+        layout.mockRestore();
+      }
+    });
+
+    it("keeps a command input the route's router refuses as written, under its reason", () => {
+      const notBool = encodeAbiParameters(
+        parseAbiParameters('address, uint256, uint256, address[], uint256'),
+        [ADDRESS_THIS, 1n, 2n, [USDC, WETH], 2n],
+      );
+      const data = encodeFunctionData({
+        abi: SWAP_PROXY_ABI,
+        args: [ROUTERS.V2.contract, USDC, 1n, '0x08', [notBool], 1800000000n],
+      });
+      const decoded = decodeCalldata(data, SWAP_PROXY);
+      expect(decoded).toMatchObject({
+        execute: { deployment: listedRouter('V2') },
+      });
+      expect(
+        decoded?.kind === 'swap-proxy-execute' && decoded.execute.commands,
+      ).toEqual([
+        {
+          index: 0,
+          command: '0x08',
+          name: 'V2 Swap Exact In',
+          allowRevert: false,
+          rawInput: notBool,
+          misencoded: 'value',
+        },
+      ]);
+    });
   });
 });

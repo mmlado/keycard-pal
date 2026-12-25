@@ -1,9 +1,11 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
+  decodeFunctionData,
   encodeAbiParameters,
   encodeFunctionData,
   encodePacked,
+  parseAbi,
   parseAbiItem,
   parseAbiParameters,
   type AbiFunction,
@@ -22,6 +24,22 @@ import {
   UNKNOWN_MULTI_SEND_WARNING,
   ZERO_ADDRESS_CALL_WARNING,
 } from '../src/constants/safe';
+import {
+  ADAPTER_SWEEP_CAPTION,
+  ADDRESS_THIS_FROM_1_2_CAPTION,
+  CALLER_PAYS_ROUTER_BALANCE_WARNING,
+  MSG_SENDER_FROM_1_2_CAPTION,
+  REJECTED_AMOUNT_WARNING,
+  REJECTED_COMMAND_WARNING,
+  REJECTED_PORTION_WARNING,
+  RESOLVED_AMOUNT,
+  RESOLVED_AMOUNT_WARNING,
+  SWAP_PROXY_MSG_SENDER_WARNING,
+  UNKNOWN_ROUTER_WARNING,
+  UNKNOWN_SWAP_PROXY_WARNING,
+  UNLISTED_ROUTER_WARNING,
+  UNPUBLISHED_ROUTER_WARNING,
+} from '../src/constants/uniswap';
 
 import * as abiLayout from '../src/utils/abiLayout';
 import * as callDescription from '../src/utils/callDescription';
@@ -61,7 +79,19 @@ import type {
 } from '../src/utils/eip7730/zip';
 import { checksumEthAddress } from '../src/utils/ethereumAddress';
 import * as txParser from '../src/utils/txParser';
-import { decodeCalldata } from '../src/utils/txParser';
+import {
+  decodeCalldata,
+  type RouterCommandDetail,
+  type RouterSwap,
+  type UniversalRouterExecute,
+} from '../src/utils/txParser';
+import {
+  USE_RESOLVED_AMOUNT,
+  type RouterDeployment,
+  type UniversalRouterKind,
+} from '../src/utils/universalRouter';
+
+import uniswapTxs from './fixtures/uniswap/transactions.json';
 
 const USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
 const WETH = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
@@ -1290,12 +1320,13 @@ describe('displayDecodedCall', () => {
     ]);
   });
 
-  it('keeps each Universal Router command with its arguments in one group', () => {
+  it('keeps each Universal Router command with its rows in one group', () => {
     expect(
       outline(
         displayDecodedCall(
           {
             kind: 'universal-router-execute',
+            deployment: { status: 'listed', kind: 'V2_1_2' },
             deadline: '1800000000',
             error: 'Commands and inputs differ in length',
             commands: [
@@ -1304,16 +1335,17 @@ describe('displayDecodedCall', () => {
                 command: '0x0b',
                 name: 'Wrap ETH',
                 allowRevert: true,
-                args: [
-                  { name: 'recipient', type: 'address', value: RECIPIENT },
-                ],
+                detail: {
+                  kind: 'wrap-eth',
+                  recipient: RECIPIENT,
+                  amount: 10n ** 18n,
+                },
               },
               {
                 index: 1,
                 command: '0x21',
                 name: 'Unknown',
                 allowRevert: false,
-                args: [],
                 error: 'Unsupported command',
                 rawInput: '0xdead',
               },
@@ -1329,7 +1361,8 @@ describe('displayDecodedCall', () => {
       '! Commands and inputs differ in length',
       'group',
       '  Command 1: Wrap ETH (allow revert)',
-      `  recipient (address): ${RECIPIENT}`,
+      '  Amount: 1 ETH',
+      `  Recipient: ${RECIPIENT}`,
       'group',
       '  Command 2: Unknown',
       '  Decode: Unsupported command',
@@ -1345,13 +1378,13 @@ describe('displayDecodedCall', () => {
           displayDecodedCall(
             {
               kind: 'universal-router-execute',
+              deployment: { status: 'listed', kind: 'V2' },
               commands: [
                 {
                   index: 0,
                   command: '0x08',
                   name: 'V2 Swap Exact In',
                   allowRevert: false,
-                  args: [],
                   rawInput: '0xdeadbeef',
                   misencoded,
                 },
@@ -1858,7 +1891,7 @@ describe('describeInnerCalls', () => {
     // Started before the rows are built, so building them counts too.
     const decode = jest.spyOn(txParser, 'decodeCalldata');
     const shownLines = outline(callSection(MULTI_SEND_1_4_1, data));
-    expect(decode.mock.calls).toEqual([[data]]);
+    expect(decode.mock.calls.map(([called]) => called)).toEqual([data]);
     expect(
       shownLines.slice(shownLines.indexOf(`Call ${count - 1} of ${count}`)),
     ).toEqual([
@@ -1886,7 +1919,10 @@ describe('describeInnerCalls', () => {
     ]);
     const decode = jest.spyOn(txParser, 'decodeCalldata');
     const shownLines = outline(callSection(MULTI_SEND_1_4_1, data));
-    expect(decode.mock.calls).toEqual([[data], [safeCall]]);
+    expect(decode.mock.calls.map(([called]) => called)).toEqual([
+      data,
+      safeCall,
+    ]);
     const safe = shownLines.indexOf('  # Safe Transaction');
     expect(shownLines.slice(safe, safe + 8)).toEqual([
       '  # Safe Transaction',
@@ -2095,12 +2131,12 @@ describe('describeInnerCalls', () => {
       const decode = jest.spyOn(txParser, 'decodeCalldata');
       const expected = outline(nodes);
       // The delegate call's batch once for the call and once for its Operation row.
-      const decoded = [[inner], [inner], [transfer]];
-      expect(decode.mock.calls).toEqual(decoded);
+      const decoded = [inner, inner, transfer];
+      expect(decode.mock.calls.map(([called]) => called)).toEqual(decoded);
       decode.mockClear();
       readSlices([MULTI_SEND_1_4_1]);
       expect(outlineAt(await describeInnerCalls(nodes), '')).toEqual(expected);
-      expect(decode.mock.calls).toEqual(decoded);
+      expect(decode.mock.calls.map(([called]) => called)).toEqual(decoded);
     });
 
     it('reads every slice a walk reaches at once', async () => {
@@ -2543,17 +2579,19 @@ describe('describeInnerCalls', () => {
       const dirty = `${clean.slice(0, 10)}${word(0x105n)}${clean.slice(74)}`;
       // As a decoder that reads the whole word would.
       const decode = txParser.decodeCalldata;
-      jest.spyOn(txParser, 'decodeCalldata').mockImplementation(data =>
-        data === dirty
-          ? {
-              kind: 'contract-call',
-              selector: clean.slice(0, 10),
-              functionName: 'lock',
-              signature: 'lock(uint8,address)',
-              args: [{ name: 'level', type: 'uint8', value: '261' }],
-            }
-          : decode(data),
-      );
+      jest
+        .spyOn(txParser, 'decodeCalldata')
+        .mockImplementation((data, target) =>
+          data === dirty
+            ? {
+                kind: 'contract-call',
+                selector: clean.slice(0, 10),
+                functionName: 'lock',
+                signature: 'lock(uint8,address)',
+                args: [{ name: 'level', type: 'uint8', value: '261' }],
+              }
+            : decode(data, target),
+        );
       expect(
         outline(
           callSection(MULTI_SEND_1_4_1, batch([[0, SOME_CONTRACT, 0n, dirty]])),
@@ -2570,5 +2608,874 @@ describe('describeInnerCalls', () => {
         ).slice(4),
       ).toEqual([`  Contract: ${SOME_CONTRACT}`, '  = Lock', '  Level: 5']);
     });
+  });
+});
+
+describe('the Uniswap Universal Router', () => {
+  const ROUTER = '0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85';
+  const SWAP_PROXY = '0x02E5be68D46DAc0B524905bfF209cf47EE6dB2a9';
+  const FEE_COLLECTOR = '0x942f9CE5D9a33a82F88D233AEb3292E680230348';
+  const MSG_SENDER = '0x0000000000000000000000000000000000000001';
+  const ADDRESS_THIS = '0x0000000000000000000000000000000000000002';
+  const CONTRACT_BALANCE = 2n ** 255n;
+  const UNKNOWN_TOKEN = checksumEthAddress(OTHER_TOKEN);
+  const SWAP_PROXY_ABI = parseAbi([
+    'function execute(address router, address token, uint256 amount, bytes commands, bytes[] inputs, uint256 deadline)',
+  ]);
+
+  // What the app decodes itself, whatever a later registry describes.
+  beforeEach(() => {
+    jest.spyOn(eip7730Lookup, 'lookupCalldata').mockReturnValue(null);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  function transaction(tx: { to: string; input: string }, chainId = 1) {
+    const request = { chainId, contract: tx.to, data: tx.input, depth: 0 };
+    return outline(displayCallSection(now(describeCall(request)), request));
+  }
+
+  const swap = (overrides: Partial<RouterSwap> = {}): RouterSwap => ({
+    kind: 'swap',
+    pool: 'V3',
+    exactOut: false,
+    recipient: FEE_COLLECTOR,
+    amount: 25_000_000n,
+    limit: 10n ** 16n,
+    path: [USDC, WETH],
+    fees: [500],
+    payerIsUser: false,
+    minHopPrices: [],
+    ...overrides,
+  });
+
+  type Router = UniversalRouterKind | RouterDeployment | null;
+  const deploymentOf = (router: Router): RouterDeployment =>
+    router === null
+      ? { status: 'unlisted', kind: null }
+      : typeof router === 'string'
+      ? { status: 'listed', kind: router }
+      : router;
+
+  const execute = (
+    details: RouterCommandDetail[],
+    router: Router,
+  ): UniversalRouterExecute => ({
+    deployment: deploymentOf(router),
+    deadline: '1800000000',
+    commands: details.map((detail, index) => ({
+      index,
+      command: '0x00',
+      name: 'Command',
+      allowRevert: false,
+      detail,
+    })),
+  });
+
+  const routerNodes = (
+    details: RouterCommandDetail[],
+    deployment: Router = 'V2_1_2',
+  ) =>
+    displayDecodedCall(
+      { kind: 'universal-router-execute', ...execute(details, deployment) },
+      ROUTER,
+      1,
+    );
+
+  const router = (details: RouterCommandDetail[], deployment?: Router) =>
+    outline(routerNodes(details, deployment));
+
+  const throughProxy = (
+    details: RouterCommandDetail[],
+    deployment: Router = 'V2_1_2',
+    routerAddress = ROUTER,
+  ) =>
+    outline(
+      displayDecodedCall(
+        {
+          kind: 'swap-proxy-execute',
+          router: routerAddress,
+          token: USDC,
+          amount: 25_000_000n,
+          execute: execute(details, deployment),
+        },
+        SWAP_PROXY,
+        1,
+      ),
+    );
+
+  it('shows a real 1.0 swap of the ETH it wraps', () => {
+    expect(transaction(uniswapTxs.routerV1)).toEqual([
+      '# Uniswap Universal Router',
+      'Deadline: 1796636195',
+      'group',
+      '  Command 1: Wrap ETH',
+      '  Amount: 0.003 ETH',
+      '  Recipient: The router (ADDRESS_THIS)',
+      'group',
+      '  Command 2: V3 Swap Exact In',
+      `  Token in: ${WETH} [WETH]`,
+      '  Amount in: 0.003 WETH',
+      '  Token out: 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39',
+      '  Minimum out (raw units): 1153914210805',
+      '  Pool fee: 0.3%',
+      '  Recipient: The caller (MSG_SENDER)',
+      '  Paid by: The router',
+    ]);
+  });
+
+  it('shows a real 1.2 swap the caller pays through Permit2', () => {
+    expect(transaction(uniswapTxs.routerV1_2)).toEqual([
+      '# Uniswap Universal Router',
+      'Deadline: 1797503236',
+      'group',
+      '  Command 1: Permit2 Transfer From',
+      `  Token: ${USDT} [USDT]`,
+      '  Amount: 0.003625 USDT',
+      '  Recipient: 0x8e46dEC7359a1E865fd731A5F5Fb86F61C3605AB',
+      'group',
+      '  Command 2: V3 Swap Exact In',
+      `  Token in: ${USDT} [USDT]`,
+      '  Amount in: 1.446375 USDT',
+      `  Token out: ${USDC} [USDC]`,
+      '  Minimum out: 1.430217 USDC',
+      '  Pool fee: 0.01%',
+      '  Recipient: 0x91f54e2A19D093513873fC51B5530C03dc34CDA4',
+      '  Paid by: The caller, through Permit2',
+    ]);
+  });
+
+  it('shows a real SwapProxy route through a 2.1 router', () => {
+    const sold = '0x0B57B7333c43fE900D17A81BDDc67c88c825Afd6';
+    const bought = '0xA038A26Bf960451b8cE75Ec4c92013C6307f8e4E';
+    const sender = '0xB5f880F0995F229B23F78F34FD30785ce2A80CA1';
+    expect(transaction(uniswapTxs.swapProxyV3Route)).toEqual([
+      '# Uniswap SwapProxy',
+      `Token: ${sold}`,
+      'Sent to router (raw units): 20070000000000000000',
+      `Router: ${ROUTER}`,
+      '# Uniswap Universal Router',
+      'Deadline: 1797624727',
+      'group',
+      '  Command 1: V3 Swap Exact In',
+      `  Token in: ${sold}`,
+      "  Amount in: The router's whole balance",
+      `  Token out: ${bought}`,
+      '  Minimum out (raw units): 0',
+      `  Via: ${USDC} [USDC]`,
+      '  Pool fees: 0.3%, 0.3%',
+      '  Recipient: The router (ADDRESS_THIS)',
+      '  Paid by: The router',
+      'group',
+      '  Command 2: Pay Portion Full Precision',
+      `  Token: ${bought}`,
+      "  Portion: 0.01% of the router's balance",
+      '  Recipient: 0x8b3f33609aaA5D4fE6F4DCF26FA8e2F929AEE50a',
+      'group',
+      '  Command 3: Sweep',
+      `  Token: ${bought}`,
+      '  Minimum (raw units): 23217498935454400927',
+      `  Recipient: ${sender}`,
+      'group',
+      '  Command 4: Sweep',
+      `  Token: ${sold}`,
+      '  Minimum (raw units): 0',
+      `  Recipient: ${sender}`,
+    ]);
+  });
+
+  it('shows a real SwapProxy route through a 2.0 router', () => {
+    const cbBtc = '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf';
+    expect(transaction(uniswapTxs.swapProxyToRouterV2)).toEqual([
+      '# Uniswap SwapProxy',
+      `Token: ${cbBtc} [cbBTC]`,
+      'Sent to router: 1.54998889 cbBTC',
+      'Router: 0x66a9893cC07D91D95644AEDD05D03f95e1dBA8Af',
+      '# Uniswap Universal Router',
+      'Deadline: 1797612696',
+      'group',
+      '  Command 1: V3 Swap Exact In',
+      `  Token in: ${cbBtc} [cbBTC]`,
+      '  Amount in: 1.54998889 cbBTC',
+      '  Token out: 0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599 [WBTC]',
+      '  Minimum out: 1.54694677 WBTC',
+      '  Pool fee: 0.01%',
+      '  Recipient: 0x2adb32572A3c84eAb38c41C9b9f5f6f983E6DCfA',
+      '  Paid by: The router',
+    ]);
+  });
+
+  it('leaves the V4 swap of a real route as written, and sweeps its ETH', () => {
+    const tx = uniswapTxs.swapProxyV4Route;
+    const { args } = decodeFunctionData({
+      abi: SWAP_PROXY_ABI,
+      data: tx.input as `0x${string}`,
+    });
+    const sender = '0x154A6F7A598Bec59F566c0584FBC945010DF2ad0';
+    expect(transaction(tx)).toEqual([
+      '# Uniswap SwapProxy',
+      'Token: 0xA1313eb9f3A445606D9583bcAc3ebeB56a858279',
+      'Sent to router (raw units): 15636564402236462651',
+      `Router: ${ROUTER}`,
+      '# Uniswap Universal Router',
+      'Deadline: 1797173008',
+      'group',
+      '  Command 1: V4 Swap',
+      '  Decode: Unsupported command input',
+      `  Input: ${args[4][0]}`,
+      'group',
+      '  Command 2: Pay Portion Full Precision',
+      `  Token: ${USDC} [USDC]`,
+      "  Portion: 0.5% of the router's balance",
+      `  Recipient: ${FEE_COLLECTOR}`,
+      'group',
+      '  Command 3: Sweep',
+      `  Token: ${USDC} [USDC]`,
+      '  Minimum: 19.533691 USDC',
+      `  Recipient: ${sender}`,
+      'group',
+      '  Command 4: Sweep',
+      '  Token: ETH',
+      '  Minimum: 0',
+      `  Recipient: ${sender}`,
+    ]);
+  });
+
+  it('pays ETH out as address(0)', () => {
+    expect(
+      router([
+        {
+          kind: 'transfer',
+          token: ZERO,
+          recipient: FEE_COLLECTOR,
+          value: 500n,
+        },
+        {
+          kind: 'sweep',
+          token: ZERO,
+          recipient: FEE_COLLECTOR,
+          amountMin: 10n ** 16n,
+        },
+      ]).slice(2),
+    ).toEqual([
+      'group',
+      '  Command 1: Command',
+      '  Token: ETH',
+      '  Amount: 500 wei',
+      `  Recipient: ${FEE_COLLECTOR}`,
+      'group',
+      '  Command 2: Command',
+      '  Token: ETH',
+      '  Minimum: 0.01 ETH',
+      `  Recipient: ${FEE_COLLECTOR}`,
+    ]);
+  });
+
+  it('shows address(0) as an address where the router pays out no ETH', () => {
+    expect(
+      router([
+        {
+          kind: 'permit2-transfer',
+          token: ZERO,
+          recipient: FEE_COLLECTOR,
+          amount: 7n,
+        },
+        swap({ path: [ZERO, WETH], amount: 5n }),
+      ]).slice(2),
+    ).toEqual([
+      'group',
+      '  Command 1: Command',
+      `  Token: ${ZERO}`,
+      '  Amount (raw units): 7',
+      `  Recipient: ${FEE_COLLECTOR}`,
+      'group',
+      '  Command 2: Command',
+      `  Token in: ${ZERO}`,
+      '  Amount in (raw units): 5',
+      `  Token out: ${WETH} [WETH]`,
+      '  Minimum out: 0.01 WETH',
+      '  Pool fee: 0.05%',
+      `  Recipient: ${FEE_COLLECTOR}`,
+      '  Paid by: The router',
+    ]);
+  });
+
+  // The router reads the sentinel as its balance for a token only, and sends ETH as written.
+  it("names the router's whole balance in a transfer of a token, not of ETH", () => {
+    const transferOf = (token: string): RouterCommandDetail => ({
+      kind: 'transfer',
+      token,
+      recipient: FEE_COLLECTOR,
+      value: CONTRACT_BALANCE,
+    });
+    expect(
+      router([transferOf(USDC), transferOf(ZERO)]).filter(line =>
+        line.startsWith('  Amount'),
+      ),
+    ).toEqual([
+      "  Amount: The router's whole balance",
+      '  Amount: 57896044618658097711785492504343953926634992332820282019728.792003956564819968 ETH',
+    ]);
+  });
+
+  it('warns on the command when the router runs none for its byte', () => {
+    const v2 = '0x66a9893cC07D91D95644AEDD05D03f95e1dBA8Af';
+    const input = encodeFunctionData({
+      abi: parseAbi([
+        'function execute(bytes commands, bytes[] inputs, uint256 deadline)',
+      ]),
+      args: ['0x22', ['0x1234'], 1800000000n],
+    });
+    expect(transaction({ to: v2, input })).toEqual([
+      '# Uniswap Universal Router',
+      'Deadline: 1800000000',
+      'group',
+      '  Command 1: Invalid command 0x22',
+      `    ! ${REJECTED_COMMAND_WARNING}`,
+      '  Input: 0x1234',
+    ]);
+  });
+
+  it('warns when the router is not a deployment Uniswap lists on the chain', () => {
+    expect(router([], null)).toEqual([
+      '# Uniswap Universal Router',
+      `! ${UNLISTED_ROUTER_WARNING}`,
+      'Deadline: 1800000000',
+    ]);
+    expect(throughProxy([])).toEqual([
+      '# Uniswap SwapProxy',
+      `Token: ${USDC} [USDC]`,
+      'Sent to router: 25 USDC',
+      `Router: ${ROUTER}`,
+      '# Uniswap Universal Router',
+      'Deadline: 1800000000',
+    ]);
+    const unknown = [
+      '# Uniswap SwapProxy',
+      `Token: ${USDC} [USDC]`,
+      'Sent to router: 25 USDC',
+      `Router: ${ROUTER}`,
+      `  ! ${UNKNOWN_ROUTER_WARNING}`,
+      '# Uniswap Universal Router',
+      'Deadline: 1800000000',
+    ];
+    expect(throughProxy([], null)).toEqual(unknown);
+    const route = encodeFunctionData({
+      abi: SWAP_PROXY_ABI,
+      args: [ROUTER, USDC, 25_000_000n, '0x', [], 1800000000n],
+    });
+    // Gnosis, where Uniswap lists no Universal Router and no SwapProxy.
+    expect(transaction({ to: SWAP_PROXY, input: route }, 100)).toEqual([
+      '# Uniswap SwapProxy',
+      `! ${UNKNOWN_SWAP_PROXY_WARNING}`,
+      `Token: ${USDC}`,
+      'Sent to router (raw units): 25000000',
+      ...unknown.slice(3),
+    ]);
+  });
+
+  it('says the build Uniswap lists at the 2.1.1 address on Tempo has no published source', () => {
+    const tempoBuild = '0xFdf682F51FE81Aa4898F0AE2163d8A55c127fbC7';
+    const input = encodeFunctionData({
+      abi: parseAbi([
+        'function execute(bytes commands, bytes[] inputs, uint256 deadline)',
+      ]),
+      args: ['0x', [], 1800000000n],
+    });
+    expect(transaction({ to: tempoBuild, input }, 4217)).toEqual([
+      '# Uniswap Universal Router',
+      `! ${UNPUBLISHED_ROUTER_WARNING}`,
+      'Deadline: 1800000000',
+    ]);
+    expect(transaction({ to: tempoBuild, input }, 8453)).toEqual([
+      '# Uniswap Universal Router',
+      'Deadline: 1800000000',
+    ]);
+    const route = encodeFunctionData({
+      abi: SWAP_PROXY_ABI,
+      args: [tempoBuild, USDC, 25_000_000n, '0x', [], 1800000000n],
+    });
+    const proxyRows = [
+      '# Uniswap SwapProxy',
+      `Token: ${USDC}`,
+      'Sent to router (raw units): 25000000',
+      `Router: ${tempoBuild}`,
+    ];
+    expect(transaction({ to: SWAP_PROXY, input: route }, 4217)).toEqual([
+      ...proxyRows,
+      `  ! ${UNPUBLISHED_ROUTER_WARNING}`,
+      '# Uniswap Universal Router',
+      'Deadline: 1800000000',
+    ]);
+    expect(transaction({ to: SWAP_PROXY, input: route }, 8453)).toEqual([
+      ...proxyRows,
+      '# Uniswap Universal Router',
+      'Deadline: 1800000000',
+    ]);
+  });
+
+  describe('an execute without a deadline', () => {
+    const wrap = encodeAbiParameters(
+      parseAbiParameters('address recipient, uint256 amount'),
+      [ADDRESS_THIS, 10n ** 18n],
+    );
+    const data = encodeFunctionData({
+      abi: parseAbi(['function execute(bytes commands, bytes[] inputs)']),
+      args: ['0x0b', [wrap]],
+    });
+    const section = [
+      '# Uniswap Universal Router',
+      'group',
+      '  Command 1: Wrap ETH',
+      '  Amount: 1 ETH',
+      '  Recipient: The router (ADDRESS_THIS)',
+    ];
+    const nested = section.map(line => `  ${line}`);
+
+    it('shows the router section with no Deadline row', () => {
+      expect(transaction({ to: ROUTER, input: data })).toEqual(section);
+      expect(transaction({ to: SOME_CONTRACT, input: data })).toEqual([
+        section[0],
+        `! ${UNLISTED_ROUTER_WARNING}`,
+        ...section.slice(1),
+      ]);
+    });
+
+    it('shows it for the call of a MultiSend batch and of a Safe transaction', () => {
+      expect(
+        outline(callSection(MULTI_SEND_1_4_1, batch([[0, ROUTER, 0n, data]]))),
+      ).toEqual([
+        '# Safe MultiSend',
+        'Call 1 of 1',
+        '  Operation: Call',
+        '  Value: 0',
+        `  Contract: ${ROUTER}`,
+        ...nested,
+      ]);
+      expect(
+        outline(callSection(SAFE, exec(ROUTER, 0n, data, 0))).slice(0, 10),
+      ).toEqual([
+        '# Safe Transaction',
+        `To: ${ROUTER}`,
+        'Operation: Call',
+        'Value: 0',
+        '-',
+        ...nested,
+      ]);
+    });
+
+    it('shows it for a calldata field', () => {
+      const field: Eip7730Field = {
+        path: 'calls.[].data',
+        label: 'Calls',
+        format: 'calldata',
+        params: { calleePath: 'calls.[].to' },
+      };
+      expect(
+        outline(
+          displayDescriptor(
+            descriptorFor(
+              { fields: [field] },
+              { calls: [{ to: ROUTER, data }] },
+              { to: SOME_CONTRACT },
+            ),
+            { chainId: 1, contract: SOME_CONTRACT, depth: 0 },
+          ).nodes,
+        ),
+      ).toEqual(['# Calls', '-', `  Contract: ${ROUTER}`, ...nested]);
+    });
+
+    it('leaves it to a registry entry that describes it', () => {
+      jest.spyOn(eip7730Lookup, 'lookupCalldata').mockReturnValue({
+        intent: 'Run commands',
+        signature: 'execute(bytes commands, bytes[] inputs)',
+        fields: [{ path: 'commands', label: 'Commands', format: 'raw' }],
+      });
+      const lines = transaction({ to: ROUTER, input: data });
+      expect(lines).toContain('= Run commands');
+      expect(lines).toContain('Commands: 0x0b');
+      expect(lines).not.toContain(section[0]);
+    });
+  });
+
+  it('warns when the contract called is not a known SwapProxy', () => {
+    const route = encodeFunctionData({
+      abi: SWAP_PROXY_ABI,
+      args: [ROUTER, USDC, 25_000_000n, '0x', [], 1800000000n],
+    });
+    const known = [
+      '# Uniswap SwapProxy',
+      `Token: ${USDC} [USDC]`,
+      'Sent to router: 25 USDC',
+      `Router: ${ROUTER}`,
+      '# Uniswap Universal Router',
+      'Deadline: 1800000000',
+    ];
+    expect(
+      transaction({
+        to: '0x0000000085E102724E78ecd2F45dc9cA239AFfaD',
+        input: route,
+      }),
+    ).toEqual(known);
+    expect(transaction({ to: SOME_CONTRACT, input: route })).toEqual([
+      known[0],
+      `! ${UNKNOWN_SWAP_PROXY_WARNING}`,
+      ...known.slice(1),
+    ]);
+  });
+
+  it('shows a SwapProxy route an encoder would not write as written, with the warning in its block', () => {
+    const cut = encodeFunctionData({
+      abi: SWAP_PROXY_ABI,
+      args: [ROUTER, USDC, 25_000_000n, '0x', [], 1800000000n],
+    }).slice(0, -64);
+    expect(
+      outline(callSection(MULTI_SEND_1_4_1, batch([[0, SWAP_PROXY, 0n, cut]]))),
+    ).toEqual([
+      '# Safe MultiSend',
+      'Call 1 of 1',
+      '  Operation: Call',
+      '  Value: 0',
+      `  ! ${MISENCODED_CALL_WARNING.layout}`,
+      `  Contract: ${SWAP_PROXY}`,
+      '  Contract call: 0x2894adf9',
+      `  Data: ${cut}`,
+    ]);
+    // The panel draws the warning of the call it signs; its section shows nothing.
+    const request = { chainId: 1, contract: SWAP_PROXY, data: cut, depth: 0 };
+    expect(now(describeCall(request))).toMatchObject({
+      view: 'raw',
+      misencoded: 'layout',
+    });
+    expect(transaction({ to: SWAP_PROXY, input: cut })).toEqual([]);
+  });
+
+  it('warns on the Input row of a SwapProxy command its router refuses', () => {
+    const input = encodeAbiParameters(
+      parseAbiParameters(
+        'address recipient, uint256 amountIn, uint256 amountOutMin, address[] path, bool payerIsUser, uint256[] minHopPriceX36',
+      ),
+      [FEE_COLLECTOR, 1n, 2n, [USDC, WETH], false, []],
+    );
+    const notBool = `${input.slice(0, 2 + 64 * 4)}${'0'.repeat(
+      63,
+    )}2${input.slice(2 + 64 * 5)}` as `0x${string}`;
+    const route = encodeFunctionData({
+      abi: SWAP_PROXY_ABI,
+      args: [ROUTER, USDC, 25_000_000n, '0x08', [notBool], 1800000000n],
+    });
+    expect(transaction({ to: SWAP_PROXY, input: route })).toEqual([
+      '# Uniswap SwapProxy',
+      `Token: ${USDC} [USDC]`,
+      'Sent to router: 25 USDC',
+      `Router: ${ROUTER}`,
+      '# Uniswap Universal Router',
+      'Deadline: 1800000000',
+      'group',
+      '  Command 1: V2 Swap Exact In',
+      `  Input: ${notBool}`,
+      `    ! ${MISENCODED_INPUT_WARNING.value}`,
+    ]);
+  });
+
+  it('reads address(1) in a Permit2 transfer as the caller from 1.2 on', () => {
+    const pull: RouterCommandDetail = {
+      kind: 'permit2-transfer',
+      token: USDC,
+      recipient: MSG_SENDER,
+      amount: 1_000_000n,
+    };
+    for (const kind of ['V1_2_V2Support', 'V2', 'V2_1_2', 'V2_3_1'] as const) {
+      expect(router([pull], kind)).toContain(
+        '  Recipient: The caller (MSG_SENDER)',
+      );
+    }
+    // The first router sends to address(1) as written.
+    const v1 = router([pull], 'V1');
+    expect(v1.slice(-1)).toEqual([`  Recipient: ${MSG_SENDER}`]);
+    // Only the router's version tells, so an unknown one gets both readings.
+    const unpublished: RouterDeployment = {
+      status: 'unpublished-build',
+      kind: null,
+    };
+    for (const unknown of [null, unpublished]) {
+      expect(router([pull], unknown).slice(-2)).toEqual([
+        `  Recipient: ${MSG_SENDER}`,
+        `    (${MSG_SENDER_FROM_1_2_CAPTION})`,
+      ]);
+      expect(
+        router([{ ...pull, recipient: ADDRESS_THIS }], unknown).slice(-2),
+      ).toEqual([
+        `  Recipient: ${ADDRESS_THIS}`,
+        `    (${ADDRESS_THIS_FROM_1_2_CAPTION})`,
+      ]);
+    }
+    expect(
+      router([{ ...pull, recipient: FEE_COLLECTOR }], null).slice(-1),
+    ).toEqual([`  Recipient: ${FEE_COLLECTOR}`]);
+  });
+
+  it('reads address(1) as the owner of a balance check on 2.3.1 only', () => {
+    const check: RouterCommandDetail = {
+      kind: 'balance-check',
+      owner: MSG_SENDER,
+      token: USDC,
+      minBalance: 1_000_000n,
+    };
+    expect(router([check], 'V2_3_1').slice(3)).toEqual([
+      '  Command 1: Command',
+      '  Owner: The caller (MSG_SENDER)',
+      `  Token: ${USDC} [USDC]`,
+      '  Minimum balance: 1 USDC',
+    ]);
+    expect(router([check], 'V2_1_2')).toContain(`  Owner: ${MSG_SENDER}`);
+  });
+
+  it('shows the amounts a Resolve command sets on 2.3.1 only', () => {
+    const details: RouterCommandDetail[] = [
+      swap({ amount: USE_RESOLVED_AMOUNT }),
+      swap({ exactOut: true, amount: USE_RESOLVED_AMOUNT }),
+      {
+        kind: 'permit2-transfer',
+        token: USDC,
+        recipient: ADDRESS_THIS,
+        amount: USE_RESOLVED_AMOUNT,
+      },
+      {
+        kind: 'transfer',
+        token: USDC,
+        recipient: FEE_COLLECTOR,
+        value: USE_RESOLVED_AMOUNT,
+      },
+      {
+        kind: 'wrap-eth',
+        recipient: ADDRESS_THIS,
+        amount: USE_RESOLVED_AMOUNT,
+      },
+      {
+        kind: 'unwrap-weth-exact',
+        recipient: FEE_COLLECTOR,
+        amount: USE_RESOLVED_AMOUNT,
+      },
+      {
+        kind: 'sweep',
+        token: USDC,
+        recipient: FEE_COLLECTOR,
+        amountMin: USE_RESOLVED_AMOUNT,
+      },
+    ];
+    const resolved = router(details, 'V2_3_1');
+    expect(
+      resolved.filter(line => line.endsWith(`: ${RESOLVED_AMOUNT}`)),
+    ).toEqual([
+      `  Amount in: ${RESOLVED_AMOUNT}`,
+      `  Amount out: ${RESOLVED_AMOUNT}`,
+      `  Amount: ${RESOLVED_AMOUNT}`,
+      `  Amount: ${RESOLVED_AMOUNT}`,
+      `  Amount: ${RESOLVED_AMOUNT}`,
+      `  Amount: ${RESOLVED_AMOUNT}`,
+    ]);
+    expect(
+      resolved.filter(line => line === `    ! ${RESOLVED_AMOUNT_WARNING}`),
+    ).toHaveLength(6);
+    // A sweep's minimum is read as written.
+    expect(resolved).toContain(
+      '  Minimum: 340282366920938463463374607431768.211455 USDC',
+    );
+
+    const written = router(details, 'V2_1_2');
+    expect(written.some(line => line.includes(RESOLVED_AMOUNT))).toBe(false);
+    expect(written).toContain(
+      '  Amount in: 340282366920938463463374607431768.211455 USDC',
+    );
+  });
+
+  it('names the caller and SwapProxy for MSG_SENDER, and warns through SwapProxy', () => {
+    const detail = swap({ recipient: MSG_SENDER, payerIsUser: true });
+    const direct = router([detail]);
+    expect(direct).toContain('  Recipient: The caller (MSG_SENDER)');
+    expect(direct).toContain('  Paid by: The caller, through Permit2');
+    expect(direct).not.toContain(`    ! ${SWAP_PROXY_MSG_SENDER_WARNING}`);
+
+    const proxied = throughProxy([detail]);
+    const recipient = proxied.indexOf('  Recipient: SwapProxy (MSG_SENDER)');
+    expect(proxied.slice(recipient, recipient + 3)).toEqual([
+      '  Recipient: SwapProxy (MSG_SENDER)',
+      `    ! ${SWAP_PROXY_MSG_SENDER_WARNING}`,
+      '  Paid by: SwapProxy, through Permit2',
+    ]);
+  });
+
+  it('shows the most sold and the amount bought of an exact output swap', () => {
+    expect(
+      router([swap({ exactOut: true, amount: 10n ** 18n, limit: 4_000_000n })]),
+    ).toEqual(
+      expect.arrayContaining(['  Maximum in: 4 USDC', '  Amount out: 1 WETH']),
+    );
+  });
+
+  it("names the router's whole balance and a V2 input already in the pool", () => {
+    expect(router([swap({ amount: CONTRACT_BALANCE })])).toContain(
+      "  Amount in: The router's whole balance",
+    );
+    expect(
+      router([swap({ pool: 'V2', amount: CONTRACT_BALANCE, fees: [] })]),
+    ).toContain("  Amount in: The router's whole balance");
+    expect(router([swap({ pool: 'V2', amount: 0n, fees: [] })])).toContain(
+      '  Amount in: Already sent to the pool',
+    );
+  });
+
+  it("warns that a V2 swap the caller pays cannot take the router's balance", () => {
+    const lines = router([
+      swap({
+        pool: 'V2',
+        amount: CONTRACT_BALANCE,
+        payerIsUser: true,
+        fees: [],
+      }),
+    ]);
+    const amount = lines.findIndex(line => line.startsWith('  Amount in:'));
+    expect(lines.slice(amount, amount + 2)).toEqual([
+      '  Amount in: 57896044618658097711785492504343953926634992332820282019728792003956564.819968 USDC',
+      `    ! ${REJECTED_AMOUNT_WARNING}`,
+    ]);
+  });
+
+  it('makes the caller pay a V3 swap as much as the router holds', () => {
+    const lines = router([
+      swap({ amount: CONTRACT_BALANCE, payerIsUser: true }),
+    ]);
+    const amount = lines.indexOf("  Amount in: Equal to the router's balance");
+    expect(lines.slice(amount, amount + 2)).toEqual([
+      "  Amount in: Equal to the router's balance",
+      `    ! ${CALLER_PAYS_ROUTER_BALANCE_WARNING}`,
+    ]);
+  });
+
+  it('lists the tokens a route passes through, its fees and hop prices', () => {
+    expect(
+      router([
+        swap({
+          path: [WETH, USDT, USDC],
+          fees: [500, 3000],
+          minHopPrices: [7n, 8n],
+        }),
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        `  Via: ${USDT} [USDT]`,
+        '  Pool fees: 0.05%, 0.3%',
+        '  Minimum hop prices: 7, 8',
+      ]),
+    );
+  });
+
+  it('shows the least ETH an unwrap pays out', () => {
+    expect(
+      router([
+        { kind: 'unwrap-weth', recipient: MSG_SENDER, amountMin: 10n ** 16n },
+      ]).slice(3),
+    ).toEqual([
+      '  Command 1: Command',
+      '  Minimum: 0.01 ETH',
+      '  Recipient: The caller (MSG_SENDER)',
+    ]);
+  });
+
+  it('shows a portion in basis points, wrapping, and a balance check', () => {
+    expect(
+      router([
+        {
+          kind: 'pay-portion',
+          token: ZERO,
+          recipient: FEE_COLLECTOR,
+          bips: 25n,
+        },
+        { kind: 'wrap-eth', recipient: ADDRESS_THIS, amount: CONTRACT_BALANCE },
+        {
+          kind: 'balance-check',
+          owner: RECIPIENT,
+          token: USDC,
+          minBalance: 1_000_000n,
+        },
+      ]).slice(2),
+    ).toEqual([
+      'group',
+      '  Command 1: Command',
+      '  Token: ETH',
+      "  Portion: 0.25% of the router's balance",
+      `  Recipient: ${FEE_COLLECTOR}`,
+      'group',
+      '  Command 2: Command',
+      "  Amount: The router's whole balance",
+      '  Recipient: The router (ADDRESS_THIS)',
+      'group',
+      '  Command 3: Command',
+      `  Owner: ${RECIPIENT}`,
+      `  Token: ${USDC} [USDC]`,
+      '  Minimum balance: 1 USDC',
+    ]);
+  });
+
+  it('warns on a portion over 100%, which the router rejects', () => {
+    const portions = router([
+      {
+        kind: 'pay-portion',
+        token: USDC,
+        recipient: FEE_COLLECTOR,
+        bips: 10_000n,
+      },
+      {
+        kind: 'pay-portion',
+        token: USDC,
+        recipient: FEE_COLLECTOR,
+        bips: 10_001n,
+      },
+      {
+        kind: 'pay-portion-full-precision',
+        token: USDC,
+        recipient: FEE_COLLECTOR,
+        portion: 10n ** 18n,
+      },
+      {
+        kind: 'pay-portion-full-precision',
+        token: USDC,
+        recipient: FEE_COLLECTOR,
+        portion: 10n ** 18n + 1n,
+      },
+    ]).filter(line => line.includes('Portion') || line.includes('!'));
+    expect(portions).toEqual([
+      "  Portion: 100% of the router's balance",
+      "  Portion: 100.01% of the router's balance",
+      `    ! ${REJECTED_PORTION_WARNING}`,
+      "  Portion: 100% of the router's balance",
+      "  Portion: 100.0000000000000001% of the router's balance",
+      `    ! ${REJECTED_PORTION_WARNING}`,
+    ]);
+  });
+
+  it('says a sweep of an unknown token on 2.2.0 and 2.3.1 may send the token it wraps', () => {
+    const sweep = (token: string): RouterCommandDetail => ({
+      kind: 'sweep',
+      token,
+      recipient: FEE_COLLECTOR,
+      amountMin: 0n,
+    });
+    const tokenRows = (kind: UniversalRouterKind) =>
+      router([sweep(UNKNOWN_TOKEN), sweep(USDC), sweep(ZERO)], kind).filter(
+        line => line.startsWith('  Token') || line.startsWith('    ('),
+      );
+    const captioned = [
+      `  Token: ${UNKNOWN_TOKEN}`,
+      `    (${ADAPTER_SWEEP_CAPTION})`,
+      `  Token: ${USDC} [USDC]`,
+      '  Token: ETH',
+    ];
+    expect(tokenRows('V2_2_0')).toEqual(captioned);
+    expect(tokenRows('V2_3_1')).toEqual(captioned);
+    expect(tokenRows('V2_1_2')).toEqual([captioned[0], ...captioned.slice(2)]);
   });
 });
