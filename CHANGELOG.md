@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A swap through Uniswap's SwapProxy shows the token it takes and the router commands it runs, and warns when the contract is not a known SwapProxy
 - The review shows Pay Portion Full Precision and each V2 and V3 swap's minimum hop prices on Universal Router 2.1 and later, and Unwrap WETH Exact and amounts set by Resolve on 2.3.1
 - A Universal Router call without a deadline shows its commands like one with a deadline
+- A Universal Router V4 swap shows each of its actions with its tokens, amounts, pools, hooks and recipient
 
 ### Changed
 

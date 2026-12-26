@@ -1,7 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
-  decodeFunctionData,
   encodeAbiParameters,
   encodeFunctionData,
   encodePacked,
@@ -25,12 +24,16 @@ import {
   ZERO_ADDRESS_CALL_WARNING,
 } from '../src/constants/safe';
 import {
+  ADAPTER_PAY_CAPTION,
   ADAPTER_SWEEP_CAPTION,
+  ADAPTER_TAKE_CAPTION,
   ADDRESS_THIS_FROM_1_2_CAPTION,
   CALLER_PAYS_ROUTER_BALANCE_WARNING,
   MSG_SENDER_FROM_1_2_CAPTION,
+  REJECTED_ACTION_WARNING,
   REJECTED_AMOUNT_WARNING,
   REJECTED_COMMAND_WARNING,
+  REJECTED_INPUT_WARNING,
   REJECTED_PORTION_WARNING,
   RESOLVED_AMOUNT,
   RESOLVED_AMOUNT_WARNING,
@@ -90,6 +93,7 @@ import {
   type RouterDeployment,
   type UniversalRouterKind,
 } from '../src/utils/universalRouter';
+import type { V4ActionDetail, V4Pool, V4Swap } from '../src/utils/v4Actions';
 
 import uniswapTxs from './fixtures/uniswap/transactions.json';
 
@@ -2807,24 +2811,39 @@ describe('the Uniswap Universal Router', () => {
     ]);
   });
 
-  it('leaves the V4 swap of a real route as written, and sweeps its ETH', () => {
+  it('shows each action of the V4 swap in a real route, and sweeps its ETH', () => {
     const tx = uniswapTxs.swapProxyV4Route;
-    const { args } = decodeFunctionData({
-      abi: SWAP_PROXY_ABI,
-      data: tx.input as `0x${string}`,
-    });
+    const sold = '0xA1313eb9f3A445606D9583bcAc3ebeB56a858279';
     const sender = '0x154A6F7A598Bec59F566c0584FBC945010DF2ad0';
     expect(transaction(tx)).toEqual([
       '# Uniswap SwapProxy',
-      'Token: 0xA1313eb9f3A445606D9583bcAc3ebeB56a858279',
+      `Token: ${sold}`,
       'Sent to router (raw units): 15636564402236462651',
       `Router: ${ROUTER}`,
       '# Uniswap Universal Router',
       'Deadline: 1797173008',
       'group',
       '  Command 1: V4 Swap',
-      '  Decode: Unsupported command input',
-      `  Input: ${args[4][0]}`,
+      '-',
+      '  group',
+      '    Action 1: Swap Exact In',
+      `    Token in: ${sold}`,
+      '    Amount in (raw units): 15636564402236462651',
+      `    Token out: ${USDC} [USDC]`,
+      '    Minimum out: 0 USDC',
+      '    Pool fee: 1%',
+      '    Tick spacing: 100',
+      '    Hooks: None',
+      '  group',
+      '    Action 2: Settle',
+      `    Token: ${sold}`,
+      "    Amount: The router's whole debt (OPEN_DELTA)",
+      '    Paid by: The router',
+      '  group',
+      '    Action 3: Take',
+      `    Token: ${USDC} [USDC]`,
+      "    Amount: The router's whole credit (OPEN_DELTA)",
+      '    Recipient: The router (ADDRESS_THIS)',
       'group',
       '  Command 2: Pay Portion Full Precision',
       `  Token: ${USDC} [USDC]`,
@@ -2840,6 +2859,94 @@ describe('the Uniswap Universal Router', () => {
       '  Token: ETH',
       '  Minimum: 0',
       `  Recipient: ${sender}`,
+    ]);
+  });
+
+  it('shows a real V4 swap the caller pays, through a pool with hooks', () => {
+    const bought = '0x14D6C649292c5c9790c5196D1a9EA039307947a1';
+    expect(transaction(uniswapTxs.routerV2V4Hooks)).toEqual([
+      '# Uniswap Universal Router',
+      'Deadline: 1797626106',
+      'group',
+      '  Command 1: V4 Swap',
+      '-',
+      '  group',
+      '    Action 1: Swap Exact In Single',
+      `    Token in: ${USDT} [USDT]`,
+      '    Amount in: 113.268079 USDT',
+      `    Token out: ${bought}`,
+      '    Minimum out (raw units): 4297061273094454771712',
+      '    Pool fee: 0.3%',
+      '    Tick spacing: 60',
+      '    Hooks: 0x0025040F0C0c0ebA9daA45DB1aD3d7748eEb0FC0',
+      '  group',
+      '    Action 2: Settle All',
+      `    Token: ${USDT} [USDT]`,
+      '    Maximum: 113.268079 USDT',
+      '    Paid by: The caller, through Permit2',
+      '  group',
+      '    Action 3: Take All',
+      `    Token: ${bought}`,
+      '    Minimum (raw units): 0',
+      '    Recipient: The caller (MSG_SENDER)',
+      'group',
+      '  Command 2: Sweep',
+      `  Token: ${USDT} [USDT]`,
+      '  Minimum: 0 USDT',
+      '  Recipient: 0x97b435cF9B33EfDB688c527B8ea0D809824B8a4B',
+    ]);
+  });
+
+  it('shows each pool of a real V4 path, with its hooks and hook data', () => {
+    const lines = transaction(uniswapTxs.routerV2V4TwoHops);
+    const sold = '0xb10cc888cB2CcE7036F4c7ECAd8a57Da16161338';
+    const bought = '0x40AAf75454036Bed56F3266cCf18f6b7befd6Aca';
+    expect(lines.slice(lines.indexOf('-'))).toEqual([
+      '-',
+      '  group',
+      '    Action 1: Swap Exact In',
+      `    Token in: ${sold}`,
+      '    Amount in (raw units): 3437824902187',
+      `    Token out: ${bought}`,
+      '    Minimum out (raw units): 50750167636045440635264',
+      '    Via: 0x888888888887715FB9D9F84175Af9e6cCE46807e',
+      '    Pool fees: 0.3%, 0.3%',
+      '    Tick spacings: 60, 60',
+      '    Pool 1 hooks: 0x9911257313b106976beAcB8589E10771C3F38fc0',
+      expect.stringMatching(/^ {4}Pool 1 hook data: 0xff995efe[0-9a-f]{186}$/),
+      '    Pool 2 hooks: 0xbbe88ee6F91CCA8bC9e8608ae06Bba8c21610fc0',
+      expect.stringMatching(/^ {4}Pool 2 hook data: 0x77d14227[0-9a-f]{186}$/),
+      '  group',
+      '    Action 2: Settle All',
+      `    Token: ${sold}`,
+      '    Maximum (raw units): 3437824902187',
+      '    Paid by: The caller, through Permit2',
+      '  group',
+      '    Action 3: Take',
+      `    Token: ${bought}`,
+      "    Amount: The router's whole credit (OPEN_DELTA)",
+      '    Recipient: 0xfA6000390d9e70f0617e0f5A504D1885cdEfbCD5',
+    ]);
+  });
+
+  it('shows a real V4 swap the router pays in ETH', () => {
+    const lines = transaction(uniswapTxs.routerV2_1V4Native);
+    const settle = lines.indexOf('    Action 1: Settle');
+    expect(lines.slice(settle, settle + 7)).toEqual([
+      '    Action 1: Settle',
+      '    Token: ETH',
+      '    Amount: 0.043260146333511413 ETH',
+      '    Paid by: The router',
+      '  group',
+      '    Action 2: Swap Exact In Single',
+      '    Token in: ETH',
+    ]);
+    const take = lines.indexOf('    Action 5: Take');
+    expect(lines.slice(take, take + 4)).toEqual([
+      '    Action 5: Take',
+      `    Token: ${USDT} [USDT]`,
+      "    Amount: The router's whole credit (OPEN_DELTA)",
+      '    Recipient: The router (ADDRESS_THIS)',
     ]);
   });
 
@@ -3373,6 +3480,18 @@ describe('the Uniswap Universal Router', () => {
     );
   });
 
+  it('shows a V3 fee as a percentage, even the one V4 reserves for a dynamic fee', () => {
+    expect(router([swap({ fees: [0x800000] })])).toContain(
+      '  Pool fee: 838.8608%',
+    );
+  });
+
+  it('names a single hop price in the singular', () => {
+    expect(router([swap({ minHopPrices: [7n] })])).toContain(
+      '  Minimum hop price: 7',
+    );
+  });
+
   it('shows the least ETH an unwrap pays out', () => {
     expect(
       router([
@@ -3504,5 +3623,439 @@ describe('the Uniswap Universal Router', () => {
     expect(tokenRows('V2_2_0')).toEqual(captioned);
     expect(tokenRows('V2_3_1')).toEqual(captioned);
     expect(tokenRows('V2_1_2')).toEqual([captioned[0], ...captioned.slice(2)]);
+  });
+
+  describe('V4 swap actions', () => {
+    const HOOKS = '0x0000000000000000000000000000000000000Ac0';
+    const pool = (overrides: Partial<V4Pool> = {}): V4Pool => ({
+      fee: 500,
+      tickSpacing: 10,
+      hooks: ZERO,
+      hookData: '0x',
+      ...overrides,
+    });
+    const v4Swap = (overrides: Partial<V4Swap> = {}): V4Swap => ({
+      kind: 'swap',
+      exactOut: false,
+      path: [USDC, WETH],
+      pools: [pool()],
+      amount: 25_000_000n,
+      limit: 10n ** 16n,
+      minHopPrices: [],
+      ...overrides,
+    });
+    const v4 = (details: V4ActionDetail[]): RouterCommandDetail => ({
+      kind: 'v4-swap',
+      actions: details.map((detail, index) => ({
+        index,
+        action: '0x00',
+        name: 'Action',
+        detail,
+      })),
+    });
+    // The rows under the command, from the block of its actions on.
+    const actions = (details: V4ActionDetail[], deployment?: Router) => {
+      const lines = router([v4(details)], deployment);
+      return lines.slice(lines.indexOf('-'));
+    };
+
+    it('shows a swap, its pool and the least it takes', () => {
+      expect(actions([v4Swap()])).toEqual([
+        '-',
+        '  group',
+        '    Action 1: Action',
+        `    Token in: ${USDC} [USDC]`,
+        '    Amount in: 25 USDC',
+        `    Token out: ${WETH} [WETH]`,
+        '    Minimum out: 0.01 WETH',
+        '    Pool fee: 0.05%',
+        '    Tick spacing: 10',
+        '    Hooks: None',
+      ]);
+      expect(actions([v4Swap({ exactOut: true, limit: 4_000_000n })])).toEqual(
+        expect.arrayContaining([
+          '    Maximum in: 4 USDC',
+          '    Amount out: 0.000000000025 WETH',
+        ]),
+      );
+    });
+
+    it('shows a dynamic fee, hooks per pool only where a pool has them, hook data and hop prices', () => {
+      expect(
+        actions([
+          v4Swap({
+            pools: [pool({ fee: 0x800000, hookData: '0xbeef' })],
+            minHopPrices: [7n],
+          }),
+        ]).slice(7),
+      ).toEqual([
+        '    Pool fee: Dynamic',
+        '    Tick spacing: 10',
+        '    Hooks: None',
+        '    Hook data: 0xbeef',
+        '    Minimum hop price: 7',
+      ]);
+      expect(
+        actions([
+          v4Swap({
+            path: [USDC, WETH, ZERO],
+            pools: [pool(), pool({ fee: 3000, tickSpacing: 60, hooks: HOOKS })],
+            minHopPrices: [5n, 6n],
+          }),
+        ]).slice(4),
+      ).toEqual([
+        '    Amount in: 25 USDC',
+        '    Token out: ETH',
+        '    Minimum out: 0.01 ETH',
+        `    Via: ${WETH} [WETH]`,
+        '    Pool fees: 0.05%, 0.3%',
+        '    Tick spacings: 10, 60',
+        '    Pool 1 hooks: None',
+        `    Pool 2 hooks: ${HOOKS}`,
+        '    Minimum hop prices: 5, 6',
+      ]);
+      expect(
+        actions([
+          v4Swap({
+            path: [USDC, WETH, ZERO],
+            pools: [pool(), pool({ fee: 3000, tickSpacing: 60 })],
+          }),
+        ]).slice(8),
+      ).toEqual([
+        '    Pool fees: 0.05%, 0.3%',
+        '    Tick spacings: 10, 60',
+        '    Hooks: None',
+      ]);
+    });
+
+    it("names OPEN_DELTA and the router's balance where an amount takes them", () => {
+      expect(
+        actions([
+          v4Swap({ amount: 0n }),
+          v4Swap({ exactOut: true, amount: 0n }),
+          { kind: 'settle', currency: USDC, amount: 0n, payerIsUser: true },
+          {
+            kind: 'settle',
+            currency: USDC,
+            amount: CONTRACT_BALANCE,
+            payerIsUser: false,
+          },
+          {
+            kind: 'settle',
+            currency: USDC,
+            amount: CONTRACT_BALANCE,
+            payerIsUser: true,
+          },
+          {
+            kind: 'settle',
+            currency: ZERO,
+            amount: CONTRACT_BALANCE,
+            payerIsUser: true,
+          },
+          {
+            kind: 'take',
+            currency: USDC,
+            recipient: FEE_COLLECTOR,
+            amount: 0n,
+          },
+          {
+            kind: 'take',
+            currency: USDC,
+            recipient: FEE_COLLECTOR,
+            amount: CONTRACT_BALANCE,
+          },
+        ]).filter(line => /(Amount|Paid by|!)/.test(line)),
+      ).toEqual([
+        "    Amount in: The router's whole credit (OPEN_DELTA)",
+        "    Amount out: The router's whole debt (OPEN_DELTA)",
+        "    Amount: The router's whole debt (OPEN_DELTA)",
+        '    Paid by: The caller, through Permit2',
+        "    Amount: The router's whole balance",
+        '    Paid by: The router',
+        "    Amount: Equal to the router's balance",
+        `      ! ${CALLER_PAYS_ROUTER_BALANCE_WARNING}`,
+        '    Paid by: The caller, through Permit2',
+        "    Amount: The router's whole balance",
+        '    Paid by: The router',
+        "    Amount: The router's whole credit (OPEN_DELTA)",
+        // TAKE reads no CONTRACT_BALANCE.
+        '    Amount: 57896044618658097711785492504343953926634992332820282019728792003956564.819968 USDC',
+      ]);
+    });
+
+    it('names the caller and SwapProxy as payer and recipient, the router as payer of ETH, and warns through SwapProxy', () => {
+      const details: V4ActionDetail[] = [
+        { kind: 'settle-all', currency: USDC, maxAmount: 5_000_000n },
+        { kind: 'take', currency: WETH, recipient: MSG_SENDER, amount: 5n },
+        { kind: 'take-all', currency: WETH, minAmount: 10n ** 16n },
+        { kind: 'settle-all', currency: ZERO, maxAmount: 10n ** 18n },
+      ];
+      const rows = (lines: string[]) =>
+        lines.filter(line =>
+          /(Maximum|Minimum|Paid by|Recipient|!)/.test(line),
+        );
+      expect(rows(actions(details))).toEqual([
+        '    Maximum: 5 USDC',
+        '    Paid by: The caller, through Permit2',
+        '    Recipient: The caller (MSG_SENDER)',
+        '    Minimum: 0.01 WETH',
+        '    Recipient: The caller (MSG_SENDER)',
+        '    Maximum: 1 ETH',
+        '    Paid by: The router',
+      ]);
+      const proxied = throughProxy([v4(details)]);
+      expect(rows(proxied.slice(proxied.indexOf('-')))).toEqual([
+        '    Maximum: 5 USDC',
+        '    Paid by: SwapProxy, through Permit2',
+        '    Recipient: SwapProxy (MSG_SENDER)',
+        `      ! ${SWAP_PROXY_MSG_SENDER_WARNING}`,
+        '    Minimum: 0.01 WETH',
+        '    Recipient: SwapProxy (MSG_SENDER)',
+        `      ! ${SWAP_PROXY_MSG_SENDER_WARNING}`,
+        '    Maximum: 1 ETH',
+        '    Paid by: The router',
+      ]);
+    });
+
+    it("takes a portion of the router's credit, and warns over 100%", () => {
+      expect(
+        actions([
+          {
+            kind: 'take-portion',
+            currency: ZERO,
+            recipient: FEE_COLLECTOR,
+            bips: 25n,
+          },
+          {
+            kind: 'take-portion',
+            currency: USDC,
+            recipient: ADDRESS_THIS,
+            bips: 10_001n,
+          },
+        ]),
+      ).toEqual([
+        '-',
+        '  group',
+        '    Action 1: Action',
+        '    Token: ETH',
+        "    Portion: 0.25% of the router's credit",
+        `    Recipient: ${FEE_COLLECTOR}`,
+        '  group',
+        '    Action 2: Action',
+        `    Token: ${USDC} [USDC]`,
+        "    Portion: 100.01% of the router's credit",
+        `      ! ${REJECTED_PORTION_WARNING}`,
+        '    Recipient: The router (ADDRESS_THIS)',
+      ]);
+    });
+
+    it('shows the amounts a Resolve command sets on 2.3.1 only', () => {
+      const details: V4ActionDetail[] = [
+        v4Swap({ amount: USE_RESOLVED_AMOUNT }),
+        v4Swap({ exactOut: true, amount: USE_RESOLVED_AMOUNT }),
+        {
+          kind: 'settle',
+          currency: USDC,
+          amount: USE_RESOLVED_AMOUNT,
+          payerIsUser: false,
+        },
+        {
+          kind: 'take',
+          currency: USDC,
+          recipient: FEE_COLLECTOR,
+          amount: USE_RESOLVED_AMOUNT,
+        },
+        {
+          kind: 'settle-all',
+          currency: USDC,
+          maxAmount: USE_RESOLVED_AMOUNT,
+        },
+      ];
+      const resolved = actions(details, 'V2_3_1');
+      expect(
+        resolved.filter(line => line.endsWith(`: ${RESOLVED_AMOUNT}`)),
+      ).toEqual([
+        `    Amount in: ${RESOLVED_AMOUNT}`,
+        `    Amount out: ${RESOLVED_AMOUNT}`,
+        `    Amount: ${RESOLVED_AMOUNT}`,
+        `    Amount: ${RESOLVED_AMOUNT}`,
+      ]);
+      expect(
+        resolved.filter(line => line === `      ! ${RESOLVED_AMOUNT_WARNING}`),
+      ).toHaveLength(4);
+      // Settle All reads its most as written.
+      expect(resolved).toContain(
+        '    Maximum: 340282366920938463463374607431768.211455 USDC',
+      );
+      const written = actions(details, 'V2_1_2');
+      expect(written.some(line => line.includes(RESOLVED_AMOUNT))).toBe(false);
+    });
+
+    it('says a payment or a take of an unknown token on 2.2.0 and 2.3.1 may be in the token it wraps', () => {
+      const tokenRows = (kind: UniversalRouterKind) =>
+        actions(
+          [
+            {
+              kind: 'settle',
+              currency: UNKNOWN_TOKEN,
+              amount: 5n,
+              payerIsUser: true,
+            },
+            { kind: 'settle-all', currency: UNKNOWN_TOKEN, maxAmount: 5n },
+            { kind: 'settle', currency: USDC, amount: 5n, payerIsUser: true },
+            { kind: 'settle', currency: ZERO, amount: 5n, payerIsUser: true },
+            {
+              kind: 'take',
+              currency: UNKNOWN_TOKEN,
+              recipient: FEE_COLLECTOR,
+              amount: 5n,
+            },
+            { kind: 'take-all', currency: UNKNOWN_TOKEN, minAmount: 5n },
+            {
+              kind: 'take-portion',
+              currency: UNKNOWN_TOKEN,
+              recipient: FEE_COLLECTOR,
+              bips: 25n,
+            },
+            {
+              kind: 'take',
+              currency: USDC,
+              recipient: FEE_COLLECTOR,
+              amount: 5n,
+            },
+          ],
+          kind,
+        ).filter(
+          line => line.startsWith('    Token') || line.startsWith('      ('),
+        );
+      const captioned = [
+        `    Token: ${UNKNOWN_TOKEN}`,
+        `      (${ADAPTER_PAY_CAPTION})`,
+        `    Token: ${UNKNOWN_TOKEN}`,
+        `      (${ADAPTER_PAY_CAPTION})`,
+        `    Token: ${USDC} [USDC]`,
+        '    Token: ETH',
+        `    Token: ${UNKNOWN_TOKEN}`,
+        `      (${ADAPTER_TAKE_CAPTION})`,
+        `    Token: ${UNKNOWN_TOKEN}`,
+        `      (${ADAPTER_TAKE_CAPTION})`,
+        `    Token: ${UNKNOWN_TOKEN}`,
+        `      (${ADAPTER_TAKE_CAPTION})`,
+        `    Token: ${USDC} [USDC]`,
+      ];
+      expect(tokenRows('V2_2_0')).toEqual(captioned);
+      expect(tokenRows('V2_3_1')).toEqual(captioned);
+      expect(tokenRows('V2_1_2')).toEqual(
+        captioned.filter(line => !line.startsWith('      (')),
+      );
+    });
+
+    const v4SwapCall = (input: `0x${string}`) =>
+      encodeFunctionData({
+        abi: parseAbi([
+          'function execute(bytes commands, bytes[] inputs, uint256 deadline)',
+        ]),
+        args: ['0x10', [input], 1800000000n],
+      });
+    const v4Input = (bytes: `0x${string}`, params: `0x${string}`[]) =>
+      encodeAbiParameters(parseAbiParameters('bytes actions, bytes[] params'), [
+        bytes,
+        params,
+      ]);
+    const settleParams = encodeAbiParameters(
+      parseAbiParameters('address, uint256, bool'),
+      [USDC, 5n, true],
+    );
+
+    it('shows an action the router rejects, or one it cannot read, as written', () => {
+      const short = `0x${settleParams.slice(2, 130)}` as const;
+      const dirty = `0x${settleParams.slice(2, 130)}${'2'.padStart(
+        64,
+        '0',
+      )}` as const;
+      const pathSwap = (minHopPrices: bigint[]) =>
+        encodeAbiParameters(
+          parseAbiParameters(
+            '(address, (address, uint24, int24, address, bytes)[], uint256[], uint128, uint128)',
+          ),
+          [[USDC, [], minHopPrices, 5n, 0n]],
+        );
+      const emptyPath = pathSwap([]);
+      const hopPriceMismatch = pathSwap([7n]);
+      const lines = transaction({
+        to: ROUTER,
+        input: v4SwapCall(
+          v4Input('0x0d0b0b0709', [
+            settleParams,
+            short,
+            dirty,
+            emptyPath,
+            hopPriceMismatch,
+          ]),
+        ),
+      });
+      expect(lines.slice(lines.indexOf('-'))).toEqual([
+        '-',
+        '  group',
+        '    Action 1: Invalid action 0x0d',
+        `      ! ${REJECTED_ACTION_WARNING}`,
+        `    Input: ${settleParams}`,
+        '  group',
+        '    Action 2: Settle',
+        `    Input: ${short}`,
+        `      ! ${MISENCODED_INPUT_WARNING.layout}`,
+        '  group',
+        '    Action 3: Settle',
+        `    Input: ${dirty}`,
+        `      ! ${MISENCODED_INPUT_WARNING.value}`,
+        '  group',
+        '    Action 4: Swap Exact In',
+        '    Decode: The path names no pool',
+        `    Input: ${emptyPath}`,
+        '  group',
+        '    Action 5: Swap Exact Out',
+        `      ! ${REJECTED_ACTION_WARNING}`,
+        `    Input: ${hopPriceMismatch}`,
+      ]);
+    });
+
+    it('shows a V4 swap input the router rejects, or one decodeArgs refuses, as written', () => {
+      const input = v4Input('0x0b', [settleParams]);
+      const command = (swapInput: `0x${string}`) => {
+        const lines = transaction({ to: ROUTER, input: v4SwapCall(swapInput) });
+        return lines.slice(lines.indexOf('  Command 1: V4 Swap'));
+      };
+      expect(command(v4Input('0x0b0e', [settleParams]))).toEqual([
+        '  Command 1: V4 Swap',
+        `  Input: ${v4Input('0x0b0e', [settleParams])}`,
+        `    ! ${REJECTED_INPUT_WARNING}`,
+      ]);
+      // decodeArgs reads past a gap, the router does not.
+      const late = `0x${'60'.padStart(64, '0')}${'a0'.padStart(
+        64,
+        '0',
+      )}${'0'.repeat(64)}${input.slice(130)}` as const;
+      expect(command(late)).toEqual([
+        '  Command 1: V4 Swap',
+        `  Input: ${late}`,
+        `    ! ${REJECTED_INPUT_WARNING}`,
+      ]);
+      const dirtyLength = `0x${input.slice(2, 130)}${'ff'.repeat(
+        4,
+      )}${input.slice(138)}` as const;
+      expect(command(dirtyLength)).toEqual([
+        '  Command 1: V4 Swap',
+        `  Input: ${dirtyLength}`,
+        `    ! ${MISENCODED_INPUT_WARNING.layout}`,
+      ]);
+    });
+
+    it('says a V4 swap with no actions has none', () => {
+      expect(router([v4([])]).slice(2)).toEqual([
+        'group',
+        '  Command 1: Command',
+        '  Actions: None',
+      ]);
+    });
   });
 });

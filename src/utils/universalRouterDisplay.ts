@@ -2,11 +2,14 @@ import { formatUnits } from 'viem';
 
 import { MISENCODED_INPUT_WARNING } from '@/constants/abiLayout';
 import {
+  ADAPTER_PAY_CAPTION,
   ADAPTER_SWEEP_CAPTION,
+  ADAPTER_TAKE_CAPTION,
   ADDRESS_THIS_FROM_1_2_CAPTION,
   CALLER_PAYS_ROUTER_BALANCE_WARNING,
   MSG_SENDER_FROM_1_2_CAPTION,
   REJECTED_AMOUNT_WARNING,
+  REJECTED_INPUT_WARNING,
   REJECTED_PORTION_WARNING,
   RESOLVED_AMOUNT,
   RESOLVED_AMOUNT_WARNING,
@@ -43,10 +46,19 @@ import {
   type RouterDeployment,
   type RouterRules,
 } from '@/utils/universalRouter';
+import {
+  DYNAMIC_FEE_FLAG,
+  OPEN_DELTA,
+  type V4ActionDetail,
+  type V4Pool,
+  type V4Swap,
+} from '@/utils/v4Actions';
 
 const ROUTER_BALANCE = "The router's whole balance";
+const ROUTER_CREDIT = "The router's whole credit (OPEN_DELTA)";
+const ROUTER_DEBT = "The router's whole debt (OPEN_DELTA)";
 
-// Percent decimals of a V3 fee in millionths, a portion in bips and one in 1e18ths.
+// Percent decimals of a pool fee in millionths, a portion in bips and one in 1e18ths.
 const FEE_PERCENT_DECIMALS = 4;
 const BIPS_PERCENT_DECIMALS = 2;
 const FULL_PRECISION_PERCENT_DECIMALS = 16;
@@ -90,6 +102,30 @@ function recipientRow(
 const percent = (value: bigint, decimals: number) =>
   `${formatUnits(value, decimals)}%`;
 
+const listRow = (label: string, values: string[]): DisplayRow =>
+  textRow(values.length > 1 ? `${label}s` : label, values.join(', '));
+
+const hopPriceRows = (prices: bigint[]): DisplayRow[] =>
+  prices.length ? [listRow('Minimum hop price', prices.map(String))] : [];
+
+const paidByRow = (byCaller: boolean, viaProxy: boolean): DisplayRow =>
+  textRow(
+    'Paid by',
+    byCaller
+      ? `${viaProxy ? 'SwapProxy' : 'The caller'}, through Permit2`
+      : 'The router',
+  );
+
+const routerBalanceRow = (label: string, callerPays: boolean): DisplayRow =>
+  callerPays
+    ? {
+        ...textRow(label, "Equal to the router's balance"),
+        warnings: [CALLER_PAYS_ROUTER_BALANCE_WARNING],
+      }
+    : textRow(label, ROUTER_BALANCE);
+
+const feeText = (fee: number) => percent(BigInt(fee), FEE_PERCENT_DECIMALS);
+
 type RouterPlace = {
   chainId: number | undefined;
   rules: RouterRules;
@@ -125,17 +161,13 @@ function soldAmountRow(swap: RouterSwap, place: RouterPlace): DisplayRow {
   const resolved = resolvedRow('Amount in', swap.amount, place.rules);
   if (resolved) return resolved;
   if (swap.amount === CONTRACT_BALANCE) {
-    if (!swap.payerIsUser) return textRow('Amount in', ROUTER_BALANCE);
     // A V2 swap passes the sentinel to Permit2 as written, and Permit2 takes 160 bits at most.
-    return swap.pool === 'V3'
+    return swap.pool === 'V2' && swap.payerIsUser
       ? {
-          ...textRow('Amount in', "Equal to the router's balance"),
-          warnings: [CALLER_PAYS_ROUTER_BALANCE_WARNING],
-        }
-      : {
           ...amountRow('Amount in', swap.amount, sold, place.chainId),
           warnings: [REJECTED_AMOUNT_WARNING],
-        };
+        }
+      : routerBalanceRow('Amount in', swap.payerIsUser);
   }
   return swap.pool === 'V2' && swap.amount === 0n
     ? textRow('Amount in', 'Already sent to the pool')
@@ -161,63 +193,174 @@ function swapRows(swap: RouterSwap, place: RouterPlace): DisplayRow[] {
     tokenRow('Token out', swap.path[swap.path.length - 1], chainId),
     boughtAmountRow(swap, place),
     ...swap.path.slice(1, -1).map(address => tokenRow('Via', address, chainId)),
-    ...(swap.fees.length
-      ? [
-          textRow(
-            swap.fees.length > 1 ? 'Pool fees' : 'Pool fee',
-            swap.fees
-              .map(fee => percent(BigInt(fee), FEE_PERCENT_DECIMALS))
-              .join(', '),
-          ),
-        ]
-      : []),
+    ...(swap.fees.length ? [listRow('Pool fee', swap.fees.map(feeText))] : []),
     recipientRow('Recipient', swap.recipient, viaProxy),
-    textRow(
-      'Paid by',
-      swap.payerIsUser
-        ? `${viaProxy ? 'SwapProxy' : 'The caller'}, through Permit2`
-        : 'The router',
-    ),
-    ...(swap.minHopPrices.length
-      ? [textRow('Minimum hop prices', swap.minHopPrices.join(', '))]
-      : []),
+    paidByRow(swap.payerIsUser, viaProxy),
+    ...hopPriceRows(swap.minHopPrices),
   ];
 }
 
-function sweptTokenRow(token: string, place: RouterPlace): DisplayRow {
+function adapterTokenRow(
+  token: string,
+  caption: string,
+  place: RouterPlace,
+): DisplayRow {
   const row = tokenRow('Token', token, place.chainId, true);
   const mayBeAdapter = row.addToken !== undefined || row.token?.custom;
-  if (!place.rules.sweepsAdapterUnderlying || !mayBeAdapter) return row;
+  if (!place.rules.permissionsAdapters || !mayBeAdapter) return row;
   return {
     ...row,
-    caption: row.caption
-      ? `${row.caption}. ${ADAPTER_SWEEP_CAPTION}`
-      : ADAPTER_SWEEP_CAPTION,
+    caption: row.caption ? `${row.caption}. ${caption}` : caption,
   };
 }
 
 function portionRow(
   detail: Extract<
-    RouterCommandDetail,
-    { kind: 'pay-portion' | 'pay-portion-full-precision' }
+    RouterCommandDetail | V4ActionDetail,
+    { kind: 'pay-portion' | 'pay-portion-full-precision' | 'take-portion' }
   >,
   rules: RouterRules,
 ): DisplayRow {
   const [portion, rejected] =
-    detail.kind === 'pay-portion'
+    detail.kind === 'pay-portion-full-precision'
       ? [
-          percent(detail.bips, BIPS_PERCENT_DECIMALS),
-          detail.bips > MAX_BIPS ||
-            (rules.rejectsZeroBips && detail.bips === 0n),
-        ]
-      : [
           percent(detail.portion, FULL_PRECISION_PERCENT_DECIMALS),
           detail.portion > MAX_FULL_PRECISION_PORTION,
+        ]
+      : [
+          percent(detail.bips, BIPS_PERCENT_DECIMALS),
+          detail.bips > MAX_BIPS ||
+            (detail.kind === 'pay-portion' &&
+              rules.rejectsZeroBips &&
+              detail.bips === 0n),
         ];
+  const of = detail.kind === 'take-portion' ? 'credit' : 'balance';
   return {
-    ...textRow('Portion', `${portion} of the router's balance`),
+    ...textRow('Portion', `${portion} of the router's ${of}`),
     warnings: rejected ? [REJECTED_PORTION_WARNING] : [],
   };
+}
+
+function deltaAmountRow(
+  label: string,
+  amount: bigint,
+  currency: string,
+  openDelta: string,
+  place: RouterPlace,
+): DisplayRow {
+  return (
+    resolvedRow(label, amount, place.rules) ??
+    (amount === OPEN_DELTA
+      ? textRow(label, openDelta)
+      : amountRow(label, amount, currency, place.chainId, true))
+  );
+}
+
+function hookRows(pools: V4Pool[]): DisplayRow[] {
+  if (
+    pools.every(pool => isZeroAddress(pool.hooks) && pool.hookData === '0x')
+  ) {
+    return [textRow('Hooks', 'None')];
+  }
+  return pools.flatMap(({ hooks, hookData }, i) => {
+    const label = (name: string) =>
+      pools.length > 1 ? `Pool ${i + 1} ${name.toLowerCase()}` : name;
+    return [
+      isZeroAddress(hooks)
+        ? textRow(label('Hooks'), 'None')
+        : addressRow(label('Hooks'), hooks),
+      ...(hookData === '0x' ? [] : [textRow(label('Hook data'), hookData)]),
+    ];
+  });
+}
+
+function v4SwapRows(swap: V4Swap, place: RouterPlace): DisplayRow[] {
+  const { chainId } = place;
+  const sold = swap.path[0];
+  const bought = swap.path[swap.path.length - 1];
+  return [
+    tokenRow('Token in', sold, chainId, true),
+    swap.exactOut
+      ? amountRow('Maximum in', swap.limit, sold, chainId, true)
+      : deltaAmountRow('Amount in', swap.amount, sold, ROUTER_CREDIT, place),
+    tokenRow('Token out', bought, chainId, true),
+    swap.exactOut
+      ? deltaAmountRow('Amount out', swap.amount, bought, ROUTER_DEBT, place)
+      : amountRow('Minimum out', swap.limit, bought, chainId, true),
+    ...swap.path
+      .slice(1, -1)
+      .map(address => tokenRow('Via', address, chainId, true)),
+    listRow(
+      'Pool fee',
+      swap.pools.map(({ fee }) =>
+        fee === DYNAMIC_FEE_FLAG ? 'Dynamic' : feeText(fee),
+      ),
+    ),
+    listRow(
+      'Tick spacing',
+      swap.pools.map(pool => String(pool.tickSpacing)),
+    ),
+    ...hookRows(swap.pools),
+    ...hopPriceRows(swap.minHopPrices),
+  ];
+}
+
+function v4ActionRows(
+  detail: V4ActionDetail,
+  place: RouterPlace,
+): DisplayRow[] {
+  const { chainId, rules, viaProxy } = place;
+  if (detail.kind === 'swap') return v4SwapRows(detail, place);
+  // The router pays the native currency from its own ETH, whoever the payer is.
+  const native = isZeroAddress(detail.currency);
+  switch (detail.kind) {
+    case 'settle': {
+      const callerPays = detail.payerIsUser && !native;
+      return [
+        adapterTokenRow(detail.currency, ADAPTER_PAY_CAPTION, place),
+        detail.amount === CONTRACT_BALANCE
+          ? routerBalanceRow('Amount', callerPays)
+          : deltaAmountRow(
+              'Amount',
+              detail.amount,
+              detail.currency,
+              ROUTER_DEBT,
+              place,
+            ),
+        paidByRow(callerPays, viaProxy),
+      ];
+    }
+    case 'settle-all':
+      return [
+        adapterTokenRow(detail.currency, ADAPTER_PAY_CAPTION, place),
+        amountRow('Maximum', detail.maxAmount, detail.currency, chainId, true),
+        paidByRow(!native, viaProxy),
+      ];
+    case 'take':
+      return [
+        adapterTokenRow(detail.currency, ADAPTER_TAKE_CAPTION, place),
+        deltaAmountRow(
+          'Amount',
+          detail.amount,
+          detail.currency,
+          ROUTER_CREDIT,
+          place,
+        ),
+        recipientRow('Recipient', detail.recipient, viaProxy),
+      ];
+    case 'take-all':
+      return [
+        adapterTokenRow(detail.currency, ADAPTER_TAKE_CAPTION, place),
+        amountRow('Minimum', detail.minAmount, detail.currency, chainId, true),
+        recipientRow('Recipient', MSG_SENDER, viaProxy),
+      ];
+    case 'take-portion':
+      return [
+        adapterTokenRow(detail.currency, ADAPTER_TAKE_CAPTION, place),
+        portionRow(detail, rules),
+        recipientRow('Recipient', detail.recipient, viaProxy),
+      ];
+  }
 }
 
 function commandRows(
@@ -239,7 +382,7 @@ function commandRows(
       ];
     case 'sweep':
       return [
-        sweptTokenRow(detail.token, place),
+        adapterTokenRow(detail.token, ADAPTER_SWEEP_CAPTION, place),
         amountRow('Minimum', detail.amountMin, detail.token, chainId, true),
         recipient(detail.recipient),
       ];
@@ -289,12 +432,14 @@ function commandRows(
         tokenRow('Token', detail.token, chainId),
         amountRow('Minimum balance', detail.minBalance, detail.token, chainId),
       ];
+    case 'v4-swap':
+      return detail.actions.length ? [] : [textRow('Actions', 'None')];
   }
 }
 
 type Step = Pick<
   UniversalRouterCommand,
-  'warning' | 'error' | 'rawInput' | 'misencoded'
+  'warning' | 'error' | 'rawInput' | 'misencoded' | 'inputRejected'
 >;
 
 const stepGroup = (
@@ -317,6 +462,8 @@ const stepGroup = (
             ...textRow('Input', step.rawInput),
             warnings: step.misencoded
               ? [MISENCODED_INPUT_WARNING[step.misencoded]]
+              : step.inputRejected
+              ? [REJECTED_INPUT_WARNING]
               : [],
           },
         ]
@@ -324,17 +471,32 @@ const stepGroup = (
   ],
 });
 
-const commandNodes = (
+function commandNodes(
   command: UniversalRouterCommand,
   place: RouterPlace,
-): DisplayNode[] => [
-  stepGroup(
+): DisplayNode[] {
+  const { detail } = command;
+  const group = stepGroup(
     `Command ${command.index + 1}`,
     `${command.name}${command.allowRevert ? ' (allow revert)' : ''}`,
     command,
-    command.detail ? commandRows(command.detail, place) : [],
-  ),
-];
+    detail ? commandRows(detail, place) : [],
+  );
+  if (detail?.kind !== 'v4-swap' || !detail.actions.length) return [group];
+  // A block keeps the actions apart from the commands after them.
+  const actions: DisplayNode = {
+    kind: 'item',
+    nodes: detail.actions.map(action =>
+      stepGroup(
+        `Action ${action.index + 1}`,
+        action.name,
+        action,
+        action.detail ? v4ActionRows(action.detail, place) : [],
+      ),
+    ),
+  };
+  return [group, actions];
+}
 
 type RouterStatus = RouterDeployment['status'];
 

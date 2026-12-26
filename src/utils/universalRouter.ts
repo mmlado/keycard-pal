@@ -529,19 +529,21 @@ export function routerByte(
 }
 
 export type RouterRules = {
-  /** Swaps take a sixth parameter, the least price of each hop. */
+  /** Swaps carry the least price of each hop: a sixth V2 or V3 parameter, a field of each V4 swap. */
   hopPrices: boolean;
   /** PERMIT2_TRANSFER_FROM reads MSG_SENDER and ADDRESS_THIS as the caller and the router. */
   permit2RecipientMapped: boolean;
   /** BALANCE_CHECK_ERC20 reads its owner the same way. */
   balanceOwnerMapped: boolean;
   resolvedAmounts: boolean;
-  /** SWEEP of a verified permissions adapter sends the token it wraps. */
-  sweepsAdapterUnderlying: boolean;
+  /** A verified permissions adapter is swept, paid and taken in the token it wraps. */
+  permissionsAdapters: boolean;
   /** SWEEP reads its minimum as a uint256; 1.2 to 2.2 read a uint160. */
   sweepMinimumUint256: boolean;
   /** PAY_PORTION rejects 0 bips; 2.0 on pay nothing for it. */
   rejectsZeroBips: boolean;
+  /** Every V4 swap with an empty path reverts; before 2.3.1 only an exact input one with a minimum. */
+  rejectsEmptyPath: boolean;
 };
 
 const V1_RULES: RouterRules = {
@@ -549,9 +551,10 @@ const V1_RULES: RouterRules = {
   permit2RecipientMapped: false,
   balanceOwnerMapped: false,
   resolvedAmounts: false,
-  sweepsAdapterUnderlying: false,
+  permissionsAdapters: false,
   sweepMinimumUint256: true,
   rejectsZeroBips: true,
+  rejectsEmptyPath: false,
 };
 
 const V1_2_RULES: RouterRules = {
@@ -569,15 +572,16 @@ const RULES: Readonly<Record<Family, RouterRules>> = {
   v1_2: V1_2_RULES,
   v2: V2_RULES,
   v2_1: V2_1_RULES,
-  v2_2: { ...V2_1_RULES, sweepsAdapterUnderlying: true },
+  v2_2: { ...V2_1_RULES, permissionsAdapters: true },
   v2_3: {
     hopPrices: true,
     permit2RecipientMapped: true,
     balanceOwnerMapped: true,
     resolvedAmounts: true,
-    sweepsAdapterUnderlying: true,
+    permissionsAdapters: true,
     sweepMinimumUint256: true,
     rejectsZeroBips: false,
+    rejectsEmptyPath: true,
   },
 };
 
