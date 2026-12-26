@@ -1,4 +1,5 @@
 import { CUSTOM_TOKEN_CAPTION } from '../src/constants/customTokens';
+import { ADAPTER_SWEEP_CAPTION } from '../src/constants/uniswap';
 
 import { setCustomTokens } from '../src/utils/customTokens';
 import { displayDecodedCall } from '../src/utils/decodedCallDisplay';
@@ -11,9 +12,12 @@ import {
   buildArgsPathResolver,
 } from '../src/utils/eip7730/paths';
 import type { Eip7730Field } from '../src/utils/eip7730/zip';
+import type { RouterCommandDetail } from '../src/utils/txParser';
+import type { UniversalRouterKind } from '../src/utils/universalRouter';
 
 const RECIPIENT = '0xD3CDa913deb6F4967B2eF3Aa68F5a843da74c4Ef';
 const USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const WETH = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
 const TOKEN = '0x000000000000000000000000000000000000dEaD';
 const CUSTOM = {
   chainId: 1,
@@ -85,6 +89,99 @@ describe("the app's own ERC-20 sections", () => {
     expect(token).toMatchObject({ warnings: [] });
     expect(token).not.toHaveProperty('caption');
     expect(byLabel(nodes, 'Token contract')).not.toHaveProperty('addToken');
+  });
+});
+
+describe('a Universal Router command', () => {
+  const pull: RouterCommandDetail = {
+    kind: 'permit2-transfer',
+    token: TOKEN.toLowerCase(),
+    recipient: RECIPIENT,
+    amount: 1_500_000n,
+  };
+  const swap: RouterCommandDetail = {
+    kind: 'swap',
+    pool: 'V3',
+    exactOut: false,
+    recipient: RECIPIENT,
+    amount: 10n ** 18n,
+    limit: 1_000_000n,
+    path: [WETH, TOKEN.toLowerCase(), USDC],
+    fees: [500, 500],
+    payerIsUser: false,
+    minHopPrices: [],
+  };
+
+  const rows = (
+    detail: RouterCommandDetail,
+    kind: UniversalRouterKind = 'V2_1_2',
+  ) => {
+    const group = displayDecodedCall(
+      {
+        kind: 'universal-router-execute',
+        deployment: { status: 'listed', kind },
+        commands: [
+          {
+            index: 0,
+            command: '0x00',
+            name: 'Command',
+            allowRevert: false,
+            detail,
+          },
+        ],
+      },
+      '0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85',
+      1,
+    ).find(node => node.kind === 'group');
+    return group?.kind === 'group' ? group.rows : [];
+  };
+
+  it('offers to add an unknown token, on every row that names it', () => {
+    expect(byLabel(rows(pull), 'Token')).toMatchObject({
+      value: TOKEN,
+      addToken: { chainId: 1, address: TOKEN },
+    });
+    expect(byLabel(rows(pull), 'Amount (raw units)')).toMatchObject({
+      value: '1500000',
+    });
+    expect(byLabel(rows(swap), 'Via')).toMatchObject({
+      value: TOKEN,
+      addToken: { chainId: 1, address: TOKEN },
+    });
+  });
+
+  it('captions a custom token, gives its amount and makes no offer', () => {
+    setCustomTokens([CUSTOM]);
+    for (const row of [
+      byLabel(rows(pull), 'Token'),
+      byLabel(rows(swap), 'Via'),
+    ]) {
+      expect(row).toMatchObject({
+        token: { symbol: 'FOO', custom: true },
+        caption: CUSTOM_TOKEN_CAPTION,
+      });
+      expect(row).not.toHaveProperty('addToken');
+    }
+    expect(byLabel(rows(pull), 'Amount')).toMatchObject({ value: '1.5 FOO' });
+  });
+
+  it('keeps the adapter caption on a custom token that 2.2.0 and 2.3.1 sweep', () => {
+    setCustomTokens([CUSTOM]);
+    const sweep: RouterCommandDetail = {
+      kind: 'sweep',
+      token: TOKEN.toLowerCase(),
+      recipient: RECIPIENT,
+      amountMin: 0n,
+    };
+    for (const kind of ['V2_2_0', 'V2_3_1'] as const) {
+      expect(byLabel(rows(sweep, kind), 'Token')).toMatchObject({
+        token: { symbol: 'FOO', custom: true },
+        caption: `${CUSTOM_TOKEN_CAPTION}. ${ADAPTER_SWEEP_CAPTION}`,
+      });
+    }
+    expect(byLabel(rows(sweep), 'Token')).toMatchObject({
+      caption: CUSTOM_TOKEN_CAPTION,
+    });
   });
 });
 

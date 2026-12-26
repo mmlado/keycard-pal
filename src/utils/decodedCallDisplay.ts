@@ -1,4 +1,3 @@
-import { MISENCODED_INPUT_WARNING } from '@/constants/abiLayout';
 import { UNLIMITED_APPROVAL_WARNING } from '@/constants/approval';
 import {
   DELEGATE_CALL_WARNING,
@@ -8,54 +7,35 @@ import {
 } from '@/constants/safe';
 
 import { MAX_CALL_DEPTH } from '@/utils/callDescription';
-import { getNativeCurrencySymbol } from '@/utils/chainMetadata';
 import { customTokenRemarks } from '@/utils/customTokenChecks';
+import {
+  addressRow,
+  amountText,
+  argRow,
+  isZeroAddress,
+  nativeValue,
+  textRow,
+  tokenAmountRow,
+} from '@/utils/displayRows';
 import type {
   CallPlace,
   DisplayNode,
   DisplayRow,
 } from '@/utils/eip7730/display';
 import { checksumEthAddress } from '@/utils/ethereumAddress';
-import {
-  formatTokenAmount,
-  lookupToken,
-  type TokenMetadata,
-} from '@/utils/tokenMetadata';
+import { lookupToken, type TokenMetadata } from '@/utils/tokenMetadata';
 import {
   decodeCalldata,
-  weiToNative,
   type DecodedCall,
-  type DecodedCallArg,
   type MultiSendCall,
   type SafeOperation,
 } from '@/utils/txParser';
+import {
+  displaySwapProxy,
+  displayUniversalRouter,
+} from '@/utils/universalRouterDisplay';
 
 const UINT256_MAX = 2n ** 256n - 1n;
-
-const textRow = (label: string, value: string): DisplayRow => ({
-  kind: 'text',
-  label,
-  value,
-  warnings: [],
-});
-
-const addressRow = (label: string, value: string): DisplayRow => ({
-  kind: 'address',
-  label,
-  value,
-  ens: true,
-  warnings: [],
-});
-
-function argRow(arg: DecodedCallArg): DisplayRow {
-  const label = `${arg.name} (${arg.type})`;
-  return arg.type === 'address'
-    ? addressRow(label, arg.value)
-    : textRow(label, arg.value);
-}
-
-const amountText = (amount: bigint, token: TokenMetadata | null) =>
-  token ? formatTokenAmount(amount, token) : amount.toString();
 
 export function tokenContractRows(
   token: TokenMetadata | null,
@@ -116,12 +96,6 @@ function operationRow(
       };
 }
 
-const nativeValue = (wei: bigint, chainId: number | undefined) =>
-  weiToNative(
-    wei,
-    chainId === undefined ? 'ETH' : getNativeCurrencySymbol(chainId),
-  );
-
 function multiSendItem(
   sub: MultiSendCall,
   index: number,
@@ -139,7 +113,7 @@ function multiSendItem(
       ...(isCall
         ? [textRow('Value', nativeValue(sub.value, place.chainId))]
         : []),
-      ...(zeroIsSafe && /^0x0{40}$/.test(sub.to)
+      ...(zeroIsSafe && isZeroAddress(sub.to)
         ? [{ kind: 'warning' as const, text: ZERO_ADDRESS_CALL_WARNING }]
         : []),
       {
@@ -239,10 +213,7 @@ export function displayDecodedCall(
         { kind: 'section', title: 'ERC-20 Transfer' },
         ...tokenContractRows(token, tokenContract, chainId),
         addressRow('Recipient', call.to),
-        textRow(
-          token ? 'Amount' : 'Amount (raw units)',
-          amountText(call.amount, token),
-        ),
+        tokenAmountRow('Amount', call.amount, token),
       ];
     }
     case 'erc20-transferFrom': {
@@ -252,10 +223,7 @@ export function displayDecodedCall(
         ...tokenContractRows(token, tokenContract, chainId),
         addressRow('From', call.from),
         addressRow('Recipient', call.to),
-        textRow(
-          token ? 'Amount' : 'Amount (raw units)',
-          amountText(call.amount, token),
-        ),
+        tokenAmountRow('Amount', call.amount, token),
       ];
     }
     case 'erc20-approve': {
@@ -293,36 +261,9 @@ export function displayDecodedCall(
           : []),
       ];
     case 'universal-router-execute':
-      return [
-        { kind: 'section', title: 'Uniswap Universal Router' },
-        ...(call.deadline ? [textRow('Deadline', call.deadline)] : []),
-        ...(call.error ? [{ kind: 'warning' as const, text: call.error }] : []),
-        ...call.commands.map(
-          (command): DisplayNode => ({
-            kind: 'group',
-            rows: [
-              textRow(
-                `Command ${command.index + 1}`,
-                `${command.name}${
-                  command.allowRevert ? ' (allow revert)' : ''
-                }`,
-              ),
-              ...command.args.map(argRow),
-              ...(command.error ? [textRow('Decode', command.error)] : []),
-              ...(command.rawInput
-                ? [
-                    {
-                      ...textRow('Input', command.rawInput),
-                      warnings: command.misencoded
-                        ? [MISENCODED_INPUT_WARNING[command.misencoded]]
-                        : [],
-                    },
-                  ]
-                : []),
-            ],
-          }),
-        ),
-      ];
+      return displayUniversalRouter(call, chainId);
+    case 'swap-proxy-execute':
+      return displaySwapProxy(call, tokenContract, chainId);
     case 'multi-send':
       return displayMultiSend(call, {
         chainId,
