@@ -2895,6 +2895,31 @@ describe('decodeCalldata on a Universal Router V4 swap', () => {
     ]);
   });
 
+  it('says it could not decode parameters decodeArgs leaves undecoded without a warning', () => {
+    const params = settle(USDC, 5n, true);
+    const actual = abiLayout.decodeArgs;
+    const layout = jest
+      .spyOn(abiLayout, 'decodeArgs')
+      .mockImplementation((types, data) =>
+        data === params
+          ? { values: null, misencoded: false }
+          : actual(types, data),
+      );
+    try {
+      expect(actionsOf('0x0b', [params])).toEqual([
+        {
+          index: 0,
+          action: '0x0b',
+          name: 'Settle',
+          rawInput: params,
+          error: 'Could not decode action input',
+        },
+      ]);
+    } finally {
+      layout.mockRestore();
+    }
+  });
+
   it('reads parameters that start after a gap, as the router does', () => {
     const late = `0x${hexWord(0x40)}${hexWord(0)}${single(true).slice(
       66,
@@ -3080,6 +3105,30 @@ describe('decodeCalldata on a Universal Router V4 swap', () => {
           rawInput: refused,
           misencoded: 'layout',
         });
+      }
+    });
+
+    it('says it could not decode an input decodeArgs leaves undecoded without a warning', () => {
+      const input = v4Input('0x0b', [params]);
+      const actual = abiLayout.decodeArgs;
+      const layout = jest
+        .spyOn(abiLayout, 'decodeArgs')
+        .mockImplementation((types, data) =>
+          data === input
+            ? { values: null, misencoded: false }
+            : actual(types, data),
+        );
+      try {
+        expect(v4Command(input)).toEqual({
+          index: 0,
+          command: '0x10',
+          name: 'V4 Swap',
+          allowRevert: false,
+          rawInput: input,
+          error: 'Could not decode command input',
+        });
+      } finally {
+        layout.mockRestore();
       }
     });
   });
