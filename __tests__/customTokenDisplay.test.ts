@@ -1,5 +1,9 @@
 import { CUSTOM_TOKEN_CAPTION } from '../src/constants/customTokens';
-import { ADAPTER_SWEEP_CAPTION } from '../src/constants/uniswap';
+import {
+  ADAPTER_PAY_CAPTION,
+  ADAPTER_SWEEP_CAPTION,
+  ADAPTER_TAKE_CAPTION,
+} from '../src/constants/uniswap';
 
 import { setCustomTokens } from '../src/utils/customTokens';
 import { displayDecodedCall } from '../src/utils/decodedCallDisplay';
@@ -182,6 +186,66 @@ describe('a Universal Router command', () => {
     expect(byLabel(rows(sweep), 'Token')).toMatchObject({
       caption: CUSTOM_TOKEN_CAPTION,
     });
+  });
+
+  it('adds the adapter caption to a custom token that 2.2.0 and 2.3.1 pay or take in a V4 swap', () => {
+    setCustomTokens([CUSTOM]);
+    const currency = TOKEN.toLowerCase();
+    const v4: RouterCommandDetail = {
+      kind: 'v4-swap',
+      actions: [
+        {
+          index: 0,
+          action: '0x0b',
+          name: 'Settle',
+          detail: { kind: 'settle', currency, amount: 5n, payerIsUser: true },
+        },
+        {
+          index: 1,
+          action: '0x0e',
+          name: 'Take',
+          detail: { kind: 'take', currency, recipient: RECIPIENT, amount: 5n },
+        },
+      ],
+    };
+    const tokens = (kind: UniversalRouterKind) =>
+      displayDecodedCall(
+        {
+          kind: 'universal-router-execute',
+          deployment: { status: 'listed', kind },
+          commands: [
+            {
+              index: 0,
+              command: '0x10',
+              name: 'V4 Swap',
+              allowRevert: false,
+              detail: v4,
+            },
+          ],
+        },
+        '0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85',
+        1,
+      )
+        .flatMap(node => (node.kind === 'item' ? node.nodes : []))
+        .map(node =>
+          node.kind === 'group' ? byLabel(node.rows, 'Token') : undefined,
+        );
+    for (const kind of ['V2_2_0', 'V2_3_1'] as const) {
+      expect(tokens(kind)).toMatchObject([
+        {
+          token: { symbol: 'FOO', custom: true },
+          caption: `${CUSTOM_TOKEN_CAPTION}. ${ADAPTER_PAY_CAPTION}`,
+        },
+        {
+          token: { symbol: 'FOO', custom: true },
+          caption: `${CUSTOM_TOKEN_CAPTION}. ${ADAPTER_TAKE_CAPTION}`,
+        },
+      ]);
+    }
+    expect(tokens('V2_1_2')).toMatchObject([
+      { caption: CUSTOM_TOKEN_CAPTION },
+      { caption: CUSTOM_TOKEN_CAPTION },
+    ]);
   });
 });
 

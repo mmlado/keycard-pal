@@ -165,10 +165,27 @@ describe('routerRules', () => {
       permit2RecipientMapped: true,
       balanceOwnerMapped: true,
       resolvedAmounts: true,
-      sweepsAdapterUnderlying: true,
+      permissionsAdapters: true,
       sweepMinimumUint256: true,
       rejectsZeroBips: false,
+      rejectsEmptyPath: true,
     });
+  });
+
+  it('rejects an empty V4 swap path on 2.3.1 only', () => {
+    for (const kind of [
+      'V1',
+      'V1_2_V2Support',
+      'V1_2_NoV2Support',
+      'V2',
+      'V2_NoV2V3Support',
+      'V2_1_1',
+      'V2_1_2',
+      'V2_2_0',
+    ] as const) {
+      expect(routerRules(kind).rejectsEmptyPath).toBe(false);
+    }
+    expect(routerRules('V2_3_1').rejectsEmptyPath).toBe(true);
   });
 
   it('reads a sweep minimum as a uint256 on 1.0 and 2.3.1 only', () => {
@@ -187,10 +204,20 @@ describe('routerRules', () => {
     }
   });
 
-  it('sweeps the token a permissions adapter wraps on 2.2.0 and 2.3.1 only', () => {
-    expect(routerRules('V2_1_2').sweepsAdapterUnderlying).toBe(false);
-    expect(routerRules('V2_2_0').sweepsAdapterUnderlying).toBe(true);
-    expect(routerRules('V2_3_1').sweepsAdapterUnderlying).toBe(true);
+  it('reads permissions adapters on 2.2.0 and 2.3.1 only', () => {
+    for (const kind of [
+      'V1',
+      'V1_2_V2Support',
+      'V1_2_NoV2Support',
+      'V2',
+      'V2_NoV2V3Support',
+      'V2_1_1',
+      'V2_1_2',
+    ] as const) {
+      expect(routerRules(kind).permissionsAdapters).toBe(false);
+    }
+    expect(routerRules('V2_2_0').permissionsAdapters).toBe(true);
+    expect(routerRules('V2_3_1').permissionsAdapters).toBe(true);
   });
 
   it('rejects a portion of 0 bips on 1.0 and 1.2 only', () => {
@@ -215,9 +242,10 @@ describe('routerRules', () => {
       permit2RecipientMapped: false,
       balanceOwnerMapped: false,
       resolvedAmounts: false,
-      sweepsAdapterUnderlying: false,
+      permissionsAdapters: false,
       sweepMinimumUint256: false,
       rejectsZeroBips: false,
+      rejectsEmptyPath: false,
     });
     expect(routerRules('V1').permit2RecipientMapped).toBe(false);
     expect(routerRules('V1_2_NoV2Support').permit2RecipientMapped).toBe(true);

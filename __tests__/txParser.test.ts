@@ -13,6 +13,7 @@ import {
 
 import {
   IDLE_COMMAND_WARNING,
+  REJECTED_ACTION_WARNING,
   REJECTED_COMMAND_WARNING,
   UNKNOWN_COMMAND_WARNING,
 } from '../src/constants/uniswap';
@@ -2073,17 +2074,14 @@ describe('Universal Router command inputs', () => {
 describe('decodeCalldata on a Uniswap SwapProxy route', () => {
   const SWAP_PROXY = { chainId: 1, contract: uniswapTxs.swapProxyV4Route.to };
 
-  it('reads a real route by the router it names, leaving its V4 swap as written', () => {
+  it('reads a real route by the router it names, its V4 swap included', () => {
     const tx = uniswapTxs.swapProxyV4Route;
     const recipient = getAddress(tx.from);
-    const { args } = decodeFunctionData({
-      abi: SWAP_PROXY_ABI,
-      data: tx.input as `0x${string}`,
-    });
+    const sold = getAddress('0xa1313eb9f3a445606d9583bcac3ebeb56a858279');
     expect(decodeCalldata(tx.input, SWAP_PROXY)).toEqual({
       kind: 'swap-proxy-execute',
       router: ROUTERS.V2_1_2.contract,
-      token: getAddress('0xa1313eb9f3a445606d9583bcac3ebeb56a858279'),
+      token: sold,
       amount: 15636564402236462651n,
       execute: {
         deployment: listedRouter('V2_1_2'),
@@ -2094,8 +2092,54 @@ describe('decodeCalldata on a Uniswap SwapProxy route', () => {
             command: '0x10',
             name: 'V4 Swap',
             allowRevert: false,
-            rawInput: args[4][0],
-            error: 'Unsupported command input',
+            detail: {
+              kind: 'v4-swap',
+              actions: [
+                {
+                  index: 0,
+                  action: '0x07',
+                  name: 'Swap Exact In',
+                  detail: {
+                    kind: 'swap',
+                    exactOut: false,
+                    path: [sold, USDC],
+                    pools: [
+                      {
+                        fee: 10000,
+                        tickSpacing: 100,
+                        hooks: NO_ADDRESS,
+                        hookData: '0x',
+                      },
+                    ],
+                    amount: 15636564402236462651n,
+                    limit: 0n,
+                    minHopPrices: [],
+                  },
+                },
+                {
+                  index: 1,
+                  action: '0x0b',
+                  name: 'Settle',
+                  detail: {
+                    kind: 'settle',
+                    currency: sold,
+                    amount: 0n,
+                    payerIsUser: false,
+                  },
+                },
+                {
+                  index: 2,
+                  action: '0x0e',
+                  name: 'Take',
+                  detail: {
+                    kind: 'take',
+                    currency: USDC,
+                    recipient: ADDRESS_THIS,
+                    amount: 0n,
+                  },
+                },
+              ],
+            },
           },
           {
             index: 1,
@@ -2372,6 +2416,832 @@ describe('decodeCalldata on a Uniswap SwapProxy route', () => {
           allowRevert: false,
           rawInput: notBool,
           misencoded: 'value',
+        },
+      ]);
+    });
+  });
+});
+
+describe('decodeCalldata on a Universal Router V4 swap', () => {
+  const WBTC = '0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599';
+  const POOL_KEY = {
+    currency0: USDC,
+    currency1: WETH,
+    fee: 500,
+    tickSpacing: 10,
+    hooks: NO_ADDRESS,
+  } as const;
+  const SINGLE = parseAbiParameters(
+    '((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) poolKey, bool zeroForOne, uint128 amountIn, uint128 amountOutMinimum, bytes hookData)',
+  );
+  const SINGLE_WITH_HOP_PRICE = parseAbiParameters(
+    '((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) poolKey, bool zeroForOne, uint128 amountIn, uint128 amountOutMinimum, uint256 minHopPriceX36, bytes hookData)',
+  );
+  const PATH = parseAbiParameters(
+    '(address currencyIn, (address intermediateCurrency, uint24 fee, int24 tickSpacing, address hooks, bytes hookData)[] path, uint128 amountIn, uint128 amountOutMinimum)',
+  );
+  const PATH_WITH_HOP_PRICES = parseAbiParameters(
+    '(address currencyIn, (address intermediateCurrency, uint24 fee, int24 tickSpacing, address hooks, bytes hookData)[] path, uint256[] minHopPriceX36, uint128 amountIn, uint128 amountOutMinimum)',
+  );
+  const LAYOUT_A = ['V2', 'V2_NoV2V3Support'] as const;
+  const LAYOUT_B = ['V2_1_1', 'V2_1_2', 'V2_2_0', 'V2_3_1'] as const;
+
+  // Layout B, from 2.1 on, adds a least hop price; null leaves it out.
+  const single = (zeroForOne: boolean, minHopPriceX36: bigint | null = 0n) => {
+    const swap = {
+      poolKey: POOL_KEY,
+      zeroForOne,
+      amountIn: 1000n,
+      amountOutMinimum: 900n,
+      hookData: '0x',
+    } as const;
+    return minHopPriceX36 === null
+      ? encodeAbiParameters(SINGLE, [swap])
+      : encodeAbiParameters(SINGLE_WITH_HOP_PRICE, [
+          { ...swap, minHopPriceX36 },
+        ]);
+  };
+
+  const path = (
+    currencies: `0x${string}`[],
+    minHopPriceX36: bigint[] | null = [],
+    amountOutMinimum = 900n,
+  ) => {
+    const swap = {
+      currencyIn: USDC,
+      path: currencies.map(
+        intermediateCurrency =>
+          ({
+            intermediateCurrency,
+            fee: 3000,
+            tickSpacing: 60,
+            hooks: NO_ADDRESS,
+            hookData: '0x',
+          } as const),
+      ),
+      amountIn: 1000n,
+      amountOutMinimum,
+    } as const;
+    return minHopPriceX36 === null
+      ? encodeAbiParameters(PATH, [swap])
+      : encodeAbiParameters(PATH_WITH_HOP_PRICES, [
+          { ...swap, minHopPriceX36 },
+        ]);
+  };
+
+  const settle = (currency: string, amount: bigint, payerIsUser: boolean) =>
+    encodeAbiParameters(parseAbiParameters('address, uint256, bool'), [
+      currency as `0x${string}`,
+      amount,
+      payerIsUser,
+    ]);
+  const take = (currency: string, recipient: string, amount: bigint) =>
+    encodeAbiParameters(parseAbiParameters('address, address, uint256'), [
+      currency as `0x${string}`,
+      recipient as `0x${string}`,
+      amount,
+    ]);
+  const currencyAmount = (currency: string, amount: bigint) =>
+    encodeAbiParameters(parseAbiParameters('address, uint256'), [
+      currency as `0x${string}`,
+      amount,
+    ]);
+
+  const v4Input = (actions: string, params: `0x${string}`[]) =>
+    encodeAbiParameters(parseAbiParameters('bytes actions, bytes[] params'), [
+      actions as `0x${string}`,
+      params,
+    ]);
+  const v4Command = (
+    input: `0x${string}`,
+    target: { chainId: number; contract: string } = ROUTERS.V2_1_2,
+  ) => {
+    const decoded = decodeCalldata(routerCall('0x10', [input]), target);
+    return decoded?.kind === 'universal-router-execute'
+      ? decoded.commands[0]
+      : undefined;
+  };
+  const actionsOf = (
+    actions: string,
+    params: `0x${string}`[],
+    target?: { chainId: number; contract: string },
+  ) => {
+    const detail = v4Command(v4Input(actions, params), target)?.detail;
+    return detail?.kind === 'v4-swap' ? detail.actions : undefined;
+  };
+  const routerInputs = (tx: { input: string }) =>
+    decodeFunctionData({ abi: ROUTER_ABI, data: tx.input as `0x${string}` })
+      .args[1];
+  const hexWord = (value: bigint | number | string) =>
+    BigInt(value).toString(16).padStart(64, '0');
+  const word = (hex: string, at: number) =>
+    hex.slice(2 + at * 64, 66 + at * 64);
+  const withWord = (hex: `0x${string}`, at: number, value: string) =>
+    `0x${hex.slice(2, 2 + at * 64)}${value}${hex.slice(66 + at * 64)}` as const;
+
+  it('reads a real V4 swap on a 2.0 router, past a word the router ignores', () => {
+    const tx = uniswapTxs.routerV2V4Hooks;
+    const bought = '0x14D6C649292c5c9790c5196D1a9EA039307947a1';
+    const [, params] = decodeAbiParameters(
+      parseAbiParameters('bytes, bytes[]'),
+      routerInputs(tx)[0],
+    );
+    // Settle All carries a third word.
+    expect(params[1].length).toBe(2 + 3 * 64);
+    expect(
+      decodeCalldata(tx.input, { chainId: 1, contract: tx.to }),
+    ).toMatchObject({
+      deployment: listedRouter('V2'),
+      commands: [
+        {
+          name: 'V4 Swap',
+          detail: {
+            kind: 'v4-swap',
+            actions: [
+              {
+                name: 'Swap Exact In Single',
+                detail: {
+                  kind: 'swap',
+                  exactOut: false,
+                  path: [USDT, bought],
+                  pools: [
+                    {
+                      fee: 3000,
+                      tickSpacing: 60,
+                      hooks: '0x0025040F0C0c0ebA9daA45DB1aD3d7748eEb0FC0',
+                      hookData: '0x',
+                    },
+                  ],
+                  amount: 113268079n,
+                  limit: 4297061273094454771712n,
+                  minHopPrices: [],
+                },
+              },
+              {
+                name: 'Settle All',
+                detail: {
+                  kind: 'settle-all',
+                  currency: USDT,
+                  maxAmount: 113268079n,
+                },
+              },
+              {
+                name: 'Take All',
+                detail: { kind: 'take-all', currency: bought, minAmount: 0n },
+              },
+            ],
+          },
+        },
+        { name: 'Sweep' },
+      ],
+    });
+  });
+
+  it('reads a real exact output path from the currency sold', () => {
+    const tx = uniswapTxs.routerV2V4ExactOut;
+    const cpool = '0x66761Fa41377003622aEE3c7675Fc7b5c1C2FaC5';
+    expect(
+      decodeCalldata(tx.input, { chainId: 1, contract: tx.to }),
+    ).toMatchObject({
+      commands: [
+        {
+          detail: {
+            actions: [
+              {
+                name: 'Swap Exact Out',
+                detail: {
+                  exactOut: true,
+                  path: [cpool, USDT],
+                  pools: [{ fee: 29999, tickSpacing: 300 }],
+                  amount: 50000000n,
+                  limit: 3077760383528196374528n,
+                },
+              },
+              {
+                name: 'Settle All',
+                detail: { currency: cpool, maxAmount: 3077760383528196374528n },
+              },
+              {
+                name: 'Take All',
+                detail: { currency: USDT, minAmount: 50000000n },
+              },
+            ],
+          },
+        },
+        { name: 'Sweep' },
+      ],
+    });
+  });
+
+  it('reads each pool of a real path, its hooks and hook data included', () => {
+    const tx = uniswapTxs.routerV2V4TwoHops;
+    expect(
+      decodeCalldata(tx.input, { chainId: 1, contract: tx.to }),
+    ).toMatchObject({
+      commands: [
+        {
+          detail: {
+            actions: [
+              {
+                name: 'Swap Exact In',
+                detail: {
+                  path: [
+                    '0xb10cc888cB2CcE7036F4c7ECAd8a57Da16161338',
+                    '0x888888888887715FB9D9F84175Af9e6cCE46807e',
+                    '0x40AAf75454036Bed56F3266cCf18f6b7befd6Aca',
+                  ],
+                  pools: [
+                    {
+                      fee: 3000,
+                      tickSpacing: 60,
+                      hooks: '0x9911257313b106976beAcB8589E10771C3F38fc0',
+                      hookData: expect.stringMatching(
+                        /^0xff995efe[0-9a-f]{186}$/,
+                      ),
+                    },
+                    {
+                      fee: 3000,
+                      tickSpacing: 60,
+                      hooks: '0xbbe88ee6F91CCA8bC9e8608ae06Bba8c21610fc0',
+                      hookData: expect.stringMatching(
+                        /^0x77d14227[0-9a-f]{186}$/,
+                      ),
+                    },
+                  ],
+                  amount: 3437824902187n,
+                },
+              },
+              { name: 'Settle All' },
+              {
+                name: 'Take',
+                detail: {
+                  currency: '0x40AAf75454036Bed56F3266cCf18f6b7befd6Aca',
+                  recipient: getAddress(tx.from),
+                  amount: 0n,
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+  });
+
+  it('reads a real V4 swap on a 2.1 router, which carries hop prices', () => {
+    const tx = uniswapTxs.routerV2_1V4Settle;
+    const detail = v4Command(routerInputs(tx)[0])?.detail;
+    expect(detail).toEqual({
+      kind: 'v4-swap',
+      actions: [
+        {
+          index: 0,
+          action: '0x0b',
+          name: 'Settle',
+          detail: {
+            kind: 'settle',
+            currency: WBTC,
+            amount: 9999n,
+            payerIsUser: true,
+          },
+        },
+        {
+          index: 1,
+          action: '0x06',
+          name: 'Swap Exact In Single',
+          detail: {
+            kind: 'swap',
+            exactOut: false,
+            path: [WBTC, USDC],
+            pools: [
+              { fee: 500, tickSpacing: 10, hooks: NO_ADDRESS, hookData: '0x' },
+            ],
+            amount: 9999n,
+            limit: 4550878n,
+            minHopPrices: [],
+          },
+        },
+        {
+          index: 2,
+          action: '0x0e',
+          name: 'Take',
+          detail: {
+            kind: 'take',
+            currency: USDC,
+            recipient: getAddress(tx.from),
+            amount: 0n,
+          },
+        },
+      ],
+    });
+  });
+
+  it('reads a swap only by the layout of its router', () => {
+    const pairs = [
+      [uniswapTxs.routerV2V4Hooks, ROUTERS.V2, ROUTERS.V2_1_2],
+      [uniswapTxs.routerV2_1V4Settle, ROUTERS.V2_1_2, ROUTERS.V2],
+    ] as const;
+    for (const [tx, own, other] of pairs) {
+      const input = routerInputs(tx)[0];
+      const read = (target: { chainId: number; contract: string }) => {
+        const detail = v4Command(input, target)?.detail;
+        return detail?.kind === 'v4-swap' ? detail.actions : [];
+      };
+      expect(read(own).every(action => action.detail)).toBe(true);
+      const swaps = read(other).filter(action =>
+        action.name.startsWith('Swap'),
+      );
+      expect(swaps).toHaveLength(1);
+      expect(swaps[0]).toMatchObject({
+        misencoded: 'layout',
+        rawInput: expect.stringMatching(/^0x/),
+      });
+      expect(swaps[0].detail).toBeUndefined();
+      expect(swaps[0].error).toBeUndefined();
+    }
+    for (const kind of LAYOUT_A) {
+      expect(
+        actionsOf('0x06', [single(true, null)], ROUTERS[kind]),
+      ).toMatchObject([{ detail: { path: [USDC, WETH] } }]);
+      expect(
+        actionsOf('0x06', [single(true, 7n)], ROUTERS[kind]),
+      ).toMatchObject([{ misencoded: 'layout' }]);
+    }
+    for (const kind of LAYOUT_B) {
+      expect(
+        actionsOf('0x06', [single(true, 7n)], ROUTERS[kind]),
+      ).toMatchObject([{ detail: { path: [USDC, WETH], minHopPrices: [7n] } }]);
+      expect(
+        actionsOf('0x06', [single(true, null)], ROUTERS[kind]),
+      ).toMatchObject([{ misencoded: 'layout' }]);
+    }
+  });
+
+  it('names an action byte the router rejects by its byte, never as another action', () => {
+    const accepted: Record<number, string> = {
+      0x06: 'Swap Exact In Single',
+      0x07: 'Swap Exact In',
+      0x08: 'Swap Exact Out Single',
+      0x09: 'Swap Exact Out',
+      0x0b: 'Settle',
+      0x0c: 'Settle All',
+      0x0e: 'Take',
+      0x0f: 'Take All',
+      0x10: 'Take Portion',
+    };
+    const params = settle(USDC, 5n, true);
+    for (let byte = 0; byte < 256; byte++) {
+      const hex = `0x${byte.toString(16).padStart(2, '0')}`;
+      const [action] = actionsOf(hex, [params]) ?? [];
+      if (accepted[byte]) {
+        expect(action.name).toBe(accepted[byte]);
+      } else {
+        expect(action).toEqual({
+          index: 0,
+          action: hex,
+          name: `Invalid action ${hex}`,
+          rawInput: params,
+          warning: REJECTED_ACTION_WARNING,
+        });
+      }
+    }
+    // The router reads the whole byte: 0x86 is not Swap Exact In Single.
+    expect(actionsOf('0x86', [single(true)])?.[0].name).toBe(
+      'Invalid action 0x86',
+    );
+  });
+
+  it('shows parameters decodeArgs refuses as written, under their action and its reason', () => {
+    const swap = single(true);
+    const hookDataInSwap = withWord(swap, 10, hexWord(0x20));
+    const twoHops = path([WETH, USDT], [5n, 6n]);
+    const cases: [string, string, `0x${string}`, abiLayout.Misencoding][] = [
+      ['0x0b', 'Settle', `0x${settle(USDC, 5n, true).slice(2, 130)}`, 'layout'],
+      [
+        '0x0b',
+        'Settle',
+        withWord(settle(USDC, 5n, true), 2, hexWord(2)),
+        'value',
+      ],
+      [
+        '0x0e',
+        'Take',
+        withWord(
+          take(USDC, FEE_COLLECTOR, 5n),
+          1,
+          `ff${word(take(USDC, FEE_COLLECTOR, 5n), 1).slice(2)}`,
+        ),
+        'value',
+      ],
+      [
+        '0x06',
+        'Swap Exact In Single',
+        withWord(swap, 7, hexWord(2n ** 128n)),
+        'value',
+      ],
+      [
+        '0x06',
+        'Swap Exact In Single',
+        withWord(swap, 4, hexWord(0xfffff6)),
+        'value',
+      ],
+      ['0x06', 'Swap Exact In Single', hookDataInSwap, 'layout'],
+      [
+        '0x07',
+        'Swap Exact In',
+        `0x${twoHops.slice(2, twoHops.length - 64)}`,
+        'layout',
+      ],
+    ];
+    for (const [byte, name, params, misencoded] of cases) {
+      expect(actionsOf(byte, [params])).toEqual([
+        { index: 0, action: byte, name, rawInput: params, misencoded },
+      ]);
+    }
+  });
+
+  it('decodes the other actions when the parameters of one are refused', () => {
+    const dirty = withWord(settle(USDC, 5n, true), 2, hexWord(2));
+    expect(
+      actionsOf('0x0b0e0f', [
+        dirty,
+        take(USDC, FEE_COLLECTOR, 5n),
+        currencyAmount(WETH, 1n),
+      ]),
+    ).toEqual([
+      {
+        index: 0,
+        action: '0x0b',
+        name: 'Settle',
+        rawInput: dirty,
+        misencoded: 'value',
+      },
+      {
+        index: 1,
+        action: '0x0e',
+        name: 'Take',
+        detail: {
+          kind: 'take',
+          currency: USDC,
+          recipient: FEE_COLLECTOR,
+          amount: 5n,
+        },
+      },
+      {
+        index: 2,
+        action: '0x0f',
+        name: 'Take All',
+        detail: { kind: 'take-all', currency: WETH, minAmount: 1n },
+      },
+    ]);
+  });
+
+  it('reads parameters that start after a gap, as the router does', () => {
+    const late = `0x${hexWord(0x40)}${hexWord(0)}${single(true).slice(
+      66,
+    )}` as const;
+    expect(actionsOf('0x06', [late])).toMatchObject([
+      { detail: { path: [USDC, WETH], amount: 1000n, limit: 900n } },
+    ]);
+  });
+
+  // An empty path to each router before 2.3.1, with the swap's limit as given.
+  const emptyPathsBefore231 = (limit: bigint) => [
+    ...(['V2_1_1', 'V2_1_2', 'V2_2_0'] as const).map(
+      kind => [kind, path([], [], limit)] as const,
+    ),
+    ...LAYOUT_A.map(kind => [kind, path([], null, limit)] as const),
+  ];
+
+  it('warns at a path the router rejects and shows it as written', () => {
+    const rejected = (action: string, name: string, params: `0x${string}`) => [
+      {
+        index: 0,
+        action,
+        name,
+        rawInput: params,
+        warning: REJECTED_ACTION_WARNING,
+      },
+    ];
+    // Not one least price per pool, the empty path included.
+    for (const params of [path([WETH, USDT], [5n]), path([], [5n])]) {
+      for (const kind of LAYOUT_B) {
+        expect(actionsOf('0x07', [params], ROUTERS[kind])).toEqual(
+          rejected('0x07', 'Swap Exact In', params),
+        );
+        expect(actionsOf('0x09', [params], ROUTERS[kind])).toEqual(
+          rejected('0x09', 'Swap Exact Out', params),
+        );
+      }
+    }
+    for (const params of [path([]), path([], [], 0n)]) {
+      expect(actionsOf('0x07', [params], ROUTERS.V2_3_1)).toEqual(
+        rejected('0x07', 'Swap Exact In', params),
+      );
+      expect(actionsOf('0x09', [params], ROUTERS.V2_3_1)).toEqual(
+        rejected('0x09', 'Swap Exact Out', params),
+      );
+    }
+    // Exact input buys nothing on an empty path, so a minimum fails.
+    for (const [kind, params] of emptyPathsBefore231(1n)) {
+      expect(actionsOf('0x07', [params], ROUTERS[kind])).toEqual(
+        rejected('0x07', 'Swap Exact In', params),
+      );
+    }
+  });
+
+  it('says an empty path names no pool on a router that runs it', () => {
+    const runs = [
+      ...emptyPathsBefore231(0n).map(
+        ([kind, params]) => [kind, '0x07', 'Swap Exact In', params] as const,
+      ),
+      ...emptyPathsBefore231(900n).map(
+        ([kind, params]) => [kind, '0x09', 'Swap Exact Out', params] as const,
+      ),
+    ];
+    for (const [kind, action, name, params] of runs) {
+      expect(actionsOf(action, [params], ROUTERS[kind])).toEqual([
+        {
+          index: 0,
+          action,
+          name,
+          rawInput: params,
+          error: 'The path names no pool',
+        },
+      ]);
+    }
+  });
+
+  describe('an input the router reads at exact offsets only', () => {
+    const params = settle(USDC, 5n, true);
+    const words = [
+      hexWord(0x40),
+      hexWord(0x80),
+      hexWord(1),
+      `0b${'0'.repeat(62)}`,
+      hexWord(1),
+      hexWord(0x20),
+      hexWord(0x60),
+      ...(params.slice(2).match(/.{64}/g) ?? []),
+    ];
+    const join = (list: string[]) => `0x${list.join('')}` as const;
+
+    it('reads the words an encoder writes, and bytes after them, as the router does', () => {
+      expect(join(words)).toBe(v4Input('0x0b', [params]));
+      for (const input of [join(words), join([...words, hexWord(7)])]) {
+        expect(v4Command(input)?.detail).toMatchObject({
+          actions: [{ name: 'Settle' }],
+        });
+      }
+    });
+
+    it('warns that the router rejects an input decodeArgs reads', () => {
+      const gapAfterOffsets = join([
+        hexWord(0x60),
+        hexWord(0xa0),
+        hexWord(0),
+        ...words.slice(2),
+      ]);
+      const gapBeforeParams = join([
+        words[0],
+        hexWord(0xa0),
+        ...words.slice(2, 4),
+        hexWord(0),
+        ...words.slice(4),
+      ]);
+      // No element follows the gap, so only the params offset can reject it.
+      const gapBeforeNoParams = join([
+        hexWord(0x40),
+        hexWord(0x80),
+        hexWord(0),
+        hexWord(0),
+        hexWord(0),
+      ]);
+      const gapBeforeAction = join([
+        ...words.slice(0, 5),
+        hexWord(0x40),
+        hexWord(0),
+        ...words.slice(6),
+      ]);
+      const unpadded = v4Input('0x0b', [`${params}ab`]).slice(
+        0,
+        -62,
+      ) as `0x${string}`;
+      for (const rejected of [
+        gapAfterOffsets,
+        gapBeforeParams,
+        gapBeforeNoParams,
+        gapBeforeAction,
+        unpadded,
+        v4Input('0x0b0e', [params]),
+        v4Input('0x0b', []),
+      ]) {
+        expect(v4Command(rejected)).toEqual({
+          index: 0,
+          command: '0x10',
+          name: 'V4 Swap',
+          allowRevert: false,
+          rawInput: rejected,
+          inputRejected: true,
+        });
+      }
+    });
+
+    it('shows an input decodeArgs refuses as written, under its reason', () => {
+      const dirtyActionsLength = join([
+        ...words.slice(0, 2),
+        `ff${words[2].slice(2)}`,
+        ...words.slice(3),
+      ]);
+      const dirtyParamsLength = join([
+        ...words.slice(0, 6),
+        `ff${words[6].slice(2)}`,
+        ...words.slice(7),
+      ]);
+      const sharedOffsets = join([
+        ...words.slice(0, 2),
+        hexWord(2),
+        `0b0b${'0'.repeat(60)}`,
+        hexWord(2),
+        hexWord(0x40),
+        hexWord(0x40),
+        ...words.slice(6),
+      ]);
+      for (const refused of [
+        '0x',
+        dirtyActionsLength,
+        dirtyParamsLength,
+        sharedOffsets,
+      ] as const) {
+        expect(v4Command(refused)).toEqual({
+          index: 0,
+          command: '0x10',
+          name: 'V4 Swap',
+          allowRevert: false,
+          rawInput: refused,
+          misencoded: 'layout',
+        });
+      }
+    });
+  });
+
+  it('reads a V4 swap with no actions', () => {
+    expect(v4Command(v4Input('0x', []))?.detail).toEqual({
+      kind: 'v4-swap',
+      actions: [],
+    });
+  });
+
+  it('reads 0x10 as a V4 swap only where the router runs one', () => {
+    const input = v4Input('0x0b', [settle(USDC, 5n, true)]);
+    for (const target of [UNLISTED, TEMPO_BUILD]) {
+      expect(v4Command(input, target)).toEqual({
+        index: 0,
+        command: '0x10',
+        name: 'Unknown command 0x10',
+        allowRevert: false,
+        rawInput: input,
+        warning: UNKNOWN_COMMAND_WARNING,
+      });
+    }
+    expect(v4Command(input, ROUTERS.V1_2_V2Support)).toEqual({
+      index: 0,
+      command: '0x10',
+      name: 'Seaport 1.5',
+      allowRevert: false,
+      rawInput: input,
+      error: 'Unsupported command input',
+    });
+  });
+
+  it('reads the currency sold first, whatever the direction', () => {
+    const [inOne, inZero, outOne, outZero] =
+      actionsOf('0x06060808', [
+        single(true),
+        single(false),
+        single(true),
+        single(false),
+      ]) ?? [];
+    expect(inOne.detail).toMatchObject({ exactOut: false, path: [USDC, WETH] });
+    expect(inZero.detail).toMatchObject({
+      exactOut: false,
+      path: [WETH, USDC],
+    });
+    expect(outOne.detail).toMatchObject({
+      exactOut: true,
+      path: [USDC, WETH],
+      amount: 1000n,
+      limit: 900n,
+    });
+    expect(outZero.detail).toMatchObject({
+      exactOut: true,
+      path: [WETH, USDC],
+    });
+    const [exactIn, exactOut] =
+      actionsOf('0x0709', [path([WETH, USDT], [5n, 6n]), path([WETH, USDT])]) ??
+      [];
+    expect(exactIn.detail).toMatchObject({
+      exactOut: false,
+      path: [USDC, WETH, USDT],
+      pools: [{ fee: 3000 }, { fee: 3000 }],
+      minHopPrices: [5n, 6n],
+    });
+    expect(exactOut.detail).toMatchObject({
+      exactOut: true,
+      path: [WETH, USDT, USDC],
+      minHopPrices: [],
+    });
+  });
+
+  it('reads a single swap hop price only when it is set', () => {
+    expect(
+      actionsOf('0x0606', [single(true, 0n), single(true, 7n)]),
+    ).toMatchObject([
+      { detail: { minHopPrices: [] } },
+      { detail: { minHopPrices: [7n] } },
+    ]);
+  });
+
+  it('reads settle, take and their variants', () => {
+    expect(
+      actionsOf('0x0b0c0e0f10', [
+        settle(NO_ADDRESS, CONTRACT_BALANCE, true),
+        currencyAmount(USDC, 5n),
+        take(USDC, FEE_COLLECTOR, 0n),
+        currencyAmount(WETH, 1n),
+        take(WETH, ADDRESS_THIS, 25n),
+      ])?.map(action => action.detail),
+    ).toEqual([
+      {
+        kind: 'settle',
+        currency: NO_ADDRESS,
+        amount: CONTRACT_BALANCE,
+        payerIsUser: true,
+      },
+      { kind: 'settle-all', currency: USDC, maxAmount: 5n },
+      { kind: 'take', currency: USDC, recipient: FEE_COLLECTOR, amount: 0n },
+      { kind: 'take-all', currency: WETH, minAmount: 1n },
+      {
+        kind: 'take-portion',
+        currency: WETH,
+        recipient: ADDRESS_THIS,
+        bips: 25n,
+      },
+    ]);
+  });
+
+  describe('offsets that share one value', () => {
+    // Building a value for each offset took seconds for these.
+    const LIMIT_MS = 1000;
+
+    // The clock stands still in this suite.
+    beforeAll(() => jest.useRealTimers());
+    afterAll(() => jest.useFakeTimers());
+
+    function within<T>(read: () => T): T {
+      const start = Date.now();
+      const answer = read();
+      expect(Date.now() - start).toBeLessThan(LIMIT_MS);
+      return answer;
+    }
+
+    // Every offset points at the first element.
+    const shared = (count: number, element: string) =>
+      `${hexWord(count)}${hexWord(count * 32).repeat(count)}${element}`;
+
+    it('shows the parameters of every action as written, at once', () => {
+      const count = 2048;
+      const param = `${settle(USDC, 5n, true).slice(2)}${'ab'.repeat(16_000)}`;
+      const element = `${hexWord(param.length / 2)}${param}`;
+      const head = [0x40, 0x60 + count, count].map(hexWord).join('');
+      const actions = '0b'.repeat(count);
+      const input = `0x${head}${actions}${shared(count, element)}` as const;
+      expect(within(() => v4Command(input))).toEqual({
+        index: 0,
+        command: '0x10',
+        name: 'V4 Swap',
+        allowRevert: false,
+        rawInput: input,
+        misencoded: 'layout',
+      });
+    });
+
+    it('shows a path whose pools share one key as written, at once', () => {
+      const count = 500;
+      const key = `${[WETH, 3000, 60, NO_ADDRESS, 0xa0, 65_536]
+        .map(hexWord)
+        .join('')}${'cd'.repeat(65_536)}`;
+      const keys = shared(count, key);
+      const head = 5 * 32;
+      const params = `0x${[0x20, USDC, head, head + keys.length / 2, 1000, 900]
+        .map(hexWord)
+        .join('')}${keys}${hexWord(0)}` as const;
+      expect(within(() => actionsOf('0x07', [params]))).toEqual([
+        {
+          index: 0,
+          action: '0x07',
+          name: 'Swap Exact In',
+          rawInput: params,
+          misencoded: 'layout',
         },
       ]);
     });

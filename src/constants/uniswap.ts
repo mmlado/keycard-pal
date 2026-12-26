@@ -28,6 +28,13 @@ export const IDLE_COMMAND_WARNING = 'This router does nothing for the command';
 export const UNKNOWN_COMMAND_WARNING =
   'Universal Router versions run different commands for this byte';
 
+export const REJECTED_ACTION_WARNING =
+  'This router rejects the action, and the whole call fails';
+
+// The router's own decoder refuses some V4 swap inputs decodeArgs reads, such as one with a gap.
+export const REJECTED_INPUT_WARNING =
+  'The router rejects this input, and the whole call fails';
+
 export const REJECTED_AMOUNT_WARNING =
   'The router rejects this amount, and the whole call fails';
 
@@ -37,6 +44,12 @@ export const REJECTED_PORTION_WARNING =
 // Only the router's adapter factory knows, and the review cannot ask it.
 export const ADAPTER_SWEEP_CAPTION =
   'If this is a permissions adapter, this router sends the token it wraps';
+
+export const ADAPTER_PAY_CAPTION =
+  'If this is a permissions adapter, the payment is in the token it wraps';
+
+export const ADAPTER_TAKE_CAPTION =
+  'If this is a permissions adapter, the recipient gets the token it wraps';
 
 // Version 1.0 sends a Permit2 transfer to these addresses as written.
 export const MSG_SENDER_FROM_1_2_CAPTION =

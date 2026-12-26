@@ -29,6 +29,7 @@ import {
   type RouterRules,
   type UniversalRouterKind,
 } from './universalRouter';
+import { decodeV4Actions, type V4Action } from './v4Actions';
 
 type SelectorArg = AbiParameter & { name: string };
 
@@ -92,7 +93,8 @@ export type RouterCommandDetail =
       owner: string;
       token: string;
       minBalance: bigint;
-    };
+    }
+  | { kind: 'v4-swap'; actions: V4Action[] };
 
 export type UniversalRouterCommand = {
   index: number;
@@ -105,6 +107,8 @@ export type UniversalRouterCommand = {
   error?: string;
   /** Why the input is shown as written: its layout, or a value no encoder writes. */
   misencoded?: Misencoding;
+  /** Set when the router's own decoder rejects an input decodeArgs reads. */
+  inputRejected?: boolean;
   /** Set when the router runs no known command for the byte. */
   warning?: string;
 };
@@ -204,6 +208,9 @@ class MisencodedInput extends Error {
     super(`Misencoded input: ${misencoded}`);
   }
 }
+
+// Carries the router's own refusal of an input decodeArgs reads.
+class RejectedInput extends Error {}
 
 function inputArgs<const P extends readonly AbiParameter[]>(
   params: P,
@@ -325,6 +332,13 @@ const COMMAND_DECODERS: Partial<
     const [owner, token, minBalance] = addressesAndAmount(input);
     return { kind: 'balance-check', owner, token, minBalance };
   },
+  V4_SWAP: (input, rules) => {
+    const read = decodeV4Actions(input, rules);
+    if ('actions' in read) return { kind: 'v4-swap', actions: read.actions };
+    throw 'misencoded' in read
+      ? new MisencodedInput(read.misencoded)
+      : new RejectedInput();
+  },
 };
 
 function formatDecodedValue(value: unknown): string {
@@ -397,6 +411,8 @@ function decodeUniversalRouterCommand(
       rawInput: input,
       ...(failure instanceof MisencodedInput
         ? { misencoded: failure.misencoded }
+        : failure instanceof RejectedInput
+        ? { inputRejected: true }
         : { error: 'Could not decode command input' }),
     };
   }
