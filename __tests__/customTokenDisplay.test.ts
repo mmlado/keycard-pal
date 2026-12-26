@@ -1,4 +1,5 @@
 import { CUSTOM_TOKEN_CAPTION } from '../src/constants/customTokens';
+import { ADAPTER_SWEEP_CAPTION } from '../src/constants/uniswap';
 
 import { setCustomTokens } from '../src/utils/customTokens';
 import { displayDecodedCall } from '../src/utils/decodedCallDisplay';
@@ -12,6 +13,7 @@ import {
 } from '../src/utils/eip7730/paths';
 import type { Eip7730Field } from '../src/utils/eip7730/zip';
 import type { RouterCommandDetail } from '../src/utils/txParser';
+import type { UniversalRouterKind } from '../src/utils/universalRouter';
 
 const RECIPIENT = '0xD3CDa913deb6F4967B2eF3Aa68F5a843da74c4Ef';
 const USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
@@ -110,11 +112,14 @@ describe('a Universal Router command', () => {
     minHopPrices: [],
   };
 
-  const rows = (detail: RouterCommandDetail) => {
+  const rows = (
+    detail: RouterCommandDetail,
+    kind: UniversalRouterKind = 'V2_1_2',
+  ) => {
     const group = displayDecodedCall(
       {
         kind: 'universal-router-execute',
-        deployment: { status: 'listed', kind: 'V2_1_2' },
+        deployment: { status: 'listed', kind },
         commands: [
           {
             index: 0,
@@ -158,6 +163,25 @@ describe('a Universal Router command', () => {
       expect(row).not.toHaveProperty('addToken');
     }
     expect(byLabel(rows(pull), 'Amount')).toMatchObject({ value: '1.5 FOO' });
+  });
+
+  it('keeps the adapter caption on a custom token that 2.2.0 and 2.3.1 sweep', () => {
+    setCustomTokens([CUSTOM]);
+    const sweep: RouterCommandDetail = {
+      kind: 'sweep',
+      token: TOKEN.toLowerCase(),
+      recipient: RECIPIENT,
+      amountMin: 0n,
+    };
+    for (const kind of ['V2_2_0', 'V2_3_1'] as const) {
+      expect(byLabel(rows(sweep, kind), 'Token')).toMatchObject({
+        token: { symbol: 'FOO', custom: true },
+        caption: `${CUSTOM_TOKEN_CAPTION}. ${ADAPTER_SWEEP_CAPTION}`,
+      });
+    }
+    expect(byLabel(rows(sweep), 'Token')).toMatchObject({
+      caption: CUSTOM_TOKEN_CAPTION,
+    });
   });
 });
 

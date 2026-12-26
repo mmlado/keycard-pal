@@ -186,9 +186,14 @@ function swapRows(swap: RouterSwap, place: RouterPlace): DisplayRow[] {
 
 function sweptTokenRow(token: string, place: RouterPlace): DisplayRow {
   const row = tokenRow('Token', token, place.chainId, true);
-  return place.rules.sweepsAdapterUnderlying && row.addToken
-    ? { ...row, caption: ADAPTER_SWEEP_CAPTION }
-    : row;
+  const mayBeAdapter = row.addToken !== undefined || row.token?.custom;
+  if (!place.rules.sweepsAdapterUnderlying || !mayBeAdapter) return row;
+  return {
+    ...row,
+    caption: row.caption
+      ? `${row.caption}. ${ADAPTER_SWEEP_CAPTION}`
+      : ADAPTER_SWEEP_CAPTION,
+  };
 }
 
 function portionRow(
@@ -196,10 +201,15 @@ function portionRow(
     RouterCommandDetail,
     { kind: 'pay-portion' | 'pay-portion-full-precision' }
   >,
+  rules: RouterRules,
 ): DisplayRow {
   const [portion, rejected] =
     detail.kind === 'pay-portion'
-      ? [percent(detail.bips, BIPS_PERCENT_DECIMALS), detail.bips > MAX_BIPS]
+      ? [
+          percent(detail.bips, BIPS_PERCENT_DECIMALS),
+          detail.bips > MAX_BIPS ||
+            (rules.rejectsZeroBips && detail.bips === 0n),
+        ]
       : [
           percent(detail.portion, FULL_PRECISION_PERCENT_DECIMALS),
           detail.portion > MAX_FULL_PRECISION_PORTION,
@@ -246,7 +256,7 @@ function commandRows(
     case 'pay-portion-full-precision':
       return [
         tokenRow('Token', detail.token, chainId, true),
-        portionRow(detail),
+        portionRow(detail, rules),
         recipient(detail.recipient),
       ];
     case 'wrap-eth':

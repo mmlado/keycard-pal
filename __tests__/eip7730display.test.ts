@@ -3344,7 +3344,7 @@ describe('the Uniswap Universal Router', () => {
     ]);
   });
 
-  it('makes the caller pay a V3 swap as much as the router holds', () => {
+  it("makes the caller pay a V3 swap up to the router's balance", () => {
     const lines = router([
       swap({ amount: CONTRACT_BALANCE, payerIsUser: true }),
     ]);
@@ -3454,6 +3454,33 @@ describe('the Uniswap Universal Router', () => {
       "  Portion: 100% of the router's balance",
       "  Portion: 100.0000000000000001% of the router's balance",
       `    ! ${REJECTED_PORTION_WARNING}`,
+    ]);
+  });
+
+  it('warns on a portion of 0 bips only where the router rejects it', () => {
+    const portion = (deployment: Router) =>
+      router(
+        [
+          {
+            kind: 'pay-portion',
+            token: USDC,
+            recipient: FEE_COLLECTOR,
+            bips: 0n,
+          },
+        ],
+        deployment,
+      ).filter(line => line.includes('Portion') || line.startsWith('    !'));
+    const zeroPortion = "  Portion: 0% of the router's balance";
+    const rejected = [zeroPortion, `    ! ${REJECTED_PORTION_WARNING}`];
+    expect(portion('V1')).toEqual(rejected);
+    expect(portion('V1_2_V2Support')).toEqual(rejected);
+    expect(portion('V1_2_NoV2Support')).toEqual(rejected);
+    expect(portion('V2')).toEqual([zeroPortion]);
+    expect(portion('V2_1_2')).toEqual([zeroPortion]);
+    expect(portion('V2_3_1')).toEqual([zeroPortion]);
+    expect(portion(null)).toEqual([zeroPortion]);
+    expect(portion({ status: 'unpublished-build', kind: null })).toEqual([
+      zeroPortion,
     ]);
   });
 

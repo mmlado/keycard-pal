@@ -167,6 +167,7 @@ describe('routerRules', () => {
       resolvedAmounts: true,
       sweepsAdapterUnderlying: true,
       sweepMinimumUint256: true,
+      rejectsZeroBips: false,
     });
   });
 
@@ -192,7 +193,23 @@ describe('routerRules', () => {
     expect(routerRules('V2_3_1').sweepsAdapterUnderlying).toBe(true);
   });
 
-  it('reads the input of an unlisted router as version 1.0 does, but a sweep minimum as 1.2 does', () => {
+  it('rejects a portion of 0 bips on 1.0 and 1.2 only', () => {
+    for (const kind of ['V1', 'V1_2_V2Support', 'V1_2_NoV2Support'] as const) {
+      expect(routerRules(kind).rejectsZeroBips).toBe(true);
+    }
+    for (const kind of [
+      'V2',
+      'V2_NoV2V3Support',
+      'V2_1_1',
+      'V2_1_2',
+      'V2_2_0',
+      'V2_3_1',
+    ] as const) {
+      expect(routerRules(kind).rejectsZeroBips).toBe(false);
+    }
+  });
+
+  it('reads the input of an unlisted router as version 1.0 does, but a sweep minimum as 1.2 does, and rejects no 0 bips', () => {
     expect(routerRules(null)).toEqual({
       hopPrices: false,
       permit2RecipientMapped: false,
@@ -200,6 +217,7 @@ describe('routerRules', () => {
       resolvedAmounts: false,
       sweepsAdapterUnderlying: false,
       sweepMinimumUint256: false,
+      rejectsZeroBips: false,
     });
     expect(routerRules('V1').permit2RecipientMapped).toBe(false);
     expect(routerRules('V1_2_NoV2Support').permit2RecipientMapped).toBe(true);

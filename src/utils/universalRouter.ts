@@ -540,6 +540,8 @@ export type RouterRules = {
   sweepsAdapterUnderlying: boolean;
   /** SWEEP reads its minimum as a uint256; 1.2 to 2.2 read a uint160. */
   sweepMinimumUint256: boolean;
+  /** PAY_PORTION rejects 0 bips; 2.0 on pay nothing for it. */
+  rejectsZeroBips: boolean;
 };
 
 const V1_RULES: RouterRules = {
@@ -549,6 +551,7 @@ const V1_RULES: RouterRules = {
   resolvedAmounts: false,
   sweepsAdapterUnderlying: false,
   sweepMinimumUint256: true,
+  rejectsZeroBips: true,
 };
 
 const V1_2_RULES: RouterRules = {
@@ -557,12 +560,14 @@ const V1_2_RULES: RouterRules = {
   sweepMinimumUint256: false,
 };
 
-const V2_1_RULES: RouterRules = { ...V1_2_RULES, hopPrices: true };
+const V2_RULES: RouterRules = { ...V1_2_RULES, rejectsZeroBips: false };
+
+const V2_1_RULES: RouterRules = { ...V2_RULES, hopPrices: true };
 
 const RULES: Readonly<Record<Family, RouterRules>> = {
   v1: V1_RULES,
   v1_2: V1_2_RULES,
-  v2: V1_2_RULES,
+  v2: V2_RULES,
   v2_1: V2_1_RULES,
   v2_2: { ...V2_1_RULES, sweepsAdapterUnderlying: true },
   v2_3: {
@@ -572,11 +577,17 @@ const RULES: Readonly<Record<Family, RouterRules>> = {
     resolvedAmounts: true,
     sweepsAdapterUnderlying: true,
     sweepMinimumUint256: true,
+    rejectsZeroBips: false,
   },
 };
 
 // 1.2 to 2.2 cut a sweep minimum to 160 bits, so without a known version a wider one is shown as written.
-const UNLISTED_RULES: RouterRules = { ...V1_RULES, sweepMinimumUint256: false };
+// Only 1.0 and 1.2 reject 0 bips, so without a known version no rejection is claimed.
+const UNLISTED_RULES: RouterRules = {
+  ...V1_RULES,
+  sweepMinimumUint256: false,
+  rejectsZeroBips: false,
+};
 
 // Versions disagree on these, so without a known version an input is read as the first version reads it.
 export function routerRules(kind: UniversalRouterKind | null): RouterRules {

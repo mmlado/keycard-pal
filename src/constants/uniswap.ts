@@ -2,9 +2,9 @@
 export const SWAP_PROXY_MSG_SENDER_WARNING =
   'Here MSG_SENDER is SwapProxy, not the account that called it';
 
-// A V3 swap takes the router's balance as its amount, whoever pays it.
+// A V3 swap asks for the router's balance whoever pays it, and a pool short of liquidity takes less.
 export const CALLER_PAYS_ROUTER_BALANCE_WARNING =
-  "The caller pays as much as the router holds, and the router's own tokens stay with it";
+  "The caller pays up to the router's balance, and the router's own tokens stay with it";
 
 // The contract called takes the token through the caller's allowance.
 export const UNKNOWN_SWAP_PROXY_WARNING =

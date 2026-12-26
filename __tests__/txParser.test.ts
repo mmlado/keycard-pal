@@ -1902,6 +1902,28 @@ describe('Universal Router command inputs', () => {
     });
   });
 
+  it('keeps a V2 path of fewer than two tokens as written', () => {
+    for (const path of [[], [USDC]] as const) {
+      const input = encodeAbiParameters(
+        parseAbiParameters(
+          'address recipient, uint256 amountIn, uint256 amountOutMin, address[] path, bool payerIsUser, uint256[] minHopPriceX36',
+        ),
+        [FEE_COLLECTOR, 1000n, 900n, path, true, []],
+      );
+      expect(
+        decodeCalldata(routerCall('0x08', [input]), ROUTERS.V2_1_2),
+      ).toMatchObject({
+        commands: [
+          {
+            name: 'V2 Swap Exact In',
+            error: 'Could not decode command input',
+            rawInput: input,
+          },
+        ],
+      });
+    }
+  });
+
   const payment = (amount: bigint) =>
     encodeAbiParameters(
       parseAbiParameters('address token, address recipient, uint256 amount'),
