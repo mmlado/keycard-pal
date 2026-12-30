@@ -28,6 +28,8 @@ export const addressRow = (label: string, value: string): DisplayRow => ({
   warnings: [],
 });
 
+export const dataText = (data: string) => (data.length > 2 ? data : 'None');
+
 export function argRow(arg: DecodedCallArg): DisplayRow {
   const label = `${arg.name} (${arg.type})`;
   return arg.type === 'address'

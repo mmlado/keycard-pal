@@ -23,6 +23,7 @@ import type {
   DisplayRow,
 } from '@/utils/eip7730/display';
 import { checksumEthAddress } from '@/utils/ethereumAddress';
+import { displaySocketGateway } from '@/utils/socketGatewayDisplay';
 import { lookupToken, type TokenMetadata } from '@/utils/tokenMetadata';
 import {
   decodeCalldata,
@@ -276,6 +277,8 @@ export function displayDecodedCall(
         contract: tokenContract,
         depth,
       });
+    case 'socket-gateway':
+      return displaySocketGateway(call, chainId);
     case 'unknown-call':
     case 'misencoded-call':
       return [textRow('Contract call', call.selector)];

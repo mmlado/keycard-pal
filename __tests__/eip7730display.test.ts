@@ -7,6 +7,7 @@ import {
   parseAbi,
   parseAbiItem,
   parseAbiParameters,
+  toFunctionSelector,
   type AbiFunction,
 } from 'viem';
 
@@ -15,6 +16,7 @@ import {
   MISENCODED_INPUT_WARNING,
 } from '../src/constants/abiLayout';
 import { UNLIMITED_APPROVAL_WARNING } from '../src/constants/approval';
+import { CUSTOM_TOKEN_CAPTION } from '../src/constants/customTokens';
 import { MISCASED_ADDRESS_WARNING } from '../src/constants/eip712';
 import { DESCRIPTOR_CHECK_FAILED_WARNING } from '../src/constants/eip7730';
 import { TOO_MANY_CALLS_WARNING } from '../src/constants/innerCalls';
@@ -23,6 +25,18 @@ import {
   UNKNOWN_MULTI_SEND_WARNING,
   ZERO_ADDRESS_CALL_WARNING,
 } from '../src/constants/safe';
+import {
+  DISABLED_SOCKET_WARNING,
+  FAILING_FUNCTION_WARNING,
+  NESTED_ROUTES_WARNING,
+  NO_BRIDGE_AFTER_SWAP_WARNING,
+  NO_SOCKET_CONTRACT_WARNING,
+  NO_SWAP_OUTPUT_WARNING,
+  ROUTE_ID_FUNCTION,
+  SWAP_OFFSET_WARNING,
+  SWAP_OUTPUT_AMOUNT,
+  UNPAIRED_ROUTES_WARNING,
+} from '../src/constants/socket';
 import {
   ADAPTER_PAY_CAPTION,
   ADAPTER_SWEEP_CAPTION,
@@ -52,6 +66,7 @@ import {
   type CallDescription,
   type MatchedDescriptor,
 } from '../src/utils/callDescription';
+import { setCustomTokens } from '../src/utils/customTokens';
 import { displayDecodedCall } from '../src/utils/decodedCallDisplay';
 import {
   describeInnerCalls,
@@ -81,6 +96,8 @@ import type {
   Eip7730Field,
 } from '../src/utils/eip7730/zip';
 import { checksumEthAddress } from '../src/utils/ethereumAddress';
+import { classifyEthPayload, signingDigest } from '../src/utils/ethPayload';
+import { describeMessage } from '../src/utils/messageDescription';
 import * as txParser from '../src/utils/txParser';
 import {
   decodeCalldata,
@@ -95,6 +112,7 @@ import {
 } from '../src/utils/universalRouter';
 import type { V4ActionDetail, V4Pool, V4Swap } from '../src/utils/v4Actions';
 
+import socketCalls from './fixtures/socket/calls.json';
 import uniswapTxs from './fixtures/uniswap/transactions.json';
 
 const USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
@@ -934,6 +952,73 @@ describe('displayDescriptor: inner calls', () => {
     });
     expect(lines).toContain('  Amount to supply: 0.5 ETH');
     expect(lines[1]).toBe('-');
+    expect(
+      calls(callsField, {
+        calls: [
+          {
+            to: AAVE_WETH_GATEWAY,
+            data: deposit,
+            value: ['1000000000000000000000'],
+          },
+        ],
+      }),
+    ).toContain('  Amount to supply: 1000 ETH');
+  });
+
+  it('passes an amount as the number the signature covers', () => {
+    const valueOf = (value: unknown) => {
+      const [call] = displayDescriptor(
+        descriptorFor(
+          { fields: [callsField] },
+          { calls: [{ to: USDT, data: transfer, value }] },
+        ),
+        { chainId: 1, contract: SOME_CONTRACT, depth: 0 },
+      ).nodes.flatMap(node => (node.kind === 'item' ? node.nodes : []));
+      return call.kind === 'call' ? call.request.value : null;
+    };
+    for (const zero of [
+      '',
+      ' 0',
+      '-0',
+      '0x0',
+      false,
+      0,
+      [],
+      [''],
+      [null],
+      [[]],
+    ]) {
+      expect(valueOf(zero)).toBe('0');
+    }
+    for (const one of [
+      ' 1',
+      '+1',
+      '0b1',
+      '0X1',
+      '\n1\t',
+      true,
+      1,
+      [1],
+      ['1'],
+      [' 1'],
+      ['0x1'],
+      [[1]],
+    ]) {
+      expect(valueOf(one)).toBe('1');
+    }
+    expect(valueOf('0x0de0b6b3a7640000')).toBe('1000000000000000000');
+    for (const unread of [
+      'abc',
+      '0x',
+      '1_0',
+      '1.5',
+      'true ',
+      null,
+      [true],
+      [1, 2],
+    ]) {
+      expect(valueOf(unread)).toBeUndefined();
+    }
   });
 
   it('pairs each call with its own callee, chain, amount, spender and selector', () => {
@@ -1110,7 +1195,7 @@ describe('displayDescriptor: inner calls', () => {
       calls(callsField, {
         calls: [{ to: SOME_CONTRACT, data: '0x', value: 5n }],
       }),
-    ).toEqual(['# Calls', '-', `  Contract: ${SOME_CONTRACT}`, '  Data: —']);
+    ).toEqual(['# Calls', '-', `  Contract: ${SOME_CONTRACT}`, '  Data: None']);
   });
 
   it('keeps an array of inner calls alone as its list of calls, and puts each with the fields over its array', () => {
@@ -1457,7 +1542,7 @@ describe('a Safe MultiSend batch', () => {
       '  Operation: Call',
       '  Value: 1 ETH',
       `  Contract: ${RECIPIENT}`,
-      '  Data: —',
+      '  Data: None',
     ]);
   });
 
@@ -1640,6 +1725,691 @@ describe('a Safe execTransaction', () => {
       data: '0x',
       depth: 1,
     });
+  });
+});
+
+describe('a Socket Gateway call', () => {
+  const GATEWAY = '0x3a23f943181408eac424116af7b7790c94cb97a5';
+  const FEE_TAKER = '0xDA1c734b7843f18E9B1A25Bb997A45975315C001';
+  const ACROSS = `0x${socketCalls[
+    'eth-fallback-446-bridgeNativeTo'
+  ].input.slice(10)}`;
+  const nodesOf = (data: string, value?: string, chainId = 1) => {
+    const place = { chainId, contract: GATEWAY, depth: 0 };
+    return displayCallSection(
+      now(describeCall({ ...place, data, value })),
+      place,
+    );
+  };
+  const review = (data: string, value?: string, chainId?: number) =>
+    outline(nodesOf(data, value, chainId));
+  const feeCall = (token: string, amount: bigint) =>
+    encode('executeController((uint32 controllerId, bytes data) request)', [
+      {
+        controllerId: 2,
+        data: encode(
+          'takeFeesAndBridge((address, address, uint256, uint32, bytes) request)',
+          [[FEE_TAKER, token, amount, 446, ACROSS]],
+        ),
+      },
+    ]);
+  const routes = (ids: number[], items: string[]) =>
+    encode('executeRoutes(uint32[] routeIds, bytes[] dataItems)', [ids, items]);
+
+  afterEach(() => setCustomTokens([]));
+
+  it('shows the controller, its fee in the fee token and the route it runs', () => {
+    expect(review(socketCalls['eth-issue-example'].input)).toEqual([
+      '# Socket Gateway',
+      'Function: executeController((uint32,bytes))',
+      'Controller 2',
+      '  Implementation: FeesTakerController',
+      '  Function: takeFeesAndBridge((address,address,uint256,uint32,bytes))',
+      `  Fee recipient: ${FEE_TAKER}`,
+      `  Fee token: ${USDC} [USDC]`,
+      '  Fee: 150 USDC',
+      '  Route 429',
+      '    Implementation: AcrossImplV3',
+      '    Function: bridgeERC20To(uint256,(address[],address[],uint256[],uint32[],uint256,bytes32))',
+      '    amount (uint256): 59850000000',
+      '    acrossBridgeData.senderReceiverAddresses[0] (address): 0xda822774150c59441D1959A6695adbF872F02542',
+      '    acrossBridgeData.senderReceiverAddresses[1] (address): 0xda822774150c59441D1959A6695adbF872F02542',
+      '    acrossBridgeData.inputOutputTokens[0] (address): 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+      '    acrossBridgeData.inputOutputTokens[1] (address): 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+      '    acrossBridgeData.outputAmountToChainIdArray (uint256[]): ["59845803208","8453"]',
+      '    acrossBridgeData.quoteAndDeadlineTimeStamps (uint32[]): [1738879811,1738901321]',
+      '    acrossBridgeData.bridgeFee (uint256): 4196792',
+      `    acrossBridgeData.metadata (bytes32): 0x${'0'.repeat(60)}0a04`,
+    ]);
+  });
+
+  it('shows a fee in the native coin, and the bridge the swap pays', () => {
+    const lines = review(socketCalls['eth-controller-swap-and-bridge'].input);
+    expect(lines.slice(0, 9)).toEqual([
+      '# Socket Gateway',
+      'Function: executeController((uint32,bytes))',
+      'Controller 2',
+      '  Implementation: FeesTakerController',
+      '  Function: takeFeeAndSwapAndBridge((address,address,uint256,uint32,bytes,uint32,bytes))',
+      '  Fee recipient: 0x5AaFc1f252d544f744d17a4E734afd6efC47edE4',
+      '  Fee: 0.0000083446 ETH',
+      '  Route 434',
+      '    Implementation: ZeroxV2SwapImpl',
+    ]);
+    const bridge = lines.indexOf('  Route 446');
+    expect(lines.slice(bridge, bridge + 4)).toEqual([
+      '  Route 446',
+      '    Implementation: AcrossImplV3',
+      '    Function: bridgeAfterSwap(uint256,bytes)',
+      `    amount (uint256): ${SWAP_OUTPUT_AMOUNT}`,
+    ]);
+  });
+
+  it('names the route a route ID runs', () => {
+    const lines = review(socketCalls['eth-fallback-446-bridgeNativeTo'].input);
+    expect(lines.slice(0, 5)).toEqual([
+      '# Socket Gateway',
+      `Function: ${ROUTE_ID_FUNCTION}`,
+      'Route 446',
+      '  Implementation: AcrossImplV3',
+      '  Function: bridgeNativeTo(uint256,(address[],address,uint256,uint32[],uint256,uint8,uint8,bytes32,bytes))',
+    ]);
+  });
+
+  it('shows the bytes sent after the selector of a function without parameters', () => {
+    const viaRoute = (data: string) =>
+      review(
+        encode('executeRoute(uint32 routeId, bytes routeData)', [385, data]),
+        undefined,
+        10,
+      );
+    const packed = `0x52106ce9${'ab'.repeat(20)}${'00'.repeat(31)}01`;
+    const route = [
+      '# Socket Gateway',
+      'Function: executeRoute(uint32,bytes)',
+      'Route 385',
+      '  Implementation: HopImplL2V2',
+      '  Function: bridgeERC20ToOptimised()',
+    ];
+    expect(viaRoute(packed)).toEqual([...route, `  Data: ${packed}`]);
+    expect(viaRoute('0x52106ce9')).toEqual(route);
+  });
+
+  it('warns on a disabled route sent any data, and on an ID that runs no contract', () => {
+    expect(
+      review(
+        routes([386, 386, 9, 4294967295], ['0x12345678', '0x12', '0x', '0x']),
+      ),
+    ).toEqual([
+      '# Socket Gateway',
+      'Function: executeRoutes(uint32[],bytes[])',
+      'Route 386',
+      '  Implementation: Disabled',
+      `    ! ${DISABLED_SOCKET_WARNING}`,
+      '  Data: 0x12345678',
+      'Route 386',
+      '  Implementation: Disabled',
+      `    ! ${DISABLED_SOCKET_WARNING}`,
+      '  Data: 0x12',
+      'Route 9',
+      '  Implementation: None',
+      `    ! ${NO_SOCKET_CONTRACT_WARNING}`,
+      '  Data: None',
+      'Route 4294967295',
+      '  Implementation: Unknown',
+      '  Data: None',
+    ]);
+    expect(review('0x00000182')).toEqual([
+      '# Socket Gateway',
+      `Function: ${ROUTE_ID_FUNCTION}`,
+      'Route 386',
+      '  Implementation: Disabled',
+      `    ! ${NO_SOCKET_CONTRACT_WARNING}`,
+      '  Data: None',
+    ]);
+  });
+
+  it('warns on a bridge step whose route has no bridgeAfterSwap', () => {
+    const call = encode(
+      'executeController((uint32 controllerId, bytes data) request)',
+      [
+        {
+          controllerId: 0,
+          data: encode(
+            'refuelAndSwapAndBridge((uint32, bytes, uint32, bytes, uint32, bytes) request)',
+            [[420, '0x', 434, '0x', 434, '0xabcd']],
+          ),
+        },
+      ],
+    );
+    const lines = review(call);
+    expect(lines.slice(lines.lastIndexOf('  Route 434'))).toEqual([
+      '  Route 434',
+      '    Implementation: ZeroxV2SwapImpl',
+      `      ! ${NO_BRIDGE_AFTER_SWAP_WARNING}`,
+      '    Function: bridgeAfterSwap(uint256,bytes)',
+      `    amount (uint256): ${SWAP_OUTPUT_AMOUNT}`,
+      '    bridgeData (bytes): 0xabcd',
+    ]);
+  });
+
+  it('says which steps at an ID that runs nothing fail the whole call', () => {
+    const plan = (
+      steps: [number, string, number, string, number, string],
+      value?: string,
+    ) =>
+      review(
+        encode('executeController((uint32 controllerId, bytes data) request)', [
+          {
+            controllerId: 0,
+            data: encode(
+              'refuelAndSwapAndBridge((uint32, bytes, uint32, bytes, uint32, bytes) request)',
+              [steps],
+            ),
+          },
+        ]),
+        value,
+      ).slice(5);
+    expect(plan([9, '0x', 10, '0x', 386, '0x'])).toEqual([
+      '  Route 9',
+      '    Implementation: None',
+      `      ! ${NO_SOCKET_CONTRACT_WARNING}`,
+      '    Data: None',
+      '  Route 10',
+      '    Implementation: None',
+      `      ! ${NO_SWAP_OUTPUT_WARNING}`,
+      '    Data: None',
+      '  Route 386',
+      '    Implementation: Disabled',
+      `      ! ${DISABLED_SOCKET_WARNING}`,
+      '    Function: bridgeAfterSwap(uint256,bytes)',
+      `    amount (uint256): ${SWAP_OUTPUT_AMOUNT}`,
+      '    bridgeData (bytes): 0x',
+    ]);
+    expect(plan([420, '0x', 386, '0x', 11, '0x'])).toEqual([
+      '  Route 420',
+      '    Implementation: RefuelBridgeImpl',
+      '    Data: None',
+      '  Route 386',
+      '    Implementation: Disabled',
+      `      ! ${NO_SWAP_OUTPUT_WARNING}`,
+      '    Data: None',
+      '  Route 11',
+      '    Implementation: None',
+      `      ! ${NO_SOCKET_CONTRACT_WARNING}`,
+      '    Function: bridgeAfterSwap(uint256,bytes)',
+      `    amount (uint256): ${SWAP_OUTPUT_AMOUNT}`,
+      '    bridgeData (bytes): 0x',
+    ]);
+    const getter = toFunctionSelector('socketGateway()');
+    for (const value of ['0', '1', undefined]) {
+      expect(
+        plan([420, '0x', 386, getter, 446, '0xabcd'], value).slice(3, 6),
+      ).toEqual([
+        '  Route 386',
+        '    Implementation: Disabled',
+        `      ! ${
+          value === '0' ? NO_SWAP_OUTPUT_WARNING : DISABLED_SOCKET_WARNING
+        }`,
+      ]);
+    }
+  });
+
+  it('says when a swap step hands the bridge no swap output', () => {
+    const swapStep = (id: number, data: string) =>
+      review(
+        encode('executeController((uint32 controllerId, bytes data) request)', [
+          {
+            controllerId: 0,
+            data: encode(
+              'refuelAndSwapAndBridge((uint32, bytes, uint32, bytes, uint32, bytes) request)',
+              [[420, '0x', id, data, 446, '0xabcd']],
+            ),
+          },
+        ]),
+      ).slice(8, 11);
+    const metadata = `0x${'00'.repeat(32)}`;
+    const performAction = encode(
+      'performAction(address fromToken, address toToken, uint256 amount, address receiverAddress, bytes32 metadata, bytes swapExtraData)',
+      [USDC, RECIPIENT, 1n, RECIPIENT, metadata, '0x'],
+    );
+    for (const data of [performAction, '0x12345678', '0x']) {
+      expect(swapStep(434, data)).toEqual([
+        '  Route 434',
+        '    Implementation: ZeroxV2SwapImpl',
+        `      ! ${NO_SWAP_OUTPUT_WARNING}`,
+      ]);
+    }
+    const gnosisSwap = (
+      controllerId: number,
+      data: string = performAction,
+      value = '0',
+    ) =>
+      review(
+        encode('executeController((uint32 controllerId, bytes data) request)', [
+          {
+            controllerId,
+            data: encode(
+              'refuelAndSwapAndBridge((uint32, bytes, uint32, bytes, uint32, bytes) request)',
+              [[3, '0x', 388, data, 390, '0xabcd']],
+            ),
+          },
+        ]),
+        value,
+        100,
+      ).slice(8, 11);
+    expect(gnosisSwap(0)).toEqual([
+      '  Route 388',
+      '    Implementation: SocketSwapImpl',
+      '    Function: performAction(address,address,uint256,address,bytes32,bytes)',
+    ]);
+    expect(gnosisSwap(1)).toEqual([
+      '  Route 388',
+      '    Implementation: SocketSwapImpl',
+      `      ! ${NO_SWAP_OUTPUT_WARNING}`,
+    ]);
+    expect(gnosisSwap(0, '0x12345678')).toEqual([
+      '  Route 388',
+      '    Implementation: SocketSwapImpl',
+      '    Data: 0x12345678',
+    ]);
+    expect(gnosisSwap(0, '0x12345678', '1')).toEqual([
+      '  Route 388',
+      '    Implementation: SocketSwapImpl',
+      `      ! ${NO_SWAP_OUTPUT_WARNING}`,
+    ]);
+    expect(
+      swapStep(
+        434,
+        encode(
+          'performActionWithIn(address fromToken, address toToken, uint256 amount, bytes32 metadata, bytes swapExtraData)',
+          [USDC, RECIPIENT, 1n, metadata, '0x'],
+        ),
+      ),
+    ).toEqual([
+      '  Route 434',
+      '    Implementation: ZeroxV2SwapImpl',
+      '    Function: performActionWithIn(address,address,uint256,bytes32,bytes)',
+    ]);
+    const lineaSwap = (data: string, swapRoute = 387) =>
+      review(
+        `0x00000183${encode(
+          'takeFeeAndSwapAndBridge((address, address, uint256, uint32, bytes, uint32, bytes) request)',
+          [[FEE_TAKER, USDC, 1n, swapRoute, data, 402, '0xabcd']],
+        ).slice(2)}`,
+        undefined,
+        59144,
+      ).slice(8, 11);
+    expect(
+      lineaSwap(
+        encode(
+          'takeFeesAndSwap((address, address, uint256, uint32, bytes) request)',
+          [[FEE_TAKER, USDC, 1n, 394, '0x']],
+        ),
+      ),
+    ).toEqual([
+      '  Route 387',
+      '    Implementation: FeesTakerController',
+      `      ! ${SWAP_OFFSET_WARNING}`,
+    ]);
+    expect(
+      lineaSwap(
+        encode(
+          'takeFeesAndMultiBridge((address, address, uint256, uint32[], bytes[]) request)',
+          [[FEE_TAKER, USDC, 1n, [402], ['0xabcd']]],
+        ),
+      ),
+    ).toEqual([
+      '  Route 387',
+      '    Implementation: FeesTakerController',
+      `      ! ${NO_SWAP_OUTPUT_WARNING}`,
+    ]);
+    for (const data of [performAction, '0x12345678']) {
+      expect(lineaSwap(data, 394)).toEqual([
+        '  Route 394',
+        '    Implementation: ZeroxV2SwapImpl',
+        `      ! ${NO_SWAP_OUTPUT_WARNING}`,
+      ]);
+    }
+  });
+
+  it("shows the disabled contract's own getter without the failure warning only when no coin is sent", () => {
+    const getter = toFunctionSelector('socketGateway()');
+    const call = routes([386, 446], [getter, '0x']);
+    expect(review(call, '0')).toEqual([
+      '# Socket Gateway',
+      'Function: executeRoutes(uint32[],bytes[])',
+      'Route 386',
+      '  Implementation: Disabled',
+      '  Function: socketGateway()',
+      'Route 446',
+      '  Implementation: AcrossImplV3',
+      '  Data: None',
+    ]);
+    for (const value of ['1', undefined]) {
+      expect(review(call, value).slice(2, 6)).toEqual([
+        'Route 386',
+        '  Implementation: Disabled',
+        `    ! ${DISABLED_SOCKET_WARNING}`,
+        `  Data: ${getter}`,
+      ]);
+    }
+  });
+
+  it('reads the coin a message sends as the number the signature covers', () => {
+    const typed = (value: unknown) => ({
+      types: {
+        EIP712Domain: [
+          { name: 'name', type: 'string' },
+          { name: 'version', type: 'string' },
+          { name: 'chainId', type: 'uint256' },
+          { name: 'verifyingContract', type: 'address' },
+        ],
+        Intent: [
+          { name: 'multichain', type: 'bool' },
+          { name: 'eoa', type: 'address' },
+          { name: 'calls', type: 'Call[]' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'payer', type: 'address' },
+          { name: 'paymentToken', type: 'address' },
+          { name: 'paymentMaxAmount', type: 'uint256' },
+          { name: 'combinedGas', type: 'uint256' },
+          { name: 'encodedPreCalls', type: 'bytes[]' },
+          { name: 'encodedFundTransfers', type: 'bytes[]' },
+          { name: 'settler', type: 'address' },
+          { name: 'expiry', type: 'uint256' },
+        ],
+        Call: [
+          { name: 'to', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'data', type: 'bytes' },
+        ],
+      },
+      primaryType: 'Intent',
+      domain: {
+        name: 'Orchestrator',
+        version: '0.5.5',
+        chainId: 8453,
+        verifyingContract: '0x36a7cd5b1f475122a2b52580fc8e170a2cd312ef',
+      },
+      message: {
+        multichain: false,
+        eoa: RECIPIENT,
+        calls: [
+          {
+            to: GATEWAY,
+            value,
+            data: encode('executeRoute(uint32 routeId, bytes routeData)', [
+              387,
+              toFunctionSelector('socketGateway()'),
+            ]),
+          },
+        ],
+        nonce: '0',
+        payer: ZERO,
+        paymentToken: ZERO,
+        paymentMaxAmount: '0',
+        combinedGas: '0',
+        encodedPreCalls: [],
+        encodedFundTransfers: [],
+        settler: ZERO,
+        expiry: '0',
+      },
+    });
+    const digestOf = (value: unknown) => {
+      const payload = classifyEthPayload(
+        Buffer.from(JSON.stringify(typed(value))).toString('hex'),
+        2,
+      );
+      expect(payload.kind).toBe('eip712-json');
+      return Buffer.from(signingDigest(payload)).toString('hex');
+    };
+    const routeOf = (value: unknown) => {
+      const described = describeMessage(typed(value), RECIPIENT);
+      if (described instanceof Promise) throw new Error('waited for a slice');
+      const lines = outline(
+        displayMessage(described.descriptor!, described).nodes,
+      );
+      const at = lines.indexOf('  Route 387');
+      return lines.slice(at, at + 3);
+    };
+    for (const value of ['', ' 0', false, []]) {
+      expect(digestOf(value)).toBe(digestOf('0'));
+      expect(routeOf(value)).toEqual([
+        '  Route 387',
+        '    Implementation: Disabled',
+        '    Function: socketGateway()',
+      ]);
+    }
+    for (const value of [' 1', '+1', true, [1]]) {
+      expect(digestOf(value)).toBe(digestOf('1'));
+      expect(routeOf(value)).toEqual([
+        '  Route 387',
+        '    Implementation: Disabled',
+        `      ! ${DISABLED_SOCKET_WARNING}`,
+      ]);
+    }
+  });
+
+  it("reads a descriptor call's coin on Gnosis as the number the signature covers", () => {
+    const callsField: Eip7730Field = {
+      path: 'calls.[].data',
+      label: 'Calls',
+      format: 'calldata',
+      params: { calleePath: 'calls.[].to', amountPath: 'calls.[].value' },
+    };
+    const data = encode(
+      'executeController((uint32 controllerId, bytes data) request)',
+      [
+        {
+          controllerId: 0,
+          data: encode(
+            'refuelAndSwapAndBridge((uint32, bytes, uint32, bytes, uint32, bytes) request)',
+            [[3, '0x', 388, '0x12345678', 390, '0xabcd']],
+          ),
+        },
+      ],
+    );
+    const swapStep = (value: unknown) => {
+      const lines = outline(
+        displayDescriptor(
+          descriptorFor(
+            { fields: [callsField] },
+            { calls: [{ to: GATEWAY, data, value }] },
+          ),
+          { chainId: 100, contract: SOME_CONTRACT, depth: 0 },
+        ).nodes,
+      );
+      const at = lines.findIndex(line => line.trim() === 'Route 388');
+      return lines.slice(at, at + 3).map(line => line.trim());
+    };
+    for (const value of ['', ' 0', false, []]) {
+      expect(swapStep(value)).toEqual([
+        'Route 388',
+        'Implementation: SocketSwapImpl',
+        'Data: 0x12345678',
+      ]);
+    }
+    for (const value of [' 1', '+1', '0b1', true, [1], ['0x1']]) {
+      expect(swapStep(value)).toEqual([
+        'Route 388',
+        'Implementation: SocketSwapImpl',
+        `! ${NO_SWAP_OUTPUT_WARNING}`,
+      ]);
+    }
+  });
+
+  it('shows a controller the gateway runs as a route with its fee and routes', () => {
+    const NATIVE = '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE';
+    const place = { chainId: 59144, contract: GATEWAY, depth: 0 };
+    const data = `0x00000183${encode(
+      'takeFeesAndBridge((address, address, uint256, uint32, bytes) request)',
+      [[FEE_TAKER, NATIVE, 5n, 402, ACROSS]],
+    ).slice(2)}`;
+    expect(
+      outline(
+        displayCallSection(now(describeCall({ ...place, data })), place),
+      ).slice(0, 9),
+    ).toEqual([
+      '# Socket Gateway',
+      `Function: ${ROUTE_ID_FUNCTION}`,
+      'Route 387',
+      '  Implementation: FeesTakerController',
+      '  Function: takeFeesAndBridge((address,address,uint256,uint32,bytes))',
+      `  Fee recipient: ${FEE_TAKER}`,
+      '  Fee: 5 wei',
+      '  Route 402',
+      '    Implementation: AcrossImplV3',
+    ]);
+  });
+
+  it('warns at a controller nested too deep to follow', () => {
+    const NATIVE = '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE';
+    const wrap = (data: string, fee: bigint) =>
+      encode(
+        'takeFeesAndBridge((address, address, uint256, uint32, bytes) request)',
+        [[FEE_TAKER, NATIVE, fee, 387, data]],
+      );
+    const innermost = encode(
+      'takeFeesAndBridge((address, address, uint256, uint32, bytes) request)',
+      [[FEE_TAKER, NATIVE, 9n, 0, '0x']],
+    );
+    const lines = review(
+      `0x00000183${wrap(wrap(wrap(innermost, 7n), 6n), 5n).slice(2)}`,
+      undefined,
+      59144,
+    );
+    const last = lines.lastIndexOf('      Route 387');
+    expect(lines.slice(last, last + 4)).toEqual([
+      '      Route 387',
+      '        Implementation: FeesTakerController',
+      `          ! ${NESTED_ROUTES_WARNING}`,
+      '        Function: takeFeesAndBridge((address,address,uint256,uint32,bytes))',
+    ]);
+    expect(
+      lines.filter(line => line.includes(NESTED_ROUTES_WARNING)),
+    ).toHaveLength(1);
+  });
+
+  it('warns when route IDs and data items do not pair up', () => {
+    expect(review(routes([446, 434], ['0x']))).toEqual([
+      '# Socket Gateway',
+      'Function: executeRoutes(uint32[],bytes[])',
+      `! ${UNPAIRED_ROUTES_WARNING}`,
+      'Route 446',
+      '  Implementation: AcrossImplV3',
+      '  Data: None',
+    ]);
+    const multiBridge = encode(
+      'executeController((uint32 controllerId, bytes data) request)',
+      [
+        {
+          controllerId: 1,
+          data: encode(
+            'takeFeesAndMultiBridge((address, address, uint256, uint32[], bytes[]) request)',
+            [[FEE_TAKER, USDC, 1n, [446, 434], []]],
+          ),
+        },
+      ],
+    );
+    expect(review(multiBridge)).toEqual([
+      '# Socket Gateway',
+      'Function: executeController((uint32,bytes))',
+      'Controller 1',
+      '  Implementation: FeesTakerController',
+      '  Function: takeFeesAndMultiBridge((address,address,uint256,uint32[],bytes[]))',
+      `  Fee recipient: ${FEE_TAKER}`,
+      `  Fee token: ${USDC} [USDC]`,
+      '  Fee: 0.000001 USDC',
+      `  ! ${UNPAIRED_ROUTES_WARNING}`,
+    ]);
+  });
+
+  it('offers to add a fee token no source knows, and marks a custom one', () => {
+    const feeToken = nodesOf(feeCall(UNKNOWN, 5n))
+      .flatMap(node => (node.kind === 'item' ? node.nodes : [node]))
+      .find(node => node.kind === 'address' && node.label === 'Fee token');
+    expect(feeToken).toMatchObject({
+      value: UNKNOWN,
+      addToken: { chainId: 1, address: UNKNOWN },
+    });
+    expect(review(feeCall(UNKNOWN, 5n)).slice(6, 8)).toEqual([
+      `  Fee token: ${UNKNOWN}`,
+      '  Fee (raw units): 5',
+    ]);
+    setCustomTokens([
+      {
+        chainId: 1,
+        address: UNKNOWN.toLowerCase(),
+        symbol: 'OTH',
+        decimals: 2,
+      },
+    ]);
+    expect(review(feeCall(UNKNOWN, 5n)).slice(6, 9)).toEqual([
+      `  Fee token: ${UNKNOWN} [OTH]`,
+      `    (${CUSTOM_TOKEN_CAPTION})`,
+      '  Fee: 0.05 OTH',
+    ]);
+  });
+
+  it('warns that swapAndMultiBridge never completes', () => {
+    const call = encode(
+      'swapAndMultiBridge((uint32 swapRouteId, bytes swapImplData, uint32[] bridgeRouteIds, bytes[] bridgeImplDataItems, uint256[] bridgeRatios, bytes[] eventDataItems) request)',
+      [[434, '0x', [446], ['0xabcd'], [10n ** 20n], ['0x']]],
+    );
+    expect(review(call).slice(0, 3)).toEqual([
+      '# Socket Gateway',
+      'Function: swapAndMultiBridge((uint32,bytes,uint32[],bytes[],uint256[],bytes[]))',
+      `  ! ${FAILING_FUNCTION_WARNING}`,
+    ]);
+  });
+
+  it('shows what does not decode as written', () => {
+    const { input } = socketCalls['eth-issue-example'];
+    expect(
+      now(
+        describeCall({
+          chainId: 1,
+          contract: GATEWAY,
+          depth: 0,
+          data: input.slice(0, 200),
+        }),
+      ),
+    ).toMatchObject({ view: 'raw', misencoded: 'layout' });
+    const swap = encode(
+      'performActionWithIn(address fromToken, address toToken, uint256 amount, bytes32 metadata, bytes swapExtraData)',
+      [
+        '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+        '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
+        1n,
+        `0x${'00'.repeat(32)}`,
+        '0x',
+      ],
+    );
+    const dirty = `${swap.slice(0, 10)}01${swap.slice(12)}`;
+    expect(
+      review(
+        encode('executeRoute(uint32 routeId, bytes routeData)', [434, dirty]),
+      ),
+    ).toEqual([
+      '# Socket Gateway',
+      'Function: executeRoute(uint32,bytes)',
+      'Route 434',
+      '  Implementation: ZeroxV2SwapImpl',
+      `  Data: ${dirty}`,
+      `    ! ${MISENCODED_CALL_WARNING.value}`,
+    ]);
+    const unknownController = encode(
+      'executeController((uint32 controllerId, bytes data) request)',
+      [{ controllerId: 7, data: '0x1234' }],
+    );
+    expect(review(unknownController)).toEqual([
+      '# Socket Gateway',
+      'Function: executeController((uint32,bytes))',
+      'Controller 7',
+      '  Implementation: Unknown',
+      '  Data: 0x1234',
+    ]);
   });
 });
 

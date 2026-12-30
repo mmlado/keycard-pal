@@ -14,12 +14,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The review shows Pay Portion Full Precision and each V2 and V3 swap's minimum hop prices on Universal Router 2.1 and later, and Unwrap WETH Exact and amounts set by Resolve on 2.3.1
 - A Universal Router call without a deadline shows its commands like one with a deadline
 - A Universal Router V4 swap shows each of its actions with its tokens, amounts, pools, hooks and recipient
+- A Socket Gateway call shows the controller or route it runs, the function it calls with its arguments, and the fee and fee token
 
 ### Changed
 
 - A clear-signing summary sentence is shown however long the descriptor's own wording is; only the values it fills in are limited to 200 characters
 - Updated semver and es-toolkit, flagged by Dependabot
 - A Universal Router command shows its tokens, amounts in token units and recipients instead of its parameters by name and type
+- An inner call without data shows "None" in its Data row
 
 ### Fixed
 

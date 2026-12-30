@@ -17,6 +17,7 @@ import {
   displayDecodedCall,
   tokenContractRows,
 } from '@/utils/decodedCallDisplay';
+import { dataText } from '@/utils/displayRows';
 import { checksumEthAddress } from '@/utils/ethereumAddress';
 import { lookupToken, type TokenMetadata } from '@/utils/tokenMetadata';
 
@@ -203,6 +204,19 @@ function pick(
     : [];
 }
 
+// viem hashes an EIP-712 uint through BigInt, so "", " 1", true and ["1"] sign as numbers.
+function signedAmount(text: string | undefined): string | undefined {
+  if (text === 'true' || text === 'false') return text === 'true' ? '1' : '0';
+  if (text === undefined) return undefined;
+  try {
+    return BigInt(
+      text.startsWith('[') ? String(JSON.parse(text)) : text,
+    ).toString();
+  } catch {
+    return undefined;
+  }
+}
+
 function innerCalls(field: Eip7730Field, s: Scope): DisplayNode[] {
   const calls = field.value !== undefined ? [field.value] : s.each(field.path);
   if (calls.length === 0) return [textRow(field.label, '—')];
@@ -224,7 +238,7 @@ function innerCalls(field: Eip7730Field, s: Scope): DisplayNode[] {
         contract: at(callees, i),
         data: withSelector(data, at(selectors, i)),
         from: at(spenders, i),
-        value: at(amounts, i),
+        value: signedAmount(at(amounts, i)),
         depth: s.depth + 1,
       };
       return {
@@ -477,7 +491,7 @@ function displayInnerCall(
   if (description.selector) {
     nodes.push(textRow('Contract call', description.selector));
   }
-  nodes.push(textRow('Data', request.data.length > 2 ? request.data : '—'));
+  nodes.push(textRow('Data', dataText(request.data)));
   return nodes;
 }
 

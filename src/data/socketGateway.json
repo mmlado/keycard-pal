@@ -1,0 +1,6721 @@
+{
+  "gateway": "0x3a23f943181408eac424116af7b7790c94cb97a5",
+  "gatewayFunctions": [
+    "0x1028c2bd",
+    "0x15b9a8b8",
+    "0x20f99c0a",
+    "0x263af8e8",
+    "0x37c6145a",
+    "0x3bd1adec",
+    "0x42cf3527",
+    "0x52283e35",
+    "0x5b94db27",
+    "0x5dbd8f6b",
+    "0x6ccae054",
+    "0x7095d471",
+    "0x734427c8",
+    "0x82230446",
+    "0x8c95ff1e",
+    "0x8da5cb5b",
+    "0x90ea7413",
+    "0x915ad7e9",
+    "0x96f4130c",
+    "0x9e0bbd9f",
+    "0xa67f534d",
+    "0xa69685b5",
+    "0xa7fc7a07",
+    "0xc3540448",
+    "0xe42e0ea9",
+    "0xfd326921"
+  ],
+  "chains": {
+    "1": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19",
+        "2": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "385": "HopImplL1V2.40d29c3b",
+        "386": "disabled",
+        "387": "ConnextImpl.f676cfb4",
+        "388": "AcrossImpl.394eb76f",
+        "389": "SynapseBridgeImpl.41211c5e",
+        "390": "ZkSyncBridgeImpl.d0304355",
+        "391": "StargateImplL2V2.597cb7cd",
+        "392": "StargateImplL2V2.06b6c4a9",
+        "393": "ConnextImpl.f676cfb4",
+        "397": "RainbowSwapImpl.7d9b14e8",
+        "398": "ConnextImpl.4273dbcd",
+        "399": "StargateImplL2V2.06b6c4a9",
+        "400": "StargateImplL2V2.06b6c4a9",
+        "401": "SymbiosisBridgeImpl.45280d1e",
+        "402": "ZeroXSwapImpl.7d9b14e8",
+        "403": "GnosisNativeBridgeImpl.30530bdc",
+        "404": "NativeOptimismStack.02c1d680",
+        "405": "NativeOptimismStack.02c1d680",
+        "406": "disabled",
+        "407": "CctpImpl.c5db64a4",
+        "408": "StargateImplL2V2.06b6c4a9",
+        "409": "NativeArbitrumImpl.7e8a6f23",
+        "410": "StargateImplL2V2.06b6c4a9",
+        "411": "NativeOptimismStack.c7db76c7",
+        "412": "SymbiosisBridgeImpl.45280d1e",
+        "413": "ZeroXSwapImpl.7d9b14e8",
+        "414": "RainbowSwapImpl.7d9b14e8",
+        "415": "HopImplL1V2.40d29c3b",
+        "416": "NativePolygonImpl.65259c81",
+        "417": "CelerV2Impl.e63ce5bf",
+        "418": "HyphenImpl.9c2e09c5",
+        "419": "NativeOptimismImpl.95143f20",
+        "420": "RefuelBridgeImpl.0ac2ea93",
+        "421": "OneInchImpl.7d9b14e8",
+        "422": "ScrollImpl.1176c5ed",
+        "423": "HopCctpImpl.a3546b95",
+        "424": "StargateImplL2V2.82f5438b",
+        "425": "ConnextImpl.dd433ef7",
+        "426": "AcrossImplV3.25ae2072",
+        "427": "NativeOptimismStackMode.efab57f5",
+        "428": "disabled",
+        "429": "AcrossImplV3.a05badaf",
+        "430": "StargateImplV2.f09c4732",
+        "431": "disabled",
+        "432": "SocketSwapImpl.49993252",
+        "433": "MantleNativeStack.15b6edc0",
+        "434": "ZeroxV2SwapImpl.49993252",
+        "435": "SocketSwapImpl.49993252",
+        "436": "NativeOptimismStackWithPortalInkNative.530883b4",
+        "437": "MayanBridgeImpl.9a2b4c5f",
+        "438": "MayanBridgeImpl.9a2b4c5f",
+        "439": "SocketSwapImpl.49993252",
+        "440": "CctpV2Impl.b8a7b536",
+        "441": "KyberSwapImpl.49993252",
+        "442": "SocketSwapImpl.49993252",
+        "443": "MayanBridgeImplV2.08feea66",
+        "444": "GnosisBridgeRouterImpl.c163bbf2",
+        "445": "StargateImplV2.5aeeaf37",
+        "446": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "10": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19",
+        "2": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "8": "OneInchImpl.97ce4d01",
+        "10": "RainbowSwapImpl.97ce4d01",
+        "14": "HopImplL2V2.6ff5db16",
+        "15": "HopImplL2V2.a0bd11d4",
+        "17": "HopImplL2V2.a0bd11d4",
+        "19": "OneInchImpl.7d9b14e8",
+        "385": "HopImplL2V2.6ff5db16",
+        "386": "ConnextImpl.f676cfb4",
+        "387": "ConnextImpl.f676cfb4",
+        "388": "AcrossImpl.394eb76f",
+        "389": "SynapseBridgeImpl.41211c5e",
+        "390": "StargateImplL2V2.a14624a9",
+        "391": "StargateImplL2V2.ab13b108",
+        "392": "StargateImplL2V2.597cb7cd",
+        "393": "StargateImplL2V2.06b6c4a9",
+        "394": "ConnextImpl.f676cfb4",
+        "395": "RainbowSwapImpl.7d9b14e8",
+        "396": "CctpImpl.c5db64a4",
+        "397": "ConnextImpl.4273dbcd",
+        "398": "StargateImplL2V2.06b6c4a9",
+        "399": "StargateImplL2V2.06b6c4a9",
+        "400": "SymbiosisBridgeImpl.45280d1e",
+        "401": "ZeroXSwapImpl.7d9b14e8",
+        "402": "disabled",
+        "403": "StargateImplL2V2.06b6c4a9",
+        "404": "StargateImplL2V2.06b6c4a9",
+        "405": "SymbiosisBridgeImpl.45280d1e",
+        "406": "ZeroXSwapImpl.7d9b14e8",
+        "407": "RainbowSwapImpl.7d9b14e8",
+        "408": "HopCctpImpl.f31fd4e7",
+        "409": "HopCctpImpl.a3546b95",
+        "410": "StargateImplL2V2.82f5438b",
+        "411": "ConnextImpl.dd433ef7",
+        "412": "AcrossImplV3.25ae2072",
+        "413": "AcrossImplV3.a05badaf",
+        "414": "StargateImplV2.f09c4732",
+        "415": "disabled",
+        "416": "SocketSwapImpl.49993252",
+        "417": "ZeroxV2SwapImpl.49993252",
+        "418": "SocketSwapImpl.49993252",
+        "419": "MayanBridgeImpl.9a2b4c5f",
+        "420": "MayanBridgeImpl.9a2b4c5f",
+        "421": "SocketSwapImpl.49993252",
+        "422": "KyberSwapImpl.49993252",
+        "423": "SocketSwapImpl.49993252",
+        "424": "CctpV2Impl.b8a7b536",
+        "425": "MayanBridgeImplV2.08feea66",
+        "426": "StargateImplV2.5aeeaf37",
+        "427": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "20-384"
+    },
+    "56": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19",
+        "2": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "3": "RefuelBridgeImpl.0ac2ea93",
+        "4": "StargateImplL2.fbf58f6e",
+        "7": "OneInchImpl.97ce4d01",
+        "9": "RainbowSwapImpl.97ce4d01",
+        "11": "CelerV2Impl.cdd9afdf",
+        "13": "CelerV2Impl.e63ce5bf",
+        "14": "OneInchImpl.7d9b14e8",
+        "385": "ConnextImpl.f676cfb4",
+        "386": "SynapseBridgeImpl.41211c5e",
+        "387": "StargateImplL2V2.597cb7cd",
+        "388": "StargateImplL2V2.06b6c4a9",
+        "389": "RainbowSwapImpl.7d9b14e8",
+        "390": "ConnextImpl.4273dbcd",
+        "391": "StargateImplL2V2.06b6c4a9",
+        "392": "SymbiosisBridgeImpl.45280d1e",
+        "393": "ZeroXSwapImpl.7d9b14e8",
+        "394": "disabled",
+        "395": "StargateImplL2V2.06b6c4a9",
+        "396": "SymbiosisBridgeImpl.45280d1e",
+        "397": "ZeroXSwapImpl.7d9b14e8",
+        "398": "RainbowSwapImpl.7d9b14e8",
+        "399": "StargateImplL2V2.82f5438b",
+        "400": "ConnextImpl.dd433ef7",
+        "401": "SuperBridgeImpl.f584352d",
+        "402": "StargateImplV2.f09c4732",
+        "403": "disabled",
+        "404": "SocketSwapImpl.49993252",
+        "405": "ZeroxV2SwapImpl.49993252",
+        "406": "SocketSwapImpl.49993252",
+        "407": "MayanBridgeImpl.9a2b4c5f",
+        "408": "MayanBridgeImpl.9a2b4c5f",
+        "409": "SocketSwapImpl.49993252",
+        "410": "KyberSwapImpl.49993252",
+        "411": "disabled",
+        "412": "SocketSwapImpl.49993252",
+        "413": "AcrossImplV3.a05badaf",
+        "414": "MayanBridgeImplV2.08feea66",
+        "415": "StargateImplV2.5aeeaf37",
+        "416": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "15-384"
+    },
+    "100": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.024b419f",
+        "1": "RefuelSwapAndBridgeController.c8a7e908",
+        "2": "FeesTakerController.c91f9b19",
+        "3": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "3": "RefuelBridgeImpl.0ac2ea93",
+        "5": "OneInchImpl.97ce4d01",
+        "6": "HopImplL2V2.6ff5db16",
+        "7": "HopImplL2V2.a0bd11d4",
+        "8": "HopImplL2V2.a0bd11d4",
+        "9": "OneInchImpl.7d9b14e8",
+        "385": "ConnextImpl.f676cfb4",
+        "386": "ConnextImpl.4273dbcd",
+        "387": "ConnextImpl.dd433ef7",
+        "388": "SocketSwapImpl.49993252",
+        "389": "SymbiosisBridgeImpl.34e5b8b1",
+        "390": "StargateImplV2.f09c4732",
+        "391": "StargateImplV2.5aeeaf37"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "10-384"
+    },
+    "130": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "385": "AcrossImplV3.a05badaf",
+        "386": "CctpImpl.6ff20658",
+        "387": "ZeroxV2SwapImpl.49993252",
+        "388": "CctpV2Impl.b8a7b536",
+        "389": "MayanBridgeImplV2.08feea66",
+        "390": "StargateImplV2.5aeeaf37",
+        "391": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "137": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19",
+        "2": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "3": "HyphenImpl.9c2e09c5",
+        "9": "OneInchImpl.97ce4d01",
+        "13": "RainbowSwapImpl.97ce4d01",
+        "15": "ZeroXSwapImpl.97ce4d01",
+        "17": "CelerV2Impl.cdd9afdf",
+        "18": "HopImplL2V2.6ff5db16",
+        "19": "HopImplL2V2.a0bd11d4",
+        "22": "HopImplL2V2.a0bd11d4",
+        "24": "OneInchImpl.7d9b14e8",
+        "385": "ZeroXSwapImpl.97ce4d01",
+        "386": "ZeroXSwapImpl.97ce4d01",
+        "389": "CelerV2Impl.cdd9afdf",
+        "390": "HopImplL2V2.6ff5db16",
+        "391": "ConnextImpl.f676cfb4",
+        "392": "AcrossImpl.394eb76f",
+        "393": "SynapseBridgeImpl.41211c5e",
+        "394": "StargateImplL2V2.597cb7cd",
+        "395": "StargateImplL2V2.06b6c4a9",
+        "396": "RainbowSwapImpl.7d9b14e8",
+        "397": "ConnextImpl.4273dbcd",
+        "398": "StargateImplL2V2.06b6c4a9",
+        "399": "StargateImplL2V2.06b6c4a9",
+        "400": "SymbiosisBridgeImpl.45280d1e",
+        "401": "SymbiosisBridgeImpl.45280d1e",
+        "402": "ZeroXSwapImpl.7d9b14e8",
+        "403": "CctpImpl.c5db64a4",
+        "404": "disabled",
+        "405": "StargateImplL2V2.06b6c4a9",
+        "406": "SymbiosisBridgeImpl.45280d1e",
+        "407": "ZeroXSwapImpl.7d9b14e8",
+        "408": "RainbowSwapImpl.7d9b14e8",
+        "409": "HopCctpImpl.f31fd4e7",
+        "410": "HopCctpImpl.f31fd4e7",
+        "411": "HopCctpImpl.f31fd4e7",
+        "412": "HopCctpImpl.a3546b95",
+        "413": "StargateImplL2V2.82f5438b",
+        "414": "ConnextImpl.dd433ef7",
+        "415": "AcrossImplV3.25ae2072",
+        "416": "AcrossImplV3.a05badaf",
+        "417": "SuperBridgeImpl.f584352d",
+        "418": "StargateImplV2.f09c4732",
+        "419": "disabled",
+        "420": "SocketSwapImpl.49993252",
+        "421": "ZeroxV2SwapImpl.49993252",
+        "422": "SocketSwapImpl.49993252",
+        "423": "MayanBridgeImpl.9a2b4c5f",
+        "424": "MayanBridgeImpl.9a2b4c5f",
+        "425": "SocketSwapImpl.49993252",
+        "426": "disabled",
+        "427": "KyberSwapImpl.49993252",
+        "428": "SocketSwapImpl.49993252",
+        "429": "CctpV2Impl.b8a7b536",
+        "430": "MayanBridgeImplV2.08feea66",
+        "431": "StargateImplV2.5aeeaf37",
+        "432": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "20,25-384"
+    },
+    "146": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "385": "CctpV2Impl.b8a7b536",
+        "386": "KyberSwapImpl.49993252",
+        "387": "SocketSwapImpl.49993252",
+        "388": "SocketSwapImpl.49993252",
+        "389": "StargateImplV2.5aeeaf37"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "250": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19",
+        "2": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "7": "OneInchImpl.97ce4d01",
+        "13": "OneInchImpl.7d9b14e8",
+        "385": "SynapseBridgeImpl.41211c5e",
+        "386": "StargateImplL2V2.597cb7cd",
+        "387": "StargateImplL2V2.06b6c4a9",
+        "388": "StargateImplL2V2.06b6c4a9"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "14-384"
+    },
+    "480": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "385": "ZeroxV2SwapImpl.49993252",
+        "386": "CctpV2Impl.b8a7b536",
+        "387": "AcrossImplV3.a05badaf",
+        "388": "StargateImplV2.5aeeaf37",
+        "389": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "5000": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "385": "SymbiosisBridgeImpl.45280d1e",
+        "386": "RefuelBridgeImpl.0ac2ea93",
+        "387": "StargateImplV2.f09c4732",
+        "388": "ZeroxV2SwapImpl.49993252",
+        "389": "SocketSwapImpl.49993252",
+        "390": "KyberSwapImpl.49993252",
+        "391": "StargateImplV2.5aeeaf37"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "8453": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "385": "HopImplL2V2.a0bd11d4",
+        "386": "RefuelBridgeImpl.0ac2ea93",
+        "387": "disabled",
+        "388": "SynapseBridgeImpl.41211c5e",
+        "389": "RainbowSwapImpl.7d9b14e8",
+        "390": "HopImplL2V2.a0bd11d4",
+        "391": "OneInchImpl.7d9b14e8",
+        "392": "AcrossImpl.394eb76f",
+        "393": "StargateImplL2V2.06b6c4a9",
+        "394": "StargateImplL2V2.06b6c4a9",
+        "395": "StargateImplL2V2.06b6c4a9",
+        "396": "SymbiosisBridgeImpl.45280d1e",
+        "397": "CctpImpl.c5db64a4",
+        "398": "ZeroXSwapImpl.7d9b14e8",
+        "399": "disabled",
+        "400": "disabled",
+        "401": "StargateImplL2V2.06b6c4a9",
+        "402": "StargateImplL2V2.06b6c4a9",
+        "403": "SymbiosisBridgeImpl.45280d1e",
+        "404": "ZeroXSwapImpl.7d9b14e8",
+        "405": "RainbowSwapImpl.7d9b14e8",
+        "406": "HopCctpImpl.f31fd4e7",
+        "407": "HopCctpImpl.a3546b95",
+        "408": "StargateImplL2V2.82f5438b",
+        "409": "SymbiosisBridgeImpl.34e5b8b1",
+        "410": "AcrossImplV3.25ae2072",
+        "411": "AcrossImplV3.a05badaf",
+        "412": "SuperBridgeImpl.f584352d",
+        "413": "StargateImplV2.f09c4732",
+        "414": "disabled",
+        "415": "SocketSwapImpl.49993252",
+        "416": "ZeroxV2SwapImpl.49993252",
+        "417": "SocketSwapImpl.49993252",
+        "418": "MayanBridgeImpl.9a2b4c5f",
+        "419": "MayanBridgeImpl.9a2b4c5f",
+        "420": "NativeB3Bridge.efab57f5",
+        "421": "SocketSwapImpl.49993252",
+        "422": "CctpV2Impl.b8a7b536",
+        "423": "KyberSwapImpl.49993252",
+        "424": "SocketSwapImpl.49993252",
+        "425": "MayanBridgeImplV2.08feea66",
+        "426": "StargateImplV2.5aeeaf37",
+        "427": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "34443": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "387": "StargateImplV2.5aeeaf37"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "42161": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19",
+        "2": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "10": "OneInchImpl.97ce4d01",
+        "12": "RainbowSwapImpl.97ce4d01",
+        "14": "CelerV2Impl.cdd9afdf",
+        "15": "HopImplL2V2.6ff5db16",
+        "16": "HopImplL2V2.a0bd11d4",
+        "18": "HopImplL2V2.a0bd11d4",
+        "20": "OneInchImpl.7d9b14e8",
+        "385": "CelerV2Impl.cdd9afdf",
+        "386": "ConnextImpl.f676cfb4",
+        "387": "AcrossImpl.394eb76f",
+        "388": "AcrossImpl.394eb76f",
+        "389": "SynapseBridgeImpl.41211c5e",
+        "390": "SynapseBridgeImpl.41211c5e",
+        "391": "SynapseBridgeImpl.41211c5e",
+        "392": "StargateImplL2V2.a14624a9",
+        "393": "StargateImplL2V2.597cb7cd",
+        "394": "StargateImplL2V2.06b6c4a9",
+        "395": "ConnextImpl.f676cfb4",
+        "396": "CctpImpl.c5db64a4",
+        "397": "RainbowSwapImpl.7d9b14e8",
+        "398": "ConnextImpl.4273dbcd",
+        "399": "StargateImplL2V2.06b6c4a9",
+        "400": "StargateImplL2V2.06b6c4a9",
+        "401": "SymbiosisBridgeImpl.45280d1e",
+        "402": "ZeroXSwapImpl.7d9b14e8",
+        "403": "disabled",
+        "404": "StargateImplL2V2.06b6c4a9",
+        "405": "StargateImplL2V2.06b6c4a9",
+        "406": "SymbiosisBridgeImpl.45280d1e",
+        "407": "ZeroXSwapImpl.7d9b14e8",
+        "408": "RainbowSwapImpl.7d9b14e8",
+        "409": "HopCctpImpl.f31fd4e7",
+        "410": "HopCctpImpl.a3546b95",
+        "411": "StargateImplL2V2.82f5438b",
+        "412": "ConnextImpl.dd433ef7",
+        "413": "AcrossImplV3.25ae2072",
+        "414": "AcrossImpl.6a059e5d",
+        "415": "AcrossImplV3.a05badaf",
+        "416": "SuperBridgeImpl.f584352d",
+        "417": "StargateImplV2.f09c4732",
+        "418": "disabled",
+        "419": "SocketSwapImpl.49993252",
+        "420": "ZeroxV2SwapImpl.49993252",
+        "421": "SocketSwapImpl.49993252",
+        "422": "MayanBridgeImpl.9a2b4c5f",
+        "423": "disabled",
+        "424": "MayanBridgeImpl.9a2b4c5f",
+        "425": "SocketSwapImpl.49993252",
+        "426": "CctpV2Impl.b8a7b536",
+        "427": "KyberSwapImpl.49993252",
+        "428": "SocketSwapImpl.49993252",
+        "429": "MayanBridgeImplV2.08feea66",
+        "430": "StargateImplV2.5aeeaf37",
+        "431": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "9,21-384"
+    },
+    "43114": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19",
+        "2": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "0": "HyphenImpl.9c2e09c5",
+        "2": "HyphenImpl.9c2e09c5",
+        "7": "OneInchImpl.97ce4d01",
+        "13": "OneInchImpl.7d9b14e8",
+        "385": "CctpImpl.c5db64a4",
+        "386": "SynapseBridgeImpl.41211c5e",
+        "387": "StargateImplL2V2.597cb7cd",
+        "388": "StargateImplL2V2.06b6c4a9",
+        "389": "StargateImplL2V2.06b6c4a9",
+        "390": "SymbiosisBridgeImpl.45280d1e",
+        "391": "ZeroXSwapImpl.7d9b14e8",
+        "392": "disabled",
+        "393": "RainbowSwapImpl.7d9b14e8",
+        "394": "StargateImplL2V2.06b6c4a9",
+        "395": "SymbiosisBridgeImpl.45280d1e",
+        "396": "ZeroXSwapImpl.7d9b14e8",
+        "397": "RainbowSwapImpl.7d9b14e8",
+        "398": "StargateImplL2V2.82f5438b",
+        "399": "StargateImplV2.f09c4732",
+        "400": "disabled",
+        "401": "SocketSwapImpl.49993252",
+        "402": "ZeroxV2SwapImpl.49993252",
+        "403": "SocketSwapImpl.49993252",
+        "404": "MayanBridgeImpl.9a2b4c5f",
+        "405": "MayanBridgeImpl.9a2b4c5f",
+        "406": "SocketSwapImpl.49993252",
+        "407": "CctpV2Impl.b8a7b536",
+        "408": "KyberSwapImpl.49993252",
+        "409": "SocketSwapImpl.49993252",
+        "410": "MayanBridgeImplV2.08feea66",
+        "411": "StargateImplV2.5aeeaf37"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "14-384"
+    },
+    "57073": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "385": "AcrossImplV3.a05badaf",
+        "386": "SocketSwapImpl.49993252",
+        "387": "SocketSwapImpl.49993252",
+        "388": "StargateImplV2.5aeeaf37",
+        "389": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "59144": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "385": "HopImplL2V2.a0bd11d4",
+        "386": "RefuelSwapAndBridgeController.c8a7e908",
+        "387": "FeesTakerController.c91f9b19",
+        "388": "SymbiosisBridgeImpl.45280d1e",
+        "389": "AcrossImpl.6a059e5d",
+        "390": "AcrossImplV3.25ae2072",
+        "391": "RefuelBridgeImpl.39f8b539",
+        "392": "AcrossImplV3.a05badaf",
+        "393": "StargateImplV2.f09c4732",
+        "394": "ZeroxV2SwapImpl.49993252",
+        "395": "SocketSwapImpl.49993252",
+        "396": "SocketSwapImpl.49993252",
+        "397": "CctpV2Impl.b8a7b536",
+        "398": "KyberSwapImpl.49993252",
+        "399": "SocketSwapImpl.49993252",
+        "400": "MayanBridgeImplV2.08feea66",
+        "401": "StargateImplV2.5aeeaf37",
+        "402": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "80094": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "385": "SymbiosisBridgeImpl.34e5b8b1",
+        "386": "SocketSwapImpl.49993252",
+        "387": "KyberSwapImpl.49993252",
+        "388": "SocketSwapImpl.49993252",
+        "389": "StargateImplV2.5aeeaf37"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "534352": {
+      "controllers": {
+        "0": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "386": "StargateImplV2.f09c4732",
+        "387": "AcrossImplV3.a05badaf",
+        "388": "ZeroxV2SwapImpl.49993252",
+        "389": "SocketSwapImpl.49993252",
+        "390": "SocketSwapImpl.49993252",
+        "391": "KyberSwapImpl.49993252",
+        "392": "SocketSwapImpl.49993252",
+        "393": "StargateImplV2.5aeeaf37",
+        "394": "AcrossImplV3.1d038d8b"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "0-384"
+    },
+    "1313161554": {
+      "controllers": {
+        "0": "RefuelSwapAndBridgeController.c8a7e908",
+        "1": "FeesTakerController.c91f9b19",
+        "2": "FeesTakerController.c91f9b19"
+      },
+      "routes": {
+        "6": "OneInchImpl.7d9b14e8",
+        "385": "SynapseBridgeImpl.41211c5e"
+      },
+      "emptyControllers": "",
+      "emptyRoutes": "7-384"
+    }
+  },
+  "implementations": {
+    "AcrossImpl.394eb76f": {
+      "name": "AcrossImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x6ccae054",
+        "0x762a8b19",
+        "0x76cfd5d0",
+        "0x84adb0cb",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "AcrossImpl.6a059e5d": {
+      "name": "AcrossImpl",
+      "functions": [
+        "0x6ccae054",
+        "0x762a8b19",
+        "0x76cfd5d0",
+        "0x84adb0cb",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "AcrossImplV3.1d038d8b": {
+      "name": "AcrossImplV3",
+      "functions": [
+        "0x55153e59",
+        "0x6ccae054",
+        "0xa3b8bfba",
+        "0xb3dc8da4",
+        "0xcc54d224",
+        "0xe42e0ea9"
+      ]
+    },
+    "AcrossImplV3.25ae2072": {
+      "name": "AcrossImplV3",
+      "functions": [
+        "0x0bdc4361",
+        "0x19374651",
+        "0x2303e527",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "AcrossImplV3.a05badaf": {
+      "name": "AcrossImplV3",
+      "functions": [
+        "0x6abfb9ea",
+        "0x6ccae054",
+        "0x792ebcb9",
+        "0xb3dc8da4",
+        "0xe421f352",
+        "0xe42e0ea9"
+      ]
+    },
+    "CctpImpl.6ff20658": {
+      "name": "CctpImpl",
+      "functions": [
+        "0x3e508058",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xb7dfe9d0",
+        "0xe42e0ea9"
+      ]
+    },
+    "CctpImpl.c5db64a4": {
+      "name": "CctpImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x3e508058",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xb7dfe9d0",
+        "0xe42e0ea9"
+      ]
+    },
+    "CctpV2Impl.b8a7b536": {
+      "name": "CctpV2Impl",
+      "functions": [
+        "0x3ca7f5bc",
+        "0x4db9cf6a",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "CelerV2Impl.cdd9afdf": {
+      "name": "CelerV2Impl",
+      "functions": [
+        "0x14eb5e53",
+        "0x24d97a4a",
+        "0x4ac3af09",
+        "0x52106ce9",
+        "0x6ccae054",
+        "0x741eec3b",
+        "0x7d975f0b",
+        "0xad1977e5",
+        "0xb3dc8da4",
+        "0xc5ab4db3",
+        "0xe42e0ea9"
+      ]
+    },
+    "CelerV2Impl.e63ce5bf": {
+      "name": "CelerV2Impl",
+      "functions": [
+        "0x14eb5e53",
+        "0x24d97a4a",
+        "0x2fb8d9e1",
+        "0x4ac3af09",
+        "0x52106ce9",
+        "0x57cb7f57",
+        "0x6ccae054",
+        "0x741eec3b",
+        "0x7d975f0b",
+        "0xad1977e5",
+        "0xb3dc8da4",
+        "0xc5ab4db3",
+        "0xe42e0ea9"
+      ]
+    },
+    "ConnextImpl.4273dbcd": {
+      "name": "ConnextImpl",
+      "functions": [
+        "0x0465bc6b",
+        "0x24d97a4a",
+        "0x6ccae054",
+        "0x8cb110cc",
+        "0x91d2c64f",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "ConnextImpl.dd433ef7": {
+      "name": "ConnextImpl",
+      "functions": [
+        "0x0465bc6b",
+        "0x6ccae054",
+        "0x8cb110cc",
+        "0x91d2c64f",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "ConnextImpl.f676cfb4": {
+      "name": "ConnextImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x4fab1677",
+        "0x6ccae054",
+        "0x9c5361d9",
+        "0xb3dc8da4",
+        "0xcdbe25a7",
+        "0xe42e0ea9"
+      ]
+    },
+    "FeesTakerController.c91f9b19": {
+      "name": "FeesTakerController",
+      "functions": [
+        "0x54d70d89",
+        "0x642b5ceb",
+        "0x6678f790",
+        "0x7cd5c291",
+        "0x89fa08ec"
+      ],
+      "swapReturnWords": 2
+    },
+    "GnosisBridgeRouterImpl.c163bbf2": {
+      "name": "GnosisBridgeRouterImpl",
+      "functions": [
+        "0x3bf5c228",
+        "0x6ccae054",
+        "0xae9dc627",
+        "0xb3dc8da4",
+        "0xe42e0ea9",
+        "0xfcb23eb0"
+      ]
+    },
+    "GnosisNativeBridgeImpl.30530bdc": {
+      "name": "GnosisNativeBridgeImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x467c86e6",
+        "0x6b2f9dcc",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xe42e0ea9",
+        "0xfcb23eb0"
+      ]
+    },
+    "HopCctpImpl.a3546b95": {
+      "name": "HopCctpImpl",
+      "functions": [
+        "0x3317615c",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xc4583e5a",
+        "0xe42e0ea9"
+      ]
+    },
+    "HopCctpImpl.f31fd4e7": {
+      "name": "HopCctpImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x3317615c",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xc4583e5a",
+        "0xe42e0ea9"
+      ]
+    },
+    "HopImplL1V2.40d29c3b": {
+      "name": "HopImplL1V2",
+      "functions": [
+        "0x24d97a4a",
+        "0x487d46c7",
+        "0x52106ce9",
+        "0x6ccae054",
+        "0xad1977e5",
+        "0xb3dc8da4",
+        "0xd025dec0",
+        "0xe42e0ea9",
+        "0xeb61cf56"
+      ]
+    },
+    "HopImplL2V2.6ff5db16": {
+      "name": "HopImplL2V2",
+      "functions": [
+        "0x24d97a4a",
+        "0x52106ce9",
+        "0x6ccae054",
+        "0xad1977e5",
+        "0xb3dc8da4",
+        "0xb8fc75e1",
+        "0xc48c3b42",
+        "0xc8a6285e",
+        "0xe42e0ea9"
+      ]
+    },
+    "HopImplL2V2.a0bd11d4": {
+      "name": "HopImplL2V2",
+      "functions": [
+        "0x24d97a4a",
+        "0x52106ce9",
+        "0x6ccae054",
+        "0x76c404df",
+        "0xad1977e5",
+        "0xb3dc8da4",
+        "0xb8fc75e1",
+        "0xc48c3b42",
+        "0xc8a6285e",
+        "0xcd1bd1ca",
+        "0xe42e0ea9"
+      ]
+    },
+    "HyphenImpl.9c2e09c5": {
+      "name": "HyphenImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x271c14d4",
+        "0x46e0f5dc",
+        "0x6ccae054",
+        "0xa6efdf5b",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "KyberSwapImpl.49993252": {
+      "name": "KyberSwapImpl",
+      "functions": [
+        "0x6ccae054",
+        "0x7899f9ed",
+        "0xe42e0ea9",
+        "0xee8f0b86"
+      ]
+    },
+    "MantleNativeStack.15b6edc0": {
+      "name": "MantleNativeStack",
+      "functions": [
+        "0x0541983c",
+        "0x4bc38284",
+        "0x6ccae054",
+        "0x91e989b8",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "MayanBridgeImpl.9a2b4c5f": {
+      "name": "MayanBridgeImpl",
+      "functions": [
+        "0x4a61c028",
+        "0x6ccae054",
+        "0x7cbd6dec",
+        "0xb3dc8da4",
+        "0xe42e0ea9",
+        "0xeead1ec1"
+      ]
+    },
+    "MayanBridgeImplV2.08feea66": {
+      "name": "MayanBridgeImplV2",
+      "functions": [
+        "0x3b43789c",
+        "0x6ccae054",
+        "0x8231a98b",
+        "0xa57fbaf8",
+        "0xb3dc8da4",
+        "0xc41719e4",
+        "0xe42e0ea9",
+        "0xec60816a"
+      ]
+    },
+    "NativeArbitrumImpl.7e8a6f23": {
+      "name": "NativeArbitrumImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x340a4123",
+        "0x549ecae6",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "NativeB3Bridge.efab57f5": {
+      "name": "NativeB3Bridge",
+      "functions": [
+        "0x6ccae054",
+        "0xa24ef789",
+        "0xa5a618b1",
+        "0xb3dc8da4",
+        "0xc2157c7b",
+        "0xe42e0ea9"
+      ]
+    },
+    "NativeOptimismImpl.95143f20": {
+      "name": "NativeOptimismImpl",
+      "functions": [
+        "0x0f384c7e",
+        "0x24d97a4a",
+        "0x2f781ab3",
+        "0x6ccae054",
+        "0x7d750cf8",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "NativeOptimismStack.02c1d680": {
+      "name": "NativeOptimismStack",
+      "functions": [
+        "0x24d97a4a",
+        "0x2f5e765f",
+        "0x6ccae054",
+        "0xa5a618b1",
+        "0xb3dc8da4",
+        "0xc2157c7b",
+        "0xe42e0ea9"
+      ]
+    },
+    "NativeOptimismStack.c7db76c7": {
+      "name": "NativeOptimismStack",
+      "functions": [
+        "0x24d97a4a",
+        "0x6ccae054",
+        "0xa24ef789",
+        "0xa5a618b1",
+        "0xb3dc8da4",
+        "0xc2157c7b",
+        "0xe42e0ea9"
+      ]
+    },
+    "NativeOptimismStackMode.efab57f5": {
+      "name": "NativeOptimismStackMode",
+      "functions": [
+        "0x6ccae054",
+        "0xa24ef789",
+        "0xa5a618b1",
+        "0xb3dc8da4",
+        "0xc2157c7b",
+        "0xe42e0ea9"
+      ]
+    },
+    "NativeOptimismStackWithPortalInkNative.530883b4": {
+      "name": "NativeOptimismStackWithPortalInkNative",
+      "functions": [
+        "0x2f5e765f",
+        "0x6ccae054",
+        "0xa5a618b1",
+        "0xb3dc8da4",
+        "0xc2157c7b",
+        "0xe42e0ea9"
+      ]
+    },
+    "NativePolygonImpl.65259c81": {
+      "name": "NativePolygonImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x6ccae054",
+        "0x7530318d",
+        "0x8091c726",
+        "0x82230446",
+        "0x965fd3c9",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "OneInchImpl.7d9b14e8": {
+      "name": "OneInchImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x6ccae054",
+        "0x7899f9ed",
+        "0xe42e0ea9",
+        "0xee8f0b86"
+      ]
+    },
+    "OneInchImpl.97ce4d01": {
+      "name": "OneInchImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x545ebbb0",
+        "0x6ccae054",
+        "0xa2c7302c",
+        "0xe42e0ea9"
+      ]
+    },
+    "RainbowSwapImpl.7d9b14e8": {
+      "name": "RainbowSwapImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x6ccae054",
+        "0x7899f9ed",
+        "0xe42e0ea9",
+        "0xee8f0b86"
+      ]
+    },
+    "RainbowSwapImpl.97ce4d01": {
+      "name": "RainbowSwapImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x545ebbb0",
+        "0x6ccae054",
+        "0xa2c7302c",
+        "0xe42e0ea9"
+      ]
+    },
+    "RefuelBridgeImpl.0ac2ea93": {
+      "name": "RefuelBridgeImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x6ccae054",
+        "0xad69fa4f",
+        "0xb3dc8da4",
+        "0xe42e0ea9",
+        "0xf2bc902e"
+      ]
+    },
+    "RefuelBridgeImpl.39f8b539": {
+      "name": "RefuelBridgeImpl",
+      "functions": [
+        "0x6ccae054",
+        "0xad69fa4f",
+        "0xb3dc8da4",
+        "0xe42e0ea9",
+        "0xf2bc902e"
+      ]
+    },
+    "RefuelSwapAndBridgeController.024b419f": {
+      "name": "RefuelSwapAndBridgeController",
+      "functions": [
+        "0x12350649"
+      ],
+      "swapReturnWords": 1
+    },
+    "RefuelSwapAndBridgeController.c8a7e908": {
+      "name": "RefuelSwapAndBridgeController",
+      "functions": [
+        "0x12350649"
+      ],
+      "swapReturnWords": 2
+    },
+    "ScrollImpl.1176c5ed": {
+      "name": "ScrollImpl",
+      "functions": [
+        "0x29d19652",
+        "0x6ccae054",
+        "0x8d185520",
+        "0xa8ce5639",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "SocketSwapImpl.49993252": {
+      "name": "SocketSwapImpl",
+      "functions": [
+        "0x6ccae054",
+        "0x7899f9ed",
+        "0xe42e0ea9",
+        "0xee8f0b86"
+      ]
+    },
+    "StargateImplL2.fbf58f6e": {
+      "name": "StargateImplL2",
+      "functions": [
+        "0x24d97a4a",
+        "0x6ccae054",
+        "0x8205e20b",
+        "0xa4b48643",
+        "0xb3dc8da4",
+        "0xcce3a3bd",
+        "0xe42e0ea9"
+      ]
+    },
+    "StargateImplL2V2.06b6c4a9": {
+      "name": "StargateImplL2V2",
+      "functions": [
+        "0x24d97a4a",
+        "0x2ffc4222",
+        "0x6ccae054",
+        "0xa1b4f14b",
+        "0xb1f98a65",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "StargateImplL2V2.597cb7cd": {
+      "name": "StargateImplL2V2",
+      "functions": [
+        "0x24d97a4a",
+        "0x2ffc4222",
+        "0x6ccae054",
+        "0x8ec62e4e",
+        "0xb1f98a65",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "StargateImplL2V2.82f5438b": {
+      "name": "StargateImplL2V2",
+      "functions": [
+        "0x2ffc4222",
+        "0x6ccae054",
+        "0xa1b4f14b",
+        "0xb1f98a65",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "StargateImplL2V2.a14624a9": {
+      "name": "StargateImplL2V2",
+      "functions": [
+        "0x24d97a4a",
+        "0x6ccae054",
+        "0x8205e20b",
+        "0xa4b48643",
+        "0xaf1795c6",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "StargateImplL2V2.ab13b108": {
+      "name": "StargateImplL2V2",
+      "functions": [
+        "0x24d97a4a",
+        "0x2ffc4222",
+        "0x6ccae054",
+        "0x72b6c361",
+        "0xb3dc8da4",
+        "0xe42e0ea9",
+        "0xfb74fd9f"
+      ]
+    },
+    "StargateImplV2.5aeeaf37": {
+      "name": "StargateImplV2",
+      "functions": [
+        "0x51c0f7b0",
+        "0x6ccae054",
+        "0x7eee0611",
+        "0xb3dc8da4",
+        "0xdb32a6bf",
+        "0xe42e0ea9"
+      ]
+    },
+    "StargateImplV2.f09c4732": {
+      "name": "StargateImplV2",
+      "functions": [
+        "0x442e8c1e",
+        "0x5da11e77",
+        "0x6ccae054",
+        "0x932cb6dc",
+        "0xb3dc8da4",
+        "0xe42e0ea9"
+      ]
+    },
+    "SuperBridgeImpl.f584352d": {
+      "name": "SuperBridgeImpl",
+      "functions": [
+        "0x621785d4",
+        "0x6ccae054",
+        "0x738beb14",
+        "0xb3dc8da4",
+        "0xcb52a126",
+        "0xe42e0ea9"
+      ]
+    },
+    "SymbiosisBridgeImpl.34e5b8b1": {
+      "name": "SymbiosisBridgeImpl",
+      "functions": [
+        "0x19c645bc",
+        "0x5258a6c1",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xe42e0ea9",
+        "0xe50182c8"
+      ]
+    },
+    "SymbiosisBridgeImpl.45280d1e": {
+      "name": "SymbiosisBridgeImpl",
+      "functions": [
+        "0x19c645bc",
+        "0x24d97a4a",
+        "0x5258a6c1",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xe42e0ea9",
+        "0xe50182c8"
+      ]
+    },
+    "SynapseBridgeImpl.41211c5e": {
+      "name": "SynapseBridgeImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x2605e023",
+        "0x6ccae054",
+        "0x75bbf1a2",
+        "0xb3dc8da4",
+        "0xd5c92540",
+        "0xe42e0ea9"
+      ]
+    },
+    "ZeroXSwapImpl.7d9b14e8": {
+      "name": "ZeroXSwapImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x6ccae054",
+        "0x7899f9ed",
+        "0xe42e0ea9",
+        "0xee8f0b86"
+      ]
+    },
+    "ZeroXSwapImpl.97ce4d01": {
+      "name": "ZeroXSwapImpl",
+      "functions": [
+        "0x24d97a4a",
+        "0x545ebbb0",
+        "0x6ccae054",
+        "0xa2c7302c",
+        "0xe42e0ea9"
+      ]
+    },
+    "ZeroxV2SwapImpl.49993252": {
+      "name": "ZeroxV2SwapImpl",
+      "functions": [
+        "0x6ccae054",
+        "0x7899f9ed",
+        "0xe42e0ea9",
+        "0xee8f0b86"
+      ]
+    },
+    "ZkSyncBridgeImpl.d0304355": {
+      "name": "ZkSyncBridgeImpl",
+      "functions": [
+        "0x020cc656",
+        "0x24d97a4a",
+        "0x2f624442",
+        "0x6ccae054",
+        "0xb3dc8da4",
+        "0xbc7e51b9",
+        "0xe42e0ea9"
+      ]
+    }
+  },
+  "functions": {
+    "0x020cc656": {
+      "signature": "swapAndBridge(uint32,bytes,(uint256,uint256,bytes32,address,address,uint256,uint256,uint256))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "zkSyncBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "amount",
+              "type": "uint256"
+            },
+            {
+              "name": "fees",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "token",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "l2TxGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "l2TxGasPerPubdataByte",
+              "type": "uint256"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x0465bc6b": {
+      "signature": "swapAndBridge(uint32,bytes,(uint256,uint256,uint256,uint32,address,bytes32,bytes,address))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "connextBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "slippage",
+              "type": "uint256"
+            },
+            {
+              "name": "relayerFee",
+              "type": "uint256"
+            },
+            {
+              "name": "dstChainDomain",
+              "type": "uint32"
+            },
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "callData",
+              "type": "bytes"
+            },
+            {
+              "name": "delegate",
+              "type": "address"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x0541983c": {
+      "signature": "bridgeERC20To(address,address,uint32,bytes32,uint256,address,uint256,bytes)",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "l2Gas",
+          "type": "uint32"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "l2Token",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x0bdc4361": {
+      "signature": "bridgeERC20To(uint256,(address[],address[],uint256[],uint32[],bytes32))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "acrossBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "senderReceiverAddresses",
+              "type": "address[]"
+            },
+            {
+              "name": "inputOutputTokens",
+              "type": "address[]"
+            },
+            {
+              "name": "outputAmountToChainIdArray",
+              "type": "uint256[]"
+            },
+            {
+              "name": "quoteAndDeadlineTimeStamps",
+              "type": "uint32[]"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x0f384c7e": {
+      "signature": "bridgeERC20To(address,address,address,uint32,(bytes32,bytes32),uint256,uint256,address,bytes)",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "customBridgeAddress",
+          "type": "address"
+        },
+        {
+          "name": "l2Gas",
+          "type": "uint32"
+        },
+        {
+          "name": "optimismData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "currencyKey",
+              "type": "bytes32"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "interfaceId",
+          "type": "uint256"
+        },
+        {
+          "name": "l2Token",
+          "type": "address"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x1028c2bd": {
+      "signature": "executeRoute(uint32,bytes)",
+      "args": [
+        {
+          "name": "routeId",
+          "type": "uint32"
+        },
+        {
+          "name": "routeData",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes"
+    },
+    "0x12350649": {
+      "signature": "refuelAndSwapAndBridge((uint32,bytes,uint32,bytes,uint32,bytes))",
+      "args": [
+        {
+          "name": "rsbRequest",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "refuelRouteId",
+              "type": "uint32"
+            },
+            {
+              "name": "refuelData",
+              "type": "bytes"
+            },
+            {
+              "name": "swapRouteId",
+              "type": "uint32"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "bridgeRouteId",
+              "type": "uint32"
+            },
+            {
+              "name": "bridgeData",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": "bytes"
+    },
+    "0x14eb5e53": {
+      "signature": "refundCelerUserAdmin(address,bytes,bytes[],address[],uint256[])",
+      "args": [
+        {
+          "name": "_receiver",
+          "type": "address"
+        },
+        {
+          "name": "_request",
+          "type": "bytes"
+        },
+        {
+          "name": "_sigs",
+          "type": "bytes[]"
+        },
+        {
+          "name": "_signers",
+          "type": "address[]"
+        },
+        {
+          "name": "_powers",
+          "type": "uint256[]"
+        }
+      ],
+      "returns": ""
+    },
+    "0x15b9a8b8": {
+      "signature": "controllerCount()",
+      "args": [],
+      "returns": "uint32"
+    },
+    "0x19374651": {
+      "signature": "swapAndBridge(uint32,bytes,(address[],address,uint256[],uint32[],bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "acrossBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "senderReceiverAddresses",
+              "type": "address[]"
+            },
+            {
+              "name": "outputToken",
+              "type": "address"
+            },
+            {
+              "name": "outputAmountToChainIdArray",
+              "type": "uint256[]"
+            },
+            {
+              "name": "quoteAndDeadlineTimeStamps",
+              "type": "uint32[]"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x19c645bc": {
+      "signature": "bridgeNativeTo(bytes32,address,uint256,(bytes,bytes,address[],address,address,uint256,bool,address,bytes))",
+      "args": [
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "_symbiosisData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "firstSwapCalldata",
+              "type": "bytes"
+            },
+            {
+              "name": "secondSwapCalldata",
+              "type": "bytes"
+            },
+            {
+              "name": "approvedTokens",
+              "type": "address[]"
+            },
+            {
+              "name": "firstDexRouter",
+              "type": "address"
+            },
+            {
+              "name": "secondDexRouter",
+              "type": "address"
+            },
+            {
+              "name": "amount",
+              "type": "uint256"
+            },
+            {
+              "name": "nativeIn",
+              "type": "bool"
+            },
+            {
+              "name": "relayRecipient",
+              "type": "address"
+            },
+            {
+              "name": "otherSideCalldata",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x20f99c0a": {
+      "signature": "nominee()",
+      "args": [],
+      "returns": "address"
+    },
+    "0x2303e527": {
+      "signature": "bridgeNativeTo(uint256,(address[],address,uint256[],uint32[],bytes32))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "acrossBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "senderReceiverAddresses",
+              "type": "address[]"
+            },
+            {
+              "name": "outputToken",
+              "type": "address"
+            },
+            {
+              "name": "outputAmountToChainIdArray",
+              "type": "uint256[]"
+            },
+            {
+              "name": "quoteAndDeadlineTimeStamps",
+              "type": "uint32[]"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x24d97a4a": {
+      "signature": "killme()",
+      "args": [],
+      "returns": ""
+    },
+    "0x2605e023": {
+      "signature": "swapAndBridge(uint32,bytes,(address,uint256,bytes32,(address,address,uint256,uint256,bytes),(address,address,uint256,uint256,bytes)))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "synapseData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "originQuery",
+              "type": "tuple",
+              "components": [
+                {
+                  "name": "swapAdapter",
+                  "type": "address"
+                },
+                {
+                  "name": "tokenOut",
+                  "type": "address"
+                },
+                {
+                  "name": "minAmountOut",
+                  "type": "uint256"
+                },
+                {
+                  "name": "deadline",
+                  "type": "uint256"
+                },
+                {
+                  "name": "rawParams",
+                  "type": "bytes"
+                }
+              ]
+            },
+            {
+              "name": "destinationQuery",
+              "type": "tuple",
+              "components": [
+                {
+                  "name": "swapAdapter",
+                  "type": "address"
+                },
+                {
+                  "name": "tokenOut",
+                  "type": "address"
+                },
+                {
+                  "name": "minAmountOut",
+                  "type": "uint256"
+                },
+                {
+                  "name": "deadline",
+                  "type": "uint256"
+                },
+                {
+                  "name": "rawParams",
+                  "type": "bytes"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x263af8e8": {
+      "signature": "routes(uint32)",
+      "args": [
+        {
+          "name": "arg0",
+          "type": "uint32"
+        }
+      ],
+      "returns": "address"
+    },
+    "0x271c14d4": {
+      "signature": "bridgeERC20To(uint256,bytes32,address,address,uint256)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0x29d19652": {
+      "signature": "bridgeNativeTo(address,uint256,uint256,bytes32,uint256,uint256,bytes32)",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "gasLimit",
+          "type": "uint256"
+        },
+        {
+          "name": "fees",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "bridgeHash",
+          "type": "bytes32"
+        }
+      ],
+      "returns": ""
+    },
+    "0x2f5e765f": {
+      "signature": "bridgeNativeTo(address,uint32,uint256,uint256,bytes32,bytes32,bytes)",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "l2Gas",
+          "type": "uint32"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "bridgeHash",
+          "type": "bytes32"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x2f624442": {
+      "signature": "bridgeNativeTo(uint256,uint256,bytes32,address,uint256,uint256,uint256)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "fees",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "l2TxGasLimit",
+          "type": "uint256"
+        },
+        {
+          "name": "l2TxGasPerPubdataByte",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0x2f781ab3": {
+      "signature": "swapAndBridge(uint32,bytes,(uint256,bytes32,bytes32,address,address,uint32,address,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "optimismBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "interfaceId",
+              "type": "uint256"
+            },
+            {
+              "name": "currencyKey",
+              "type": "bytes32"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "customBridgeAddress",
+              "type": "address"
+            },
+            {
+              "name": "l2Gas",
+              "type": "uint32"
+            },
+            {
+              "name": "l2Token",
+              "type": "address"
+            },
+            {
+              "name": "data",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x2fb8d9e1": {
+      "signature": "swapAndBridgeNoRefund(uint32,bytes,(address,uint64,uint32,uint64,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "celerBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint64"
+            },
+            {
+              "name": "maxSlippage",
+              "type": "uint32"
+            },
+            {
+              "name": "nonce",
+              "type": "uint64"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x2ffc4222": {
+      "signature": "bridgeERC20To(address,address,address,uint256,(uint256,uint256,uint256,uint256,uint256,uint16,uint32,bytes32,bytes,bytes))",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "senderAddress",
+          "type": "address"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "stargateBridgeExtraData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "srcPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "dstPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "destinationGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "minReceivedAmt",
+              "type": "uint256"
+            },
+            {
+              "name": "optionalValue",
+              "type": "uint256"
+            },
+            {
+              "name": "stargateDstChainId",
+              "type": "uint16"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x3317615c": {
+      "signature": "bridgeERC20To((uint256,address,uint256,uint256,bytes,uint256,address,bool,bytes32))",
+      "args": [
+        {
+          "name": "hopBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "recipient",
+              "type": "address"
+            },
+            {
+              "name": "amount",
+              "type": "uint256"
+            },
+            {
+              "name": "bonderFee",
+              "type": "uint256"
+            },
+            {
+              "name": "path",
+              "type": "bytes"
+            },
+            {
+              "name": "amountOutMin",
+              "type": "uint256"
+            },
+            {
+              "name": "token",
+              "type": "address"
+            },
+            {
+              "name": "isSwapTx",
+              "type": "bool"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x340a4123": {
+      "signature": "bridgeERC20To(uint256,uint256,uint256,uint256,bytes32,address,address,address,bytes)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "value",
+          "type": "uint256"
+        },
+        {
+          "name": "maxGas",
+          "type": "uint256"
+        },
+        {
+          "name": "gasPriceBid",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "gatewayAddress",
+          "type": "address"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x37c6145a": {
+      "signature": "executeController((uint32,bytes))",
+      "args": [
+        {
+          "name": "socketControllerRequest",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "controllerId",
+              "type": "uint32"
+            },
+            {
+              "name": "data",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": "bytes"
+    },
+    "0x3b43789c": {
+      "signature": "swapAndBridge(uint32,bytes,(address,bytes32,bytes32,uint256,bytes,address,bool,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "mayanBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toToken",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "protocolData",
+              "type": "bytes"
+            },
+            {
+              "name": "mayanProtocolAddress",
+              "type": "address"
+            },
+            {
+              "name": "isNonEvmDest",
+              "type": "bool"
+            },
+            {
+              "name": "nonEvmAddress",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x3bd1adec": {
+      "signature": "claimOwner()",
+      "args": [],
+      "returns": ""
+    },
+    "0x3bf5c228": {
+      "signature": "bridgeERC20To(bytes32,address,address,uint256,uint256)",
+      "args": [
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "fromTokenAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0x3ca7f5bc": {
+      "signature": "bridgeERC20To(uint256,bytes32,address,address,uint256,uint32,uint256,uint256,uint32)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "destinationDomain",
+          "type": "uint32"
+        },
+        {
+          "name": "feeAmount",
+          "type": "uint256"
+        },
+        {
+          "name": "maxFee",
+          "type": "uint256"
+        },
+        {
+          "name": "minFinalityThreshold",
+          "type": "uint32"
+        }
+      ],
+      "returns": ""
+    },
+    "0x3e508058": {
+      "signature": "swapAndBridge(uint32,bytes,(address,uint32,uint256,uint256,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "cctpData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "destinationDomain",
+              "type": "uint32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "feeAmount",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x42cf3527": {
+      "signature": "disabledRouteAddress()",
+      "args": [],
+      "returns": "address"
+    },
+    "0x442e8c1e": {
+      "signature": "swapAndBridge(uint32,bytes,(uint32,uint256,address,bytes,bytes,(uint256,uint256),bytes32,uint256,address,bytes,uint32,bool))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "stargateBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "dstEid",
+              "type": "uint32"
+            },
+            {
+              "name": "minAmountLD",
+              "type": "uint256"
+            },
+            {
+              "name": "stargatePoolAddress",
+              "type": "address"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            },
+            {
+              "name": "destinationExtraOptions",
+              "type": "bytes"
+            },
+            {
+              "name": "messagingFee",
+              "type": "tuple",
+              "components": [
+                {
+                  "name": "nativeFee",
+                  "type": "uint256"
+                },
+                {
+                  "name": "lzTokenFee",
+                  "type": "uint256"
+                }
+              ]
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "isNativeSwapRequired",
+              "type": "bool"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x467c86e6": {
+      "signature": "bridgeERC20To(bytes32,address,address,address,uint256,uint256)",
+      "args": [
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "fromTokenAddress",
+          "type": "address"
+        },
+        {
+          "name": "toTokenAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0x46e0f5dc": {
+      "signature": "swapAndBridge(uint32,bytes,(address,uint256,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "hyphenData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x487d46c7": {
+      "signature": "swapAndBridge(uint32,bytes,(address,address,address,uint256,uint256,uint256,uint256,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "hopData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "l1bridgeAddr",
+              "type": "address"
+            },
+            {
+              "name": "relayer",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "amountOutMin",
+              "type": "uint256"
+            },
+            {
+              "name": "relayerFee",
+              "type": "uint256"
+            },
+            {
+              "name": "deadline",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x4a61c028": {
+      "signature": "bridgeNativeTo(uint256,(address,bytes32,uint256,bytes,address,bool,bytes32))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "mayanBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "protocolData",
+              "type": "bytes"
+            },
+            {
+              "name": "mayanProtocolAddress",
+              "type": "address"
+            },
+            {
+              "name": "isNonEvmDest",
+              "type": "bool"
+            },
+            {
+              "name": "nonEvmAddress",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x4ac3af09": {
+      "signature": "bridgeNativeTo(address,uint256,bytes32,uint64,uint64,uint32)",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint64"
+        },
+        {
+          "name": "nonce",
+          "type": "uint64"
+        },
+        {
+          "name": "maxSlippage",
+          "type": "uint32"
+        }
+      ],
+      "returns": ""
+    },
+    "0x4bc38284": {
+      "signature": "bridgeNativeTo(address,uint32,uint256,uint256,bytes32,bytes)",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "l2Gas",
+          "type": "uint32"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x4db9cf6a": {
+      "signature": "swapAndBridge(uint32,bytes,(address,uint32,uint256,uint256,uint256,uint32,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "cctpData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "destinationDomain",
+              "type": "uint32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "feeAmount",
+              "type": "uint256"
+            },
+            {
+              "name": "maxFee",
+              "type": "uint256"
+            },
+            {
+              "name": "minFinalityThreshold",
+              "type": "uint32"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x4fab1677": {
+      "signature": "bridgeNativeTo(uint256,uint256,uint256,uint256,uint32,address,bytes32,bytes)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "slippage",
+          "type": "uint256"
+        },
+        {
+          "name": "relayerFee",
+          "type": "uint256"
+        },
+        {
+          "name": "dstChainDomain",
+          "type": "uint32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "callData",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x51c0f7b0": {
+      "signature": "bridgeERC20To(address,uint256,(uint32,uint256,address,bytes,bytes,(uint256,uint256),bytes32,uint256,address,bytes,uint32,bool,bool))",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "stargateBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "dstEid",
+              "type": "uint32"
+            },
+            {
+              "name": "minAmountLD",
+              "type": "uint256"
+            },
+            {
+              "name": "stargatePoolAddress",
+              "type": "address"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            },
+            {
+              "name": "destinationExtraOptions",
+              "type": "bytes"
+            },
+            {
+              "name": "messagingFee",
+              "type": "tuple",
+              "components": [
+                {
+                  "name": "nativeFee",
+                  "type": "uint256"
+                },
+                {
+                  "name": "lzTokenFee",
+                  "type": "uint256"
+                }
+              ]
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "isNativeSwapRequired",
+              "type": "bool"
+            },
+            {
+              "name": "isApprovalRequired",
+              "type": "bool"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x52106ce9": {
+      "signature": "bridgeERC20ToOptimised()",
+      "args": [],
+      "returns": ""
+    },
+    "0x52283e35": {
+      "signature": "BRIDGE_AFTER_SWAP_SELECTOR()",
+      "args": [],
+      "returns": "bytes4"
+    },
+    "0x5258a6c1": {
+      "signature": "swapAndBridge(uint32,bytes,bytes32,address,uint256,(bytes,bytes,address[],address,address,uint256,bool,address,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "_symbiosisData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "firstSwapCalldata",
+              "type": "bytes"
+            },
+            {
+              "name": "secondSwapCalldata",
+              "type": "bytes"
+            },
+            {
+              "name": "approvedTokens",
+              "type": "address[]"
+            },
+            {
+              "name": "firstDexRouter",
+              "type": "address"
+            },
+            {
+              "name": "secondDexRouter",
+              "type": "address"
+            },
+            {
+              "name": "amount",
+              "type": "uint256"
+            },
+            {
+              "name": "nativeIn",
+              "type": "bool"
+            },
+            {
+              "name": "relayRecipient",
+              "type": "address"
+            },
+            {
+              "name": "otherSideCalldata",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x545ebbb0": {
+      "signature": "performAction(address,address,uint256,address,bytes)",
+      "args": [
+        {
+          "name": "fromToken",
+          "type": "address"
+        },
+        {
+          "name": "toToken",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "swapExtraData",
+          "type": "bytes"
+        }
+      ],
+      "returns": "uint256"
+    },
+    "0x549ecae6": {
+      "signature": "swapAndBridge(uint32,bytes,(uint256,uint256,uint256,address,address,bytes32,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "nativeArbitrumBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "value",
+              "type": "uint256"
+            },
+            {
+              "name": "maxGas",
+              "type": "uint256"
+            },
+            {
+              "name": "gasPriceBid",
+              "type": "uint256"
+            },
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "gatewayAddress",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "data",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x54d70d89": {
+      "signature": "takeFeesAndSwap((address,address,uint256,uint32,bytes))",
+      "args": [
+        {
+          "name": "ftsRequest",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "feesTakerAddress",
+              "type": "address"
+            },
+            {
+              "name": "feesToken",
+              "type": "address"
+            },
+            {
+              "name": "feesAmount",
+              "type": "uint256"
+            },
+            {
+              "name": "routeId",
+              "type": "uint32"
+            },
+            {
+              "name": "swapRequestData",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": "bytes"
+    },
+    "0x55153e59": {
+      "signature": "swapAndBridge(uint32,bytes,(address[],address,uint256,uint32[],uint256,uint8,uint8,bytes32,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "acrossBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "senderReceiverAddresses",
+              "type": "address[]"
+            },
+            {
+              "name": "outputToken",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "quoteAndDeadlineTimeStamps",
+              "type": "uint32[]"
+            },
+            {
+              "name": "bridgeFee",
+              "type": "uint256"
+            },
+            {
+              "name": "inputTokenDecimals",
+              "type": "uint8"
+            },
+            {
+              "name": "outputTokenDecimals",
+              "type": "uint8"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "message",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x57cb7f57": {
+      "signature": "bridgeAfterSwapNoRefund(uint256,bytes)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "bridgeData",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x5b94db27": {
+      "signature": "nominateOwner(address)",
+      "args": [
+        {
+          "name": "nominee_",
+          "type": "address"
+        }
+      ],
+      "returns": ""
+    },
+    "0x5da11e77": {
+      "signature": "bridgeERC20To(address,uint256,(uint32,uint256,address,bytes,bytes,(uint256,uint256),bytes32,uint256,address,bytes,uint32,bool))",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "stargateBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "dstEid",
+              "type": "uint32"
+            },
+            {
+              "name": "minAmountLD",
+              "type": "uint256"
+            },
+            {
+              "name": "stargatePoolAddress",
+              "type": "address"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            },
+            {
+              "name": "destinationExtraOptions",
+              "type": "bytes"
+            },
+            {
+              "name": "messagingFee",
+              "type": "tuple",
+              "components": [
+                {
+                  "name": "nativeFee",
+                  "type": "uint256"
+                },
+                {
+                  "name": "lzTokenFee",
+                  "type": "uint256"
+                }
+              ]
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "isNativeSwapRequired",
+              "type": "bool"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x5dbd8f6b": {
+      "signature": "executeControllers((uint32,bytes)[])",
+      "args": [
+        {
+          "name": "controllerRequests",
+          "type": "tuple[]",
+          "components": [
+            {
+              "name": "controllerId",
+              "type": "uint32"
+            },
+            {
+              "name": "data",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x621785d4": {
+      "signature": "bridgeNativeTo(uint256,(address,address,uint256,uint256,address,bytes32,uint256,bytes,bytes))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "_bridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "tokenBridgeAddress",
+              "type": "address"
+            },
+            {
+              "name": "connector",
+              "type": "address"
+            },
+            {
+              "name": "msgGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "bridgeFees",
+              "type": "uint256"
+            },
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "execPayload_",
+              "type": "bytes"
+            },
+            {
+              "name": "options_",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x642b5ceb": {
+      "signature": "takeFeesAndMultiBridge((address,address,uint256,uint32[],bytes[]))",
+      "args": [
+        {
+          "name": "ftmbRequest",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "feesTakerAddress",
+              "type": "address"
+            },
+            {
+              "name": "feesToken",
+              "type": "address"
+            },
+            {
+              "name": "feesAmount",
+              "type": "uint256"
+            },
+            {
+              "name": "bridgeRouteIds",
+              "type": "uint32[]"
+            },
+            {
+              "name": "bridgeRequestDataItems",
+              "type": "bytes[]"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x6678f790": {
+      "signature": "takeFeeAndSwapAndBridge((address,address,uint256,uint32,bytes,uint32,bytes))",
+      "args": [
+        {
+          "name": "fsbRequest",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "feesTakerAddress",
+              "type": "address"
+            },
+            {
+              "name": "feesToken",
+              "type": "address"
+            },
+            {
+              "name": "feesAmount",
+              "type": "uint256"
+            },
+            {
+              "name": "swapRouteId",
+              "type": "uint32"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "bridgeRouteId",
+              "type": "uint32"
+            },
+            {
+              "name": "bridgeData",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": "bytes"
+    },
+    "0x6abfb9ea": {
+      "signature": "swapAndBridge(uint32,bytes,(address[],address,uint256[],uint32[],uint256,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "acrossBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "senderReceiverAddresses",
+              "type": "address[]"
+            },
+            {
+              "name": "outputToken",
+              "type": "address"
+            },
+            {
+              "name": "outputAmountToChainIdArray",
+              "type": "uint256[]"
+            },
+            {
+              "name": "quoteAndDeadlineTimeStamps",
+              "type": "uint32[]"
+            },
+            {
+              "name": "bridgeFee",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x6b2f9dcc": {
+      "signature": "swapAndBridge(uint32,bytes,bytes32,address,address,uint256)",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "toTokenAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0x6ccae054": {
+      "signature": "rescueFunds(address,address,uint256)",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "userAddress",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0x7095d471": {
+      "signature": "getRoute(uint32)",
+      "args": [
+        {
+          "name": "routeId",
+          "type": "uint32"
+        }
+      ],
+      "returns": "address"
+    },
+    "0x72b6c361": {
+      "signature": "swapAndBridge(uint32,bytes,(address,address,uint16,uint256,uint256,uint256,uint256,uint256,uint32,bytes,bytes32,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "stargateBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "senderAddress",
+              "type": "address"
+            },
+            {
+              "name": "stargateDstChainId",
+              "type": "uint16"
+            },
+            {
+              "name": "value",
+              "type": "uint256"
+            },
+            {
+              "name": "srcPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "dstPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "minReceivedAmt",
+              "type": "uint256"
+            },
+            {
+              "name": "destinationGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x734427c8": {
+      "signature": "disableController(uint32)",
+      "args": [
+        {
+          "name": "controllerId",
+          "type": "uint32"
+        }
+      ],
+      "returns": ""
+    },
+    "0x738beb14": {
+      "signature": "bridgeERC20To(uint256,(address,address,uint256,uint256,address,address,bytes32,uint256,bytes,bytes))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "_bridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "tokenBridgeAddress",
+              "type": "address"
+            },
+            {
+              "name": "connector",
+              "type": "address"
+            },
+            {
+              "name": "msgGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "bridgeFees",
+              "type": "uint256"
+            },
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "token",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "execPayload_",
+              "type": "bytes"
+            },
+            {
+              "name": "options_",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x741eec3b": {
+      "signature": "bridgeERC20To(address,address,uint256,bytes32,uint64,uint64,uint32)",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint64"
+        },
+        {
+          "name": "nonce",
+          "type": "uint64"
+        },
+        {
+          "name": "maxSlippage",
+          "type": "uint32"
+        }
+      ],
+      "returns": ""
+    },
+    "0x7530318d": {
+      "signature": "bridgeERC20To(uint256,bytes32,address,address)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        }
+      ],
+      "returns": ""
+    },
+    "0x75bbf1a2": {
+      "signature": "bridgeNativeTo(uint256,bytes32,address,uint256,(address,address,uint256,uint256,bytes),(address,address,uint256,uint256,bytes))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "originQuery",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "swapAdapter",
+              "type": "address"
+            },
+            {
+              "name": "tokenOut",
+              "type": "address"
+            },
+            {
+              "name": "minAmountOut",
+              "type": "uint256"
+            },
+            {
+              "name": "deadline",
+              "type": "uint256"
+            },
+            {
+              "name": "rawParams",
+              "type": "bytes"
+            }
+          ]
+        },
+        {
+          "name": "destinationQuery",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "swapAdapter",
+              "type": "address"
+            },
+            {
+              "name": "tokenOut",
+              "type": "address"
+            },
+            {
+              "name": "minAmountOut",
+              "type": "uint256"
+            },
+            {
+              "name": "deadline",
+              "type": "uint256"
+            },
+            {
+              "name": "rawParams",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x762a8b19": {
+      "signature": "bridgeERC20To(uint256,uint256,bytes32,address,address,uint32,int64)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "quoteTimestamp",
+          "type": "uint32"
+        },
+        {
+          "name": "relayerFeePct",
+          "type": "int64"
+        }
+      ],
+      "returns": ""
+    },
+    "0x76c404df": {
+      "signature": "bridgeNativeToOptimisedToL1()",
+      "args": [],
+      "returns": ""
+    },
+    "0x76cfd5d0": {
+      "signature": "bridgeNativeTo(uint256,uint256,bytes32,address,uint32,int64)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "quoteTimestamp",
+          "type": "uint32"
+        },
+        {
+          "name": "relayerFeePct",
+          "type": "int64"
+        }
+      ],
+      "returns": ""
+    },
+    "0x7899f9ed": {
+      "signature": "performAction(address,address,uint256,address,bytes32,bytes)",
+      "args": [
+        {
+          "name": "fromToken",
+          "type": "address"
+        },
+        {
+          "name": "toToken",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "swapExtraData",
+          "type": "bytes"
+        }
+      ],
+      "returns": "uint256"
+    },
+    "0x792ebcb9": {
+      "signature": "bridgeERC20To(uint256,(address[],address[],uint256[],uint32[],uint256,bytes32))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "acrossBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "senderReceiverAddresses",
+              "type": "address[]"
+            },
+            {
+              "name": "inputOutputTokens",
+              "type": "address[]"
+            },
+            {
+              "name": "outputAmountToChainIdArray",
+              "type": "uint256[]"
+            },
+            {
+              "name": "quoteAndDeadlineTimeStamps",
+              "type": "uint32[]"
+            },
+            {
+              "name": "bridgeFee",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x7cbd6dec": {
+      "signature": "swapAndBridge(uint32,bytes,(address,bytes32,uint256,bytes,address,bool,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "mayanBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "protocolData",
+              "type": "bytes"
+            },
+            {
+              "name": "mayanProtocolAddress",
+              "type": "address"
+            },
+            {
+              "name": "isNonEvmDest",
+              "type": "bool"
+            },
+            {
+              "name": "nonEvmAddress",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x7cd5c291": {
+      "signature": "takeFeesAndBridge((address,address,uint256,uint32,bytes))",
+      "args": [
+        {
+          "name": "ftbRequest",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "feesTakerAddress",
+              "type": "address"
+            },
+            {
+              "name": "feesToken",
+              "type": "address"
+            },
+            {
+              "name": "feesAmount",
+              "type": "uint256"
+            },
+            {
+              "name": "routeId",
+              "type": "uint32"
+            },
+            {
+              "name": "bridgeRequestData",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": "bytes"
+    },
+    "0x7d750cf8": {
+      "signature": "bridgeNativeTo(address,address,uint32,uint256,bytes32,bytes)",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "customBridgeAddress",
+          "type": "address"
+        },
+        {
+          "name": "l2Gas",
+          "type": "uint32"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x7d975f0b": {
+      "signature": "swapAndBridge(uint32,bytes,(address,uint64,uint32,uint64,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "celerBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint64"
+            },
+            {
+              "name": "maxSlippage",
+              "type": "uint32"
+            },
+            {
+              "name": "nonce",
+              "type": "uint64"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x7eee0611": {
+      "signature": "swapAndBridge(uint32,bytes,(uint32,uint256,address,bytes,bytes,(uint256,uint256),bytes32,uint256,address,bytes,uint32,bool,bool))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "stargateBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "dstEid",
+              "type": "uint32"
+            },
+            {
+              "name": "minAmountLD",
+              "type": "uint256"
+            },
+            {
+              "name": "stargatePoolAddress",
+              "type": "address"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            },
+            {
+              "name": "destinationExtraOptions",
+              "type": "bytes"
+            },
+            {
+              "name": "messagingFee",
+              "type": "tuple",
+              "components": [
+                {
+                  "name": "nativeFee",
+                  "type": "uint256"
+                },
+                {
+                  "name": "lzTokenFee",
+                  "type": "uint256"
+                }
+              ]
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "isNativeSwapRequired",
+              "type": "bool"
+            },
+            {
+              "name": "isApprovalRequired",
+              "type": "bool"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x8091c726": {
+      "signature": "bridgeNativeTo(uint256,bytes32,address)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        }
+      ],
+      "returns": ""
+    },
+    "0x8205e20b": {
+      "signature": "swapAndBridge(uint32,bytes,(address,address,uint16,uint256,uint256,uint256,uint256,uint256,uint256,bytes32,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "stargateBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "senderAddress",
+              "type": "address"
+            },
+            {
+              "name": "stargateDstChainId",
+              "type": "uint16"
+            },
+            {
+              "name": "value",
+              "type": "uint256"
+            },
+            {
+              "name": "srcPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "dstPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "minReceivedAmt",
+              "type": "uint256"
+            },
+            {
+              "name": "optionalValue",
+              "type": "uint256"
+            },
+            {
+              "name": "destinationGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x82230446": {
+      "signature": "setApprovalForRouters(address[],address[],bool)",
+      "args": [
+        {
+          "name": "routeAddresses",
+          "type": "address[]"
+        },
+        {
+          "name": "tokenAddresses",
+          "type": "address[]"
+        },
+        {
+          "name": "isMax",
+          "type": "bool"
+        }
+      ],
+      "returns": ""
+    },
+    "0x8231a98b": {
+      "signature": "bridgeNativeTo(uint256,(address,bytes32,bytes32,uint256,bytes,address,bool,bytes32))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "mayanBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toToken",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "protocolData",
+              "type": "bytes"
+            },
+            {
+              "name": "mayanProtocolAddress",
+              "type": "address"
+            },
+            {
+              "name": "isNonEvmDest",
+              "type": "bool"
+            },
+            {
+              "name": "nonEvmAddress",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x84adb0cb": {
+      "signature": "swapAndBridge(uint32,bytes,(uint256,address,uint32,int64,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "acrossBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "quoteTimestamp",
+              "type": "uint32"
+            },
+            {
+              "name": "relayerFeePct",
+              "type": "int64"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x89fa08ec": {
+      "signature": "takeFeeAndRefuelAndSwapAndBridge((address,address,uint256,uint32,bytes,uint32,bytes,uint32,bytes))",
+      "args": [
+        {
+          "name": "frsbRequest",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "feesTakerAddress",
+              "type": "address"
+            },
+            {
+              "name": "feesToken",
+              "type": "address"
+            },
+            {
+              "name": "feesAmount",
+              "type": "uint256"
+            },
+            {
+              "name": "refuelRouteId",
+              "type": "uint32"
+            },
+            {
+              "name": "refuelData",
+              "type": "bytes"
+            },
+            {
+              "name": "swapRouteId",
+              "type": "uint32"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "bridgeRouteId",
+              "type": "uint32"
+            },
+            {
+              "name": "bridgeData",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": "bytes"
+    },
+    "0x8c95ff1e": {
+      "signature": "addRoute(address)",
+      "args": [
+        {
+          "name": "routeAddress",
+          "type": "address"
+        }
+      ],
+      "returns": "uint32"
+    },
+    "0x8cb110cc": {
+      "signature": "bridgeERC20To(uint256,(uint256,uint256,uint256,uint32,address,address,bytes32,bytes,address))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "connextBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "slippage",
+              "type": "uint256"
+            },
+            {
+              "name": "relayerFee",
+              "type": "uint256"
+            },
+            {
+              "name": "dstChainDomain",
+              "type": "uint32"
+            },
+            {
+              "name": "token",
+              "type": "address"
+            },
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "callData",
+              "type": "bytes"
+            },
+            {
+              "name": "delegate",
+              "type": "address"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x8d185520": {
+      "signature": "bridgeERC20To(address,address,uint256,uint256,bytes32,uint256,uint256,bytes32)",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "gasLimit",
+          "type": "uint256"
+        },
+        {
+          "name": "fees",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "bridgeHash",
+          "type": "bytes32"
+        }
+      ],
+      "returns": ""
+    },
+    "0x8da5cb5b": {
+      "signature": "owner()",
+      "args": [],
+      "returns": "address"
+    },
+    "0x8ec62e4e": {
+      "signature": "swapAndBridge(uint32,bytes,(address,address,uint256,uint256,uint256,uint256,uint256,uint16,uint32,bytes,bytes32,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "stargateBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "senderAddress",
+              "type": "address"
+            },
+            {
+              "name": "value",
+              "type": "uint256"
+            },
+            {
+              "name": "srcPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "dstPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "minReceivedAmt",
+              "type": "uint256"
+            },
+            {
+              "name": "destinationGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "stargateDstChainId",
+              "type": "uint16"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x90ea7413": {
+      "signature": "controllers(uint32)",
+      "args": [
+        {
+          "name": "arg0",
+          "type": "uint32"
+        }
+      ],
+      "returns": "address"
+    },
+    "0x915ad7e9": {
+      "signature": "addressAt(uint32)",
+      "args": [
+        {
+          "name": "routeId",
+          "type": "uint32"
+        }
+      ],
+      "returns": "address"
+    },
+    "0x91d2c64f": {
+      "signature": "bridgeNativeTo(uint256,uint256,uint256,uint256,uint32,address,bytes32,address,bytes)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "slippage",
+          "type": "uint256"
+        },
+        {
+          "name": "relayerFee",
+          "type": "uint256"
+        },
+        {
+          "name": "dstChainDomain",
+          "type": "uint32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "delegate",
+          "type": "address"
+        },
+        {
+          "name": "callData",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x91e989b8": {
+      "signature": "swapAndBridge(uint32,bytes,(bytes32,address,uint256,uint32,address,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "mantleNativeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "l2Gas",
+              "type": "uint32"
+            },
+            {
+              "name": "l2Token",
+              "type": "address"
+            },
+            {
+              "name": "data",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x932cb6dc": {
+      "signature": "bridgeNativeTo(uint256,(uint32,uint256,address,bytes,bytes,(uint256,uint256),bytes32,uint256,address,bytes,uint32,bool))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "stargateBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "dstEid",
+              "type": "uint32"
+            },
+            {
+              "name": "minAmountLD",
+              "type": "uint256"
+            },
+            {
+              "name": "stargatePoolAddress",
+              "type": "address"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            },
+            {
+              "name": "destinationExtraOptions",
+              "type": "bytes"
+            },
+            {
+              "name": "messagingFee",
+              "type": "tuple",
+              "components": [
+                {
+                  "name": "nativeFee",
+                  "type": "uint256"
+                },
+                {
+                  "name": "lzTokenFee",
+                  "type": "uint256"
+                }
+              ]
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "isNativeSwapRequired",
+              "type": "bool"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x965fd3c9": {
+      "signature": "swapAndBridge(uint32,address,bytes32,bytes)",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x96f4130c": {
+      "signature": "swapAndMultiBridge((uint32,bytes,uint32[],bytes[],uint256[],bytes[]))",
+      "args": [
+        {
+          "name": "swapMultiBridgeRequest",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "swapRouteId",
+              "type": "uint32"
+            },
+            {
+              "name": "swapImplData",
+              "type": "bytes"
+            },
+            {
+              "name": "bridgeRouteIds",
+              "type": "uint32[]"
+            },
+            {
+              "name": "bridgeImplDataItems",
+              "type": "bytes[]"
+            },
+            {
+              "name": "bridgeRatios",
+              "type": "uint256[]"
+            },
+            {
+              "name": "eventDataItems",
+              "type": "bytes[]"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0x9c5361d9": {
+      "signature": "bridgeERC20To(uint256,uint256,uint256,uint256,uint32,address,address,bytes32,bytes)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "slippage",
+          "type": "uint256"
+        },
+        {
+          "name": "relayerFee",
+          "type": "uint256"
+        },
+        {
+          "name": "dstChainDomain",
+          "type": "uint32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "callData",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0x9e0bbd9f": {
+      "signature": "disableRoute(uint32)",
+      "args": [
+        {
+          "name": "routeId",
+          "type": "uint32"
+        }
+      ],
+      "returns": ""
+    },
+    "0xa1b4f14b": {
+      "signature": "swapAndBridge(uint32,bytes,(address,address,uint256,uint256,uint256,uint256,uint256,bool,uint16,uint32,bytes,bytes32,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "stargateBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "senderAddress",
+              "type": "address"
+            },
+            {
+              "name": "value",
+              "type": "uint256"
+            },
+            {
+              "name": "srcPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "dstPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "minReceivedAmt",
+              "type": "uint256"
+            },
+            {
+              "name": "destinationGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "isNativeSwapRequired",
+              "type": "bool"
+            },
+            {
+              "name": "stargateDstChainId",
+              "type": "uint16"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xa24ef789": {
+      "signature": "bridgeNativeTo(address,address,uint32,uint256,uint256,bytes32,bytes32,bytes)",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "customBridgeAddress",
+          "type": "address"
+        },
+        {
+          "name": "l2Gas",
+          "type": "uint32"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "bridgeHash",
+          "type": "bytes32"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0xa2c7302c": {
+      "signature": "performActionWithIn(address,address,uint256,bytes)",
+      "args": [
+        {
+          "name": "fromToken",
+          "type": "address"
+        },
+        {
+          "name": "toToken",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "swapExtraData",
+          "type": "bytes"
+        }
+      ],
+      "returns": "uint256,address"
+    },
+    "0xa3b8bfba": {
+      "signature": "bridgeNativeTo(uint256,(address[],address,uint256,uint32[],uint256,uint8,uint8,bytes32,bytes))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "acrossBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "senderReceiverAddresses",
+              "type": "address[]"
+            },
+            {
+              "name": "outputToken",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "quoteAndDeadlineTimeStamps",
+              "type": "uint32[]"
+            },
+            {
+              "name": "bridgeFee",
+              "type": "uint256"
+            },
+            {
+              "name": "inputTokenDecimals",
+              "type": "uint8"
+            },
+            {
+              "name": "outputTokenDecimals",
+              "type": "uint8"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "message",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xa4b48643": {
+      "signature": "bridgeERC20To(address,address,address,uint256,uint256,(uint256,uint256,uint256,uint256,bytes32,bytes,uint16))",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "senderAddress",
+          "type": "address"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "optionalValue",
+          "type": "uint256"
+        },
+        {
+          "name": "stargateBridgeExtraData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "srcPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "dstPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "destinationGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "minReceivedAmt",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            },
+            {
+              "name": "stargateDstChainId",
+              "type": "uint16"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xa57fbaf8": {
+      "signature": "swapAndBridgeNativeToViaMayan(uint256,(address,bytes32,bytes32,uint256,bytes,address,bool,bytes32,address,bytes,address,uint256))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "mayanBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toToken",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "protocolData",
+              "type": "bytes"
+            },
+            {
+              "name": "mayanProtocolAddress",
+              "type": "address"
+            },
+            {
+              "name": "isNonEvmDest",
+              "type": "bool"
+            },
+            {
+              "name": "nonEvmAddress",
+              "type": "bytes32"
+            },
+            {
+              "name": "mayanSwapProtocolAddress",
+              "type": "address"
+            },
+            {
+              "name": "mayanSwapData",
+              "type": "bytes"
+            },
+            {
+              "name": "mayanMiddleToken",
+              "type": "address"
+            },
+            {
+              "name": "mayanMinMiddleAmount",
+              "type": "uint256"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xa5a618b1": {
+      "signature": "swapAndBridge(uint32,bytes,(bytes32,address,uint256,bytes32,address,uint32,address,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "optimismBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "bridgeHash",
+              "type": "bytes32"
+            },
+            {
+              "name": "customBridgeAddress",
+              "type": "address"
+            },
+            {
+              "name": "l2Gas",
+              "type": "uint32"
+            },
+            {
+              "name": "l2Token",
+              "type": "address"
+            },
+            {
+              "name": "data",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xa67f534d": {
+      "signature": "getController(uint32)",
+      "args": [
+        {
+          "name": "controllerId",
+          "type": "uint32"
+        }
+      ],
+      "returns": "address"
+    },
+    "0xa69685b5": {
+      "signature": "CENT_PERCENT()",
+      "args": [],
+      "returns": "uint256"
+    },
+    "0xa6efdf5b": {
+      "signature": "bridgeNativeTo(uint256,bytes32,address,uint256)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0xa7fc7a07": {
+      "signature": "addController(address)",
+      "args": [
+        {
+          "name": "controllerAddress",
+          "type": "address"
+        }
+      ],
+      "returns": "uint32"
+    },
+    "0xa8ce5639": {
+      "signature": "swapAndBridge(uint32,bytes,(bytes32,address,uint256,bytes32,address,uint32,uint256))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "_scrollBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "bridgeHash",
+              "type": "bytes32"
+            },
+            {
+              "name": "token",
+              "type": "address"
+            },
+            {
+              "name": "gasLimit",
+              "type": "uint32"
+            },
+            {
+              "name": "fees",
+              "type": "uint256"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xad1977e5": {
+      "signature": "bridgeNativeToOptimised()",
+      "args": [],
+      "returns": ""
+    },
+    "0xad69fa4f": {
+      "signature": "bridgeNativeTo(uint256,address,uint256,bytes32)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        }
+      ],
+      "returns": ""
+    },
+    "0xae9dc627": {
+      "signature": "swapAndBridge(uint32,bytes,bytes32,address,uint256)",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0xaf1795c6": {
+      "signature": "bridgeNativeTo(address,address,uint256,uint256,(uint256,uint256,uint256,uint256,bytes32,bytes,uint16))",
+      "args": [
+        {
+          "name": "senderAddress",
+          "type": "address"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "optionalValue",
+          "type": "uint256"
+        },
+        {
+          "name": "stargateBridgeExtraData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "srcPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "dstPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "destinationGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "minReceivedAmt",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            },
+            {
+              "name": "stargateDstChainId",
+              "type": "uint16"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xb1f98a65": {
+      "signature": "bridgeNativeTo(address,address,uint256,(uint256,uint256,uint256,uint256,uint256,uint16,uint32,bytes32,bytes,bytes))",
+      "args": [
+        {
+          "name": "senderAddress",
+          "type": "address"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "stargateBridgeExtraData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "srcPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "dstPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "destinationGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "minReceivedAmt",
+              "type": "uint256"
+            },
+            {
+              "name": "value",
+              "type": "uint256"
+            },
+            {
+              "name": "stargateDstChainId",
+              "type": "uint16"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xb3dc8da4": {
+      "signature": "bridgeAfterSwap(uint256,bytes)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "bridgeData",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0xb7dfe9d0": {
+      "signature": "bridgeERC20To(uint256,bytes32,address,address,uint256,uint32,uint256)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "destinationDomain",
+          "type": "uint32"
+        },
+        {
+          "name": "feeAmount",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0xb8fc75e1": {
+      "signature": "bridgeERC20To(address,address,address,uint256,uint256,(uint256,uint256,uint256,uint256,uint256,bytes32))",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "hopAMM",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "hopBridgeRequestData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "bonderFee",
+              "type": "uint256"
+            },
+            {
+              "name": "amountOutMin",
+              "type": "uint256"
+            },
+            {
+              "name": "deadline",
+              "type": "uint256"
+            },
+            {
+              "name": "amountOutMinDestination",
+              "type": "uint256"
+            },
+            {
+              "name": "deadlineDestination",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xbc7e51b9": {
+      "signature": "bridgeERC20To(uint256,uint256,bytes32,address,address,uint256,uint256,uint256)",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "fees",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "l2TxGasLimit",
+          "type": "uint256"
+        },
+        {
+          "name": "l2TxGasPerPubdataByte",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0xc2157c7b": {
+      "signature": "bridgeERC20To(address,address,address,uint32,bytes32,uint256,address,uint256,bytes32,bytes)",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "customBridgeAddress",
+          "type": "address"
+        },
+        {
+          "name": "l2Gas",
+          "type": "uint32"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "l2Token",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "bridgeHash",
+          "type": "bytes32"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0xc3540448": {
+      "signature": "executeRoutes(uint32[],bytes[])",
+      "args": [
+        {
+          "name": "routeIds",
+          "type": "uint32[]"
+        },
+        {
+          "name": "dataItems",
+          "type": "bytes[]"
+        }
+      ],
+      "returns": ""
+    },
+    "0xc41719e4": {
+      "signature": "bridgeERC20To(address,uint256,(address,bytes32,bytes32,uint256,bytes,address,bool,bytes32))",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "mayanBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toToken",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "protocolData",
+              "type": "bytes"
+            },
+            {
+              "name": "mayanProtocolAddress",
+              "type": "address"
+            },
+            {
+              "name": "isNonEvmDest",
+              "type": "bool"
+            },
+            {
+              "name": "nonEvmAddress",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xc4583e5a": {
+      "signature": "swapAndBridge(uint32,bytes,(uint256,address,uint256,uint256,bytes,uint256,address,bool,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "hopData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "recipient",
+              "type": "address"
+            },
+            {
+              "name": "amount",
+              "type": "uint256"
+            },
+            {
+              "name": "bonderFee",
+              "type": "uint256"
+            },
+            {
+              "name": "path",
+              "type": "bytes"
+            },
+            {
+              "name": "amountOutMin",
+              "type": "uint256"
+            },
+            {
+              "name": "token",
+              "type": "address"
+            },
+            {
+              "name": "isSwapTx",
+              "type": "bool"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xc48c3b42": {
+      "signature": "swapAndBridge(uint32,bytes,(address,address,uint256,uint256,uint256,uint256,uint256,uint256,bytes32))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "hopData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "hopAMM",
+              "type": "address"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "bonderFee",
+              "type": "uint256"
+            },
+            {
+              "name": "amountOutMin",
+              "type": "uint256"
+            },
+            {
+              "name": "deadline",
+              "type": "uint256"
+            },
+            {
+              "name": "amountOutMinDestination",
+              "type": "uint256"
+            },
+            {
+              "name": "deadlineDestination",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xc5ab4db3": {
+      "signature": "refundCelerUser(bytes,bytes[],address[],uint256[])",
+      "args": [
+        {
+          "name": "_request",
+          "type": "bytes"
+        },
+        {
+          "name": "_sigs",
+          "type": "bytes[]"
+        },
+        {
+          "name": "_signers",
+          "type": "address[]"
+        },
+        {
+          "name": "_powers",
+          "type": "uint256[]"
+        }
+      ],
+      "returns": ""
+    },
+    "0xc8a6285e": {
+      "signature": "bridgeNativeTo(address,address,uint256,uint256,uint256,uint256,uint256,uint256,uint256,bytes32)",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "hopAMM",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "bonderFee",
+          "type": "uint256"
+        },
+        {
+          "name": "amountOutMin",
+          "type": "uint256"
+        },
+        {
+          "name": "deadline",
+          "type": "uint256"
+        },
+        {
+          "name": "amountOutMinDestination",
+          "type": "uint256"
+        },
+        {
+          "name": "deadlineDestination",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        }
+      ],
+      "returns": ""
+    },
+    "0xcb52a126": {
+      "signature": "swapAndBridge(uint32,bytes,(address,address,uint256,uint256,address,bytes32,uint256,bytes,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "_bridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "tokenBridgeAddress",
+              "type": "address"
+            },
+            {
+              "name": "connector",
+              "type": "address"
+            },
+            {
+              "name": "msgGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "bridgeFees",
+              "type": "uint256"
+            },
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "execPayload_",
+              "type": "bytes"
+            },
+            {
+              "name": "options_",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xcc54d224": {
+      "signature": "bridgeERC20To(uint256,(address[],address[],uint256,uint32[],uint256,uint8,uint8,bytes32,bytes))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "acrossBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "senderReceiverAddresses",
+              "type": "address[]"
+            },
+            {
+              "name": "inputOutputTokens",
+              "type": "address[]"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "quoteAndDeadlineTimeStamps",
+              "type": "uint32[]"
+            },
+            {
+              "name": "bridgeFee",
+              "type": "uint256"
+            },
+            {
+              "name": "inputTokenDecimals",
+              "type": "uint8"
+            },
+            {
+              "name": "outputTokenDecimals",
+              "type": "uint8"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "message",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xcce3a3bd": {
+      "signature": "bridgeNativeTo(address,address,uint16,uint256,uint256,uint256,bytes32)",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "senderAddress",
+          "type": "address"
+        },
+        {
+          "name": "stargateDstChainId",
+          "type": "uint16"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "minReceivedAmt",
+          "type": "uint256"
+        },
+        {
+          "name": "optionalValue",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        }
+      ],
+      "returns": ""
+    },
+    "0xcd1bd1ca": {
+      "signature": "bridgeERC20ToOptimisedToL1()",
+      "args": [],
+      "returns": ""
+    },
+    "0xcdbe25a7": {
+      "signature": "swapAndBridge(uint32,bytes,(uint256,uint256,uint256,uint32,address,bytes32,bytes))",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        },
+        {
+          "name": "connextBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "slippage",
+              "type": "uint256"
+            },
+            {
+              "name": "relayerFee",
+              "type": "uint256"
+            },
+            {
+              "name": "dstChainDomain",
+              "type": "uint32"
+            },
+            {
+              "name": "receiverAddress",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "callData",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xd025dec0": {
+      "signature": "bridgeNativeTo(address,address,address,uint256,uint256,uint256,uint256,uint256,bytes32)",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "l1bridgeAddr",
+          "type": "address"
+        },
+        {
+          "name": "relayer",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "amountOutMin",
+          "type": "uint256"
+        },
+        {
+          "name": "relayerFee",
+          "type": "uint256"
+        },
+        {
+          "name": "deadline",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        }
+      ],
+      "returns": ""
+    },
+    "0xd5c92540": {
+      "signature": "bridgeERC20To(uint256,bytes32,address,address,uint256,(address,address,uint256,uint256,bytes),(address,address,uint256,uint256,bytes))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "originQuery",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "swapAdapter",
+              "type": "address"
+            },
+            {
+              "name": "tokenOut",
+              "type": "address"
+            },
+            {
+              "name": "minAmountOut",
+              "type": "uint256"
+            },
+            {
+              "name": "deadline",
+              "type": "uint256"
+            },
+            {
+              "name": "rawParams",
+              "type": "bytes"
+            }
+          ]
+        },
+        {
+          "name": "destinationQuery",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "swapAdapter",
+              "type": "address"
+            },
+            {
+              "name": "tokenOut",
+              "type": "address"
+            },
+            {
+              "name": "minAmountOut",
+              "type": "uint256"
+            },
+            {
+              "name": "deadline",
+              "type": "uint256"
+            },
+            {
+              "name": "rawParams",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xdb32a6bf": {
+      "signature": "bridgeNativeTo(uint256,(uint32,uint256,address,bytes,bytes,(uint256,uint256),bytes32,uint256,address,bytes,uint32,bool,bool))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "stargateBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "dstEid",
+              "type": "uint32"
+            },
+            {
+              "name": "minAmountLD",
+              "type": "uint256"
+            },
+            {
+              "name": "stargatePoolAddress",
+              "type": "address"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            },
+            {
+              "name": "destinationExtraOptions",
+              "type": "bytes"
+            },
+            {
+              "name": "messagingFee",
+              "type": "tuple",
+              "components": [
+                {
+                  "name": "nativeFee",
+                  "type": "uint256"
+                },
+                {
+                  "name": "lzTokenFee",
+                  "type": "uint256"
+                }
+              ]
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "isNativeSwapRequired",
+              "type": "bool"
+            },
+            {
+              "name": "isApprovalRequired",
+              "type": "bool"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xe421f352": {
+      "signature": "bridgeNativeTo(uint256,(address[],address,uint256[],uint32[],uint256,bytes32))",
+      "args": [
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "acrossBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "senderReceiverAddresses",
+              "type": "address[]"
+            },
+            {
+              "name": "outputToken",
+              "type": "address"
+            },
+            {
+              "name": "outputAmountToChainIdArray",
+              "type": "uint256[]"
+            },
+            {
+              "name": "quoteAndDeadlineTimeStamps",
+              "type": "uint32[]"
+            },
+            {
+              "name": "bridgeFee",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xe42e0ea9": {
+      "signature": "rescueEther(address,uint256)",
+      "args": [
+        {
+          "name": "userAddress",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0xe50182c8": {
+      "signature": "bridgeERC20To(bytes32,address,address,uint256,(bytes,bytes,address[],address,address,uint256,bool,address,bytes))",
+      "args": [
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "_symbiosisData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "firstSwapCalldata",
+              "type": "bytes"
+            },
+            {
+              "name": "secondSwapCalldata",
+              "type": "bytes"
+            },
+            {
+              "name": "approvedTokens",
+              "type": "address[]"
+            },
+            {
+              "name": "firstDexRouter",
+              "type": "address"
+            },
+            {
+              "name": "secondDexRouter",
+              "type": "address"
+            },
+            {
+              "name": "amount",
+              "type": "uint256"
+            },
+            {
+              "name": "nativeIn",
+              "type": "bool"
+            },
+            {
+              "name": "relayRecipient",
+              "type": "address"
+            },
+            {
+              "name": "otherSideCalldata",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xeb61cf56": {
+      "signature": "bridgeERC20To(address,address,address,address,uint256,uint256,uint256,uint256,(uint256,bytes32))",
+      "args": [
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "l1bridgeAddr",
+          "type": "address"
+        },
+        {
+          "name": "relayer",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "amountOutMin",
+          "type": "uint256"
+        },
+        {
+          "name": "relayerFee",
+          "type": "uint256"
+        },
+        {
+          "name": "hopData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "deadline",
+              "type": "uint256"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xec60816a": {
+      "signature": "swapAndBridgeERC20ToViaMayan(address,uint256,(address,bytes32,bytes32,uint256,bytes,address,bool,bytes32,address,bytes,address,uint256))",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "mayanBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toToken",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "protocolData",
+              "type": "bytes"
+            },
+            {
+              "name": "mayanProtocolAddress",
+              "type": "address"
+            },
+            {
+              "name": "isNonEvmDest",
+              "type": "bool"
+            },
+            {
+              "name": "nonEvmAddress",
+              "type": "bytes32"
+            },
+            {
+              "name": "mayanSwapProtocolAddress",
+              "type": "address"
+            },
+            {
+              "name": "mayanSwapData",
+              "type": "bytes"
+            },
+            {
+              "name": "mayanMiddleToken",
+              "type": "address"
+            },
+            {
+              "name": "mayanMinMiddleAmount",
+              "type": "uint256"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xee8f0b86": {
+      "signature": "performActionWithIn(address,address,uint256,bytes32,bytes)",
+      "args": [
+        {
+          "name": "fromToken",
+          "type": "address"
+        },
+        {
+          "name": "toToken",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "swapExtraData",
+          "type": "bytes"
+        }
+      ],
+      "returns": "uint256,address"
+    },
+    "0xeead1ec1": {
+      "signature": "bridgeERC20To(address,uint256,(address,bytes32,uint256,bytes,address,bool,bytes32))",
+      "args": [
+        {
+          "name": "token",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "mayanBridgeData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "receiver",
+              "type": "address"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "toChainId",
+              "type": "uint256"
+            },
+            {
+              "name": "protocolData",
+              "type": "bytes"
+            },
+            {
+              "name": "mayanProtocolAddress",
+              "type": "address"
+            },
+            {
+              "name": "isNonEvmDest",
+              "type": "bool"
+            },
+            {
+              "name": "nonEvmAddress",
+              "type": "bytes32"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xf2bc902e": {
+      "signature": "swapAndBridge(uint32,address,uint256,bytes32,bytes)",
+      "args": [
+        {
+          "name": "swapId",
+          "type": "uint32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "swapData",
+          "type": "bytes"
+        }
+      ],
+      "returns": ""
+    },
+    "0xfb74fd9f": {
+      "signature": "bridgeNativeTo(address,address,uint256,uint256,(uint256,uint256,uint256,uint256,uint256,uint16,uint32,bytes32,bytes,bytes))",
+      "args": [
+        {
+          "name": "senderAddress",
+          "type": "address"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        },
+        {
+          "name": "optionalValue",
+          "type": "uint256"
+        },
+        {
+          "name": "stargateBridgeExtraData",
+          "type": "tuple",
+          "components": [
+            {
+              "name": "srcPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "dstPoolId",
+              "type": "uint256"
+            },
+            {
+              "name": "destinationGasLimit",
+              "type": "uint256"
+            },
+            {
+              "name": "minReceivedAmt",
+              "type": "uint256"
+            },
+            {
+              "name": "optionalValue",
+              "type": "uint256"
+            },
+            {
+              "name": "stargateDstChainId",
+              "type": "uint16"
+            },
+            {
+              "name": "swapId",
+              "type": "uint32"
+            },
+            {
+              "name": "metadata",
+              "type": "bytes32"
+            },
+            {
+              "name": "swapData",
+              "type": "bytes"
+            },
+            {
+              "name": "destinationPayload",
+              "type": "bytes"
+            }
+          ]
+        }
+      ],
+      "returns": ""
+    },
+    "0xfcb23eb0": {
+      "signature": "bridgeNativeTo(bytes32,address,uint256,uint256)",
+      "args": [
+        {
+          "name": "metadata",
+          "type": "bytes32"
+        },
+        {
+          "name": "receiverAddress",
+          "type": "address"
+        },
+        {
+          "name": "toChainId",
+          "type": "uint256"
+        },
+        {
+          "name": "amount",
+          "type": "uint256"
+        }
+      ],
+      "returns": ""
+    },
+    "0xfd326921": {
+      "signature": "routesCount()",
+      "args": [],
+      "returns": "uint32"
+    }
+  }
+}

@@ -176,11 +176,11 @@ export function readCallSlice(
 export function describeCall(
   request: CallRequest,
 ): CallDescription | Promise<CallDescription> {
-  const { chainId, contract, data, depth } = request;
+  const { chainId, contract, data, value, depth } = request;
   const selector = selectorOf(data);
   const decoded =
     readableSelector(selector, depth) !== null
-      ? decodeCalldata(data, { chainId, contract })
+      ? decodeCalldata(data, { chainId, contract, value })
       : null;
   const found = lookupEntry(request, selector);
   return found instanceof Promise

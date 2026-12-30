@@ -12,7 +12,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { toFunctionSelector, toFunctionSignature } = require('viem');
+
+const { functionEntry } = require('./lib/abi');
 
 const SOURCE = path.join(__dirname, 'abi.json');
 const OUT = path.join(__dirname, '..', 'src', 'data', 'selectors.json');
@@ -23,17 +24,6 @@ const ARG_NAME_CORRECTIONS = {
   // ERC-721/1155: Etherscan returns "to" for the operator param
   'setApprovalForAll(address,bool)': { 0: 'operator' },
 };
-
-function normalizeArg(arg, index) {
-  const normalized = {
-    name: arg.name || `arg${index}`,
-    type: arg.type,
-  };
-  if (arg.components) {
-    normalized.components = arg.components.map(normalizeArg);
-  }
-  return normalized;
-}
 
 function applyArgNameCorrections(signature, args) {
   const corrections = ARG_NAME_CORRECTIONS[signature];
@@ -50,19 +40,11 @@ function main() {
   for (const abi of source.abis) {
     for (const fn of abi) {
       if (fn.type !== 'function') continue;
-      const entry = {
-        type: 'function',
-        name: fn.name,
-        inputs: fn.inputs ?? [],
-        outputs: fn.outputs ?? [],
-        stateMutability: fn.stateMutability ?? 'nonpayable',
-      };
-      const signature = toFunctionSignature(entry);
-      const selector = toFunctionSelector(entry);
+      const { selector, signature, args } = functionEntry(fn);
       const item = {
         name: fn.name,
         signature,
-        args: applyArgNameCorrections(signature, entry.inputs.map(normalizeArg)),
+        args: applyArgNameCorrections(signature, args),
       };
       if (fn.name === 'setApprovalForAll') {
         item.highRisk = true;

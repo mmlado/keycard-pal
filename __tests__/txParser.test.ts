@@ -29,6 +29,7 @@ import type {
   UniversalRouterKind,
 } from '../src/utils/universalRouter';
 
+import socketCalls from './fixtures/socket/calls.json';
 import uniswapTxs from './fixtures/uniswap/transactions.json';
 
 function hexToBytes(hex: string): Buffer {
@@ -904,6 +905,231 @@ describe('decodeCalldata on data that is not whole bytes', () => {
       '0xa9059cbb000000000000000000000000d8da6bf26964af9d7eed9e03e53415d37aa9604500000000000000000000000000000000000000000000000000000000000f4240';
     expect(decodeCalldata(transfer)).not.toBeNull();
     expect(decodeCalldata(transfer.slice(0, -1))).toBeNull();
+  });
+});
+
+describe('decodeCalldata on a Socket Gateway call', () => {
+  const GATEWAY = '0x3a23f943181408eac424116af7b7790c94cb97a5';
+  const decode = (label: keyof typeof socketCalls, input?: string) => {
+    const call = socketCalls[label];
+    return decodeCalldata(input ?? call.input, {
+      chainId: call.chainId,
+      contract: GATEWAY,
+    });
+  };
+
+  it('decodes the controller call, its fee and the route it runs', () => {
+    expect(decode('eth-issue-example')).toEqual({
+      kind: 'socket-gateway',
+      signature: 'executeController((uint32,bytes))',
+      args: [],
+      controllers: [
+        {
+          id: 2,
+          implementation: 'FeesTakerController',
+          disabled: false,
+          empty: false,
+          data: expect.stringMatching(/^0x7cd5c291/),
+          call: {
+            signature:
+              'takeFeesAndBridge((address,address,uint256,uint32,bytes))',
+            args: [],
+          },
+          misencoded: false,
+          fee: {
+            recipient: '0xDA1c734b7843f18E9B1A25Bb997A45975315C001',
+            token: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+            amount: 150_000_000n,
+          },
+          routes: [
+            {
+              id: 429,
+              implementation: 'AcrossImplV3',
+              disabled: false,
+              empty: false,
+              data: expect.stringMatching(/^0x792ebcb9/),
+              call: {
+                signature:
+                  'bridgeERC20To(uint256,(address[],address[],uint256[],uint32[],uint256,bytes32))',
+                args: [
+                  { name: 'amount', type: 'uint256', value: '59850000000' },
+                  {
+                    name: 'acrossBridgeData.senderReceiverAddresses[0]',
+                    type: 'address',
+                    value: '0xda822774150c59441D1959A6695adbF872F02542',
+                  },
+                  {
+                    name: 'acrossBridgeData.senderReceiverAddresses[1]',
+                    type: 'address',
+                    value: '0xda822774150c59441D1959A6695adbF872F02542',
+                  },
+                  {
+                    name: 'acrossBridgeData.inputOutputTokens[0]',
+                    type: 'address',
+                    value: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+                  },
+                  {
+                    name: 'acrossBridgeData.inputOutputTokens[1]',
+                    type: 'address',
+                    value: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+                  },
+                  {
+                    name: 'acrossBridgeData.outputAmountToChainIdArray',
+                    type: 'uint256[]',
+                    value: '["59845803208","8453"]',
+                  },
+                  {
+                    name: 'acrossBridgeData.quoteAndDeadlineTimeStamps',
+                    type: 'uint32[]',
+                    value: '[1738879811,1738901321]',
+                  },
+                  {
+                    name: 'acrossBridgeData.bridgeFee',
+                    type: 'uint256',
+                    value: '4196792',
+                  },
+                  {
+                    name: 'acrossBridgeData.metadata',
+                    type: 'bytes32',
+                    value: `0x${'0'.repeat(60)}0a04`,
+                  },
+                ],
+              },
+              misencoded: false,
+              afterSwap: false,
+              lacksBridgeAfterSwap: false,
+            },
+          ],
+          unpaired: false,
+        },
+      ],
+      routes: [],
+      unpaired: false,
+    });
+  });
+
+  it('follows a swap into the bridge route it pays, with the fee in the native coin', () => {
+    const call = decode('eth-controller-swap-and-bridge');
+    if (call?.kind !== 'socket-gateway') throw new Error(call?.kind);
+    const [controller] = call.controllers;
+    expect(controller.call?.signature).toBe(
+      'takeFeeAndSwapAndBridge((address,address,uint256,uint32,bytes,uint32,bytes))',
+    );
+    expect(controller.fee).toEqual({
+      recipient: '0x5AaFc1f252d544f744d17a4E734afd6efC47edE4',
+      token: null,
+      amount: 8_344_600_000_000n,
+    });
+    expect(
+      controller.routes.map(route => [
+        route.id,
+        route.implementation,
+        route.call?.signature,
+        route.afterSwap,
+      ]),
+    ).toEqual([
+      [
+        434,
+        'ZeroxV2SwapImpl',
+        'performActionWithIn(address,address,uint256,bytes32,bytes)',
+        false,
+      ],
+      [446, 'AcrossImplV3', 'bridgeAfterSwap(uint256,bytes)', true],
+    ]);
+  });
+
+  it('reads the first four bytes as a route ID when they name no gateway function', () => {
+    const call = decode('eth-fallback-446-bridgeNativeTo');
+    expect(call).toMatchObject({
+      kind: 'socket-gateway',
+      signature: null,
+      controllers: [],
+      routes: [
+        {
+          id: 446,
+          implementation: 'AcrossImplV3',
+          call: {
+            signature:
+              'bridgeNativeTo(uint256,(address[],address,uint256,uint32[],uint256,uint8,uint8,bytes32,bytes))',
+          },
+        },
+      ],
+    });
+    const hardcoded = decode('pol-fallback-24-hardcoded');
+    expect(hardcoded).toMatchObject({
+      routes: [
+        {
+          id: 24,
+          implementation: 'OneInchImpl',
+          call: {
+            signature:
+              'performAction(address,address,uint256,address,bytes32,bytes)',
+          },
+        },
+      ],
+    });
+  });
+
+  it('decodes executeRoute, and shows a route the table does not name as written', () => {
+    expect(decode('arb-executeRoute-0')).toEqual({
+      kind: 'socket-gateway',
+      signature: 'executeRoute(uint32,bytes)',
+      args: [],
+      controllers: [],
+      routes: [
+        {
+          id: 0,
+          implementation: null,
+          disabled: false,
+          empty: false,
+          data: '0x',
+          call: null,
+          misencoded: false,
+          afterSwap: false,
+          lacksBridgeAfterSwap: false,
+        },
+      ],
+      unpaired: false,
+    });
+    const call = decode('eth-executeRoutes-2023');
+    expect(call).toMatchObject({
+      signature: 'executeRoutes(uint32[],bytes[])',
+      routes: [
+        { id: 9, implementation: null, empty: true, call: null },
+        { id: 17, implementation: null, empty: true, call: null },
+      ],
+      unpaired: false,
+    });
+  });
+
+  it('shows a call whose arguments end early as written, for their layout', () => {
+    const cut = socketCalls['eth-issue-example'].input.slice(0, 200);
+    expect(decode('eth-issue-example', cut)).toEqual({
+      kind: 'misencoded-call',
+      selector: '0x37c6145a',
+      misencoded: 'layout',
+    });
+  });
+
+  it('reads the gateway only at its address and on a chain the table covers', () => {
+    const { input } = socketCalls['eth-issue-example'];
+    expect(
+      decodeCalldata(input, {
+        chainId: 1,
+        contract: '0x3a23F943181408EAC424116Af7b7790c94Cb97a5',
+      }),
+    ).toMatchObject({ kind: 'socket-gateway' });
+    expect(
+      decodeCalldata(input, { chainId: 1, contract: `0x${'1'.repeat(40)}` }),
+    ).toEqual({ kind: 'unknown-call', selector: '0x37c6145a' });
+    expect(decodeCalldata(input, { chainId: 324, contract: GATEWAY })).toEqual({
+      kind: 'unknown-call',
+      selector: '0x37c6145a',
+    });
+    expect(decodeCalldata(input)).toEqual({
+      kind: 'unknown-call',
+      selector: '0x37c6145a',
+    });
   });
 });
 
