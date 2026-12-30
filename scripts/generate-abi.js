@@ -15,36 +15,14 @@ const fs = require('fs');
 const https = require('https');
 const path = require('path');
 
+const { loadDotEnv } = require('./lib/dotenv');
+
 const API_URL = 'https://api.etherscan.io/v2/api';
 const LIST = path.join(__dirname, 'abi-list.csv');
 const OUT = path.join(__dirname, 'abi.json');
 const REQUESTS_PER_SECOND = 3;
 const REQUEST_DELAY_MS = Math.ceil(1000 / REQUESTS_PER_SECOND);
 const ENV_FILE = path.join(__dirname, '..', '.env');
-
-function loadDotEnv() {
-  if (!fs.existsSync(ENV_FILE)) return;
-
-  for (const rawLine of fs.readFileSync(ENV_FILE, 'utf8').split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
-
-    const separator = line.indexOf('=');
-    if (separator === -1) continue;
-
-    const key = line.slice(0, separator).trim();
-    let value = line.slice(separator + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (key && process.env[key] === undefined) {
-      process.env[key] = value;
-    }
-  }
-}
 
 function parseCsvLine(line) {
   const fields = [];
@@ -136,7 +114,7 @@ function delay(ms) {
 }
 
 async function main() {
-  loadDotEnv();
+  loadDotEnv(ENV_FILE);
   const apiKey = process.env.ETHERSCAN_API_KEY;
   if (!apiKey) {
     throw new Error('ETHERSCAN_API_KEY is required to fetch ABIs');

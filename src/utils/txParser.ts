@@ -15,9 +15,11 @@ import {
 import selectorsData from '@/data/selectors.json';
 
 import { decodeArgs, type Misencoding } from './abiLayout';
+import { formatDecodedValue } from './abiValue';
 import type { TransactionFields } from './ethPayload';
 import { checksumEthAddress } from './ethereumAddress';
 import { isWholeBytes } from './hex';
+import { decodeSocketGateway, type SocketGatewayCall } from './socketGateway';
 import {
   ALLOW_REVERT_FLAG,
   ROUTER_COMMAND_NAMES,
@@ -159,6 +161,7 @@ export type DecodedCall =
       refundReceiver: string;
       signatures: string;
     }
+  | SocketGatewayCall
   | { kind: 'unknown-call'; selector: string }
   // Shown as written, for its layout or a value no encoder writes.
   | { kind: 'misencoded-call'; selector: string; misencoded: Misencoding };
@@ -340,16 +343,6 @@ const COMMAND_DECODERS: Partial<
       : new RejectedInput();
   },
 };
-
-function formatDecodedValue(value: unknown): string {
-  if (typeof value === 'bigint') return value.toString();
-  if (typeof value === 'string') return value;
-  if (typeof value === 'boolean') return value ? 'true' : 'false';
-  if (value == null) return String(value);
-  return JSON.stringify(value, (_, nested) =>
-    typeof nested === 'bigint' ? nested.toString() : nested,
-  );
-}
 
 function formatCommandByte(command: number): string {
   return `0x${command.toString(16).padStart(2, '0')}`;
@@ -586,6 +579,8 @@ function toSpecializedDecodedCall(
 export type CallTarget = {
   chainId: number | undefined;
   contract: string | undefined;
+  /** The wei the call sends, when known. */
+  value?: string;
 };
 
 const NO_TARGET: CallTarget = { chainId: undefined, contract: undefined };
@@ -598,6 +593,9 @@ export function decodeCalldata(
     return null;
   }
   if (!isWholeBytes(dataHex)) return null;
+  // The gateway reads its own first four bytes, so no selector table applies.
+  const socket = decodeSocketGateway(dataHex, target);
+  if (socket) return socket;
 
   const selector = dataHex.slice(0, 10).toLowerCase();
   const encodedArgs = `0x${dataHex.slice(10)}` as Hex;
