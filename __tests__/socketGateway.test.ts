@@ -269,6 +269,23 @@ describe('decodeSocketGateway', () => {
     }
   });
 
+  it('marks bytes sent after the selector of a function without parameters', () => {
+    const callOf = (id: number, data: Hex) =>
+      gatewayCall(encode('executeRoute', [id, data])).routes[0].call;
+    const packed = `0x52106ce9${'ab'.repeat(20)}${'00'.repeat(31)}01` as Hex;
+    expect(callOf(385, packed)).toEqual({
+      signature: 'bridgeERC20ToOptimised()',
+      args: [],
+      packed: true,
+    });
+    expect(callOf(385, '0x52106ce9ab')).toHaveProperty('packed', true);
+    expect(callOf(385, '0x52106ce9')).toEqual({
+      signature: 'bridgeERC20ToOptimised()',
+      args: [],
+    });
+    expect(callOf(446, ACROSS)).not.toHaveProperty('packed');
+  });
+
   it('pairs the IDs of executeRoutes with their data items', () => {
     const paired = gatewayCall(
       encode('executeRoutes', [

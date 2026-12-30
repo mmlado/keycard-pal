@@ -606,8 +606,14 @@ function buildTable(chainData, named, cache, gatewayEntry) {
     }
     candidates.set(fn.selector, [...(known ?? []), entry]);
   };
+  const offered = new Set();
   const implementationOf = entry => {
     const writes = cache.abis[entry.abi].filter(isWrite);
+    // Builds that share a key can still differ in what a function returns.
+    if (!offered.has(entry.abi)) {
+      offered.add(entry.abi);
+      writes.forEach(offer);
+    }
     const selectors = writes.map(fn => fn.selector);
     const { swapReturnWords } = entry;
     // Two builds with the same functions can read a swap return differently, as on Gnosis.
@@ -621,7 +627,6 @@ function buildTable(chainData, named, cache, gatewayEntry) {
         functions: selectors,
         ...(swapReturnWords && { swapReturnWords }),
       };
-      writes.forEach(offer);
     }
     return key;
   };

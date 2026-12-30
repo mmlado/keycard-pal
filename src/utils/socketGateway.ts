@@ -47,6 +47,8 @@ type SocketTable = {
 export type SocketFunctionCall = {
   signature: string;
   args: DecodedCallArg[];
+  /** No parameters, yet bytes follow the selector: Hop's and Celer's optimised functions read them. */
+  packed?: true;
 };
 
 type SocketTarget = {
@@ -308,7 +310,11 @@ function decodeFunction(
   );
   return values
     ? {
-        call: { signature, args: flattenArgs(args, values) },
+        call: {
+          signature,
+          args: flattenArgs(args, values),
+          ...(args.length === 0 && data.length > 10 && { packed: true }),
+        },
         misencoded: false,
       }
     : { call: null, misencoded };

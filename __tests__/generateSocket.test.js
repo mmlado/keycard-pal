@@ -43,6 +43,8 @@ const io = fetchImpl => ({
   etherscanKey: '',
 });
 
+const isEtherscan = url => new URL(url).hostname === 'api.etherscan.io';
+
 describe('stripMetadata', () => {
   it('drops the CBOR metadata Solidity appends', () => {
     expect(stripMetadata(withMetadata('6080604052', '00'))).toBe(
@@ -385,9 +387,7 @@ describe('resolveCodes', () => {
   describe('through Etherscan', () => {
     const etherscan = answer =>
       jest.fn(async url =>
-        url.includes('etherscan.io')
-          ? response(200, answer)
-          : response(404, {}),
+        isEtherscan(url) ? response(200, answer) : response(404, {}),
       );
     const withKey = fetchImpl => ({ ...io(fetchImpl), etherscanKey: 'key' });
     const fresh = () => ({ codes: {}, abis: {} });
@@ -422,7 +422,7 @@ describe('resolveCodes', () => {
     it('waits out a rate limit, and fails when it does not end', async () => {
       let limited = 2;
       const fetchImpl = jest.fn(async url => {
-        if (!url.includes('etherscan.io')) return response(404, {});
+        if (!isEtherscan(url)) return response(404, {});
         return limited-- > 0
           ? response(200, { status: '0', result: 'Max rate limit reached' })
           : response(200, {
@@ -467,9 +467,9 @@ describe('resolveCodes', () => {
       ];
       const named = await resolveCodes(unserved, fresh(), withKey(fetchImpl));
       expect(named.size).toBe(0);
-      expect(
-        fetchImpl.mock.calls.some(([url]) => url.includes('etherscan.io')),
-      ).toBe(false);
+      expect(fetchImpl.mock.calls.some(([url]) => isEtherscan(url))).toBe(
+        false,
+      );
     });
   });
 });
@@ -614,7 +614,7 @@ describe('resolveCodes for a controller', () => {
     ['text that only opens like JSON', `{ ${twoWords}`],
   ])('reads Etherscan source given as %s', async (_, SourceCode) => {
     const fetchImpl = jest.fn(async url =>
-      url.includes('etherscan.io')
+      isEtherscan(url)
         ? response(200, {
             status: '1',
             result: [
@@ -904,14 +904,16 @@ describe('buildTable', () => {
     expect(table.implementations[twoWords].swapReturnWords).toBe(2);
   });
 
-  it('refuses one signature with two return types', () => {
-    const named = new Map([
-      [keccak256('0x6002'), { name: 'BridgeImpl', abi: 'route' }],
-      [keccak256('0x6004'), { name: 'BridgeImplV2', abi: 'returning' }],
-    ]);
-    expect(() => buildTable(chainData(codes), named, cache, gateway)).toThrow(
-      'bridge() returns (uint256) and ()',
-    );
+  it('refuses one signature with two return types, under one name too', () => {
+    for (const name of ['BridgeImplV2', 'BridgeImpl']) {
+      const named = new Map([
+        [keccak256('0x6002'), { name: 'BridgeImpl', abi: 'route' }],
+        [keccak256('0x6004'), { name, abi: 'returning' }],
+      ]);
+      expect(() => buildTable(chainData(codes), named, cache, gateway)).toThrow(
+        'bridge() returns (uint256) and ()',
+      );
+    }
   });
 
   it('refuses one selector for two signatures', () => {

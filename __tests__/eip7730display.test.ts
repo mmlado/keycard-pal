@@ -1816,6 +1816,25 @@ describe('a Socket Gateway call', () => {
     ]);
   });
 
+  it('shows the bytes sent after the selector of a function without parameters', () => {
+    const viaRoute = (data: string) =>
+      review(
+        encode('executeRoute(uint32 routeId, bytes routeData)', [385, data]),
+        undefined,
+        10,
+      );
+    const packed = `0x52106ce9${'ab'.repeat(20)}${'00'.repeat(31)}01`;
+    const route = [
+      '# Socket Gateway',
+      'Function: executeRoute(uint32,bytes)',
+      'Route 385',
+      '  Implementation: HopImplL2V2',
+      '  Function: bridgeERC20ToOptimised()',
+    ];
+    expect(viaRoute(packed)).toEqual([...route, `  Data: ${packed}`]);
+    expect(viaRoute('0x52106ce9')).toEqual(route);
+  });
+
   it('warns on a disabled route sent any data, and on an ID that runs no contract', () => {
     expect(
       review(

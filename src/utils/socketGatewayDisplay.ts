@@ -81,7 +81,11 @@ const functionRows = ({
   misencoded,
 }: SocketControllerCall | SocketRouteCall): DisplayRow[] =>
   call
-    ? [textRow('Function', call.signature), ...call.args.map(argRow)]
+    ? [
+        textRow('Function', call.signature),
+        ...call.args.map(argRow),
+        ...(call.packed ? [textRow('Data', dataText(data))] : []),
+      ]
     : [
         {
           ...textRow('Data', dataText(data)),
