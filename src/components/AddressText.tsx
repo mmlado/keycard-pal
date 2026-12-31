@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -6,7 +6,7 @@ import {
   type TextStyle,
 } from 'react-native';
 
-import theme from '../theme';
+import theme from '@/theme';
 
 const ETH_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const BTC_BECH32_RE =
@@ -49,9 +49,10 @@ export default function AddressText({
   const flattened = StyleSheet.flatten(style);
   const activeColor = flattened?.color ?? theme.colors.onSurface;
   const baseSize = flattened?.fontSize ?? DEFAULT_FONT_SIZE;
-  const [scale, setScale] = useState(1);
-
-  useEffect(() => setScale(1), [address]);
+  // Not reset in an effect: a reset that lands after the layout event undoes
+  // the fit, and Fabric does not report the same lines again.
+  const [fitted, setFitted] = useState<{ address: string; scale: number }>();
+  const scale = fitted?.address === address ? fitted.scale : 1;
 
   // A split address is easy to misread; one a little smaller on one line is not.
   const handleTextLayout = useCallback(
@@ -63,7 +64,7 @@ export default function AddressText({
       const needed = lines.reduce((sum, line) => sum + line.width, 0);
       const room = Math.max(...lines.map(line => line.width));
       const fit = (room / needed) * FIT_MARGIN;
-      if (fit >= MIN_FIT_SCALE) setScale(fit);
+      if (fit >= MIN_FIT_SCALE) setFitted({ address, scale: fit });
     },
     [address, scale],
   );
