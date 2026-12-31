@@ -1,17 +1,16 @@
 import type { Preferences } from '../src/storage/preferencesStorage';
 
-/**
- * A complete `Preferences` record for tests that mock `usePreferences`, so a partial mock cannot
- * break when a component reads another preference. Typed, and held equal to DEFAULT_PREFERENCES
- * by preferencesStorage.test.ts. Not a suite: jest ignores *testUtils.ts.
- */
+/** Complete, so a mocked usePreferences cannot break when a component reads another preference. */
 const DEFAULTS: Preferences = {
   dashboardLayout: 'tiles',
   developerCardOptions: 'unset',
   generationsInUse: ['3.1', '4.0'],
   generationRemindersDismissed: [],
   pinPadScramble: false,
+  secretClearAfter: '120',
+  secretCopyEnabled: false,
   tokenImagesEnabled: false,
+  universalClipboardEnabled: false,
   welcomeSeen: false,
   xpubNoticeDismissed: false,
 };

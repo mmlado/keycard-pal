@@ -2,12 +2,13 @@ import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icons } from '@/assets/icons';
 import type { DashboardAction, SettingsScreenProps } from '@/navigation/types';
 import theme from '@/theme';
 
-import { Icons } from '@/assets/icons';
 import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
 import BundledTokensSettingsSection from '@/components/settings/BundledTokensSettingsSection';
+import ClipboardSettingsSection from '@/components/settings/ClipboardSettingsSection';
 import CustomTokensSettingsSection from '@/components/settings/CustomTokensSettingsSection';
 import DashboardLayoutSettingsSection from '@/components/settings/DashboardLayoutSettingsSection';
 import DeveloperCardsSettingsSection from '@/components/settings/DeveloperCardsSettingsSection';
@@ -55,6 +56,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
     navigation,
     title: 'Settings',
     stayOnCancel: true,
+    // The Keycard link is already this screen's first row.
     hideNoCardExit: true,
   });
 
@@ -75,6 +77,9 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
             readingCard={identifyPhase === 'nfc'}
           />
           <PinPadSettingsSection />
+          <ClipboardSettingsSection
+            onOpen={() => navigation.navigate('ClipboardSettings')}
+          />
           <TokenImagesSettingsSection />
           <EnsSettingsSection />
           <WalletConnectSettingsSection />
@@ -90,8 +95,6 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
         </View>
       </KeyboardAwareScrollView>
 
-      {/* No shop link on this sheet: "Buy a Keycard" is the first row of this
-          very screen, and the user stays here when the tap is cancelled. */}
       {sheet}
     </View>
   );

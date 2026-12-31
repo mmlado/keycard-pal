@@ -2,6 +2,8 @@ import React from 'react';
 import { Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import CopySecretButton from '../src/components/CopySecretButton';
+import ClipboardSettingsSection from '../src/components/settings/ClipboardSettingsSection';
 import DashboardLayoutSettingsSection from '../src/components/settings/DashboardLayoutSettingsSection';
 import DeveloperCardsSettingsSection from '../src/components/settings/DeveloperCardsSettingsSection';
 import KeycardsInUseSettingsSection from '../src/components/settings/KeycardsInUseSettingsSection';
@@ -11,6 +13,7 @@ import { useDeveloperCardOptionsAutoOn } from '../src/hooks/useDeveloperCardOpti
 import { usePreferences } from '../src/hooks/usePreferences';
 import useTokenImagesEnabled from '../src/hooks/useTokenImagesEnabled.online';
 import { PreferencesProvider } from '../src/providers/preferences/Provider';
+import ClipboardSettingsScreen from '../src/screens/ClipboardSettingsScreen';
 import SecretsMenuScreen from '../src/screens/secrets/SecretsMenuScreen';
 import UnselectedKeycardReminder from '../src/components/UnselectedKeycardReminder';
 import {
@@ -44,8 +47,17 @@ jest.mock('@react-native-async-storage/async-storage', () => {
 });
 
 jest.mock('react-native-paper', () => {
-  const { Text: RNText, Switch } = require('react-native');
-  return { MD3DarkTheme: { colors: {} }, Text: RNText, Switch };
+  const { Pressable, Text: RNText, Switch } = require('react-native');
+  return {
+    MD3DarkTheme: { colors: {} },
+    Text: RNText,
+    Switch,
+    Button: ({ children, onPress }: any) => (
+      <Pressable onPress={onPress}>
+        <RNText>{children}</RNText>
+      </Pressable>
+    ),
+  };
 });
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -57,6 +69,11 @@ jest.mock('../src/assets/icons', () => require('../__mocks__/iconsMock'));
 // The ios project resolves the iOS file, where the switch is not drawn.
 jest.mock('../src/utils/installLockSupport', () => ({
   INSTALL_LOCK_SUPPORTED: true,
+}));
+
+const mockCopySecret = jest.fn(async (..._args: unknown[]) => {});
+jest.mock('../src/utils/secretClipboard', () => ({
+  copySecret: (...args: unknown[]) => mockCopySecret(...args),
 }));
 
 // Cards approved in an earlier run; none unless a test says so.
@@ -394,5 +411,63 @@ describe('developer card options', () => {
     });
     await act(async () => noteUnverifiedCardApproved());
     expect(toggle().props.value).toBe(false);
+  });
+});
+
+describe('copying secrets', () => {
+  async function renderClipboard() {
+    const view = render(
+      <PreferencesProvider>
+        <ClipboardSettingsSection onOpen={jest.fn()} />
+        <ClipboardSettingsScreen />
+        <CopySecretButton secret="a secret" />
+      </PreferencesProvider>,
+    );
+    await flush();
+    return view;
+  }
+
+  const press = (label: string) =>
+    act(async () => {
+      fireEvent.press(screen.getByLabelText(label));
+    });
+
+  it('is off, with no Copy button, until it is allowed', async () => {
+    await renderClipboard();
+    expect(screen.getByLabelText('Clipboard, Off')).toBeTruthy();
+    expect(screen.queryByText('Copy')).toBeNull();
+
+    await act(async () => {
+      fireEvent(screen.getByRole('switch'), 'valueChange', true);
+    });
+
+    expect(screen.getByLabelText('Clipboard, 2 minutes')).toBeTruthy();
+    expect(screen.getByText('Copy')).toBeTruthy();
+    expect(await AsyncStorage.getItem('preference_secret_copy_enabled')).toBe(
+      '1',
+    );
+  });
+
+  it('copies with the stored choices after a remount', async () => {
+    const first = await renderClipboard();
+    await act(async () => {
+      fireEvent(screen.getByRole('switch'), 'valueChange', true);
+    });
+    await press('30 seconds');
+    await act(async () => {
+      fireEvent(screen.getAllByRole('switch')[1], 'valueChange', true);
+    });
+    await flush();
+    first.unmount();
+
+    await renderClipboard();
+    expect(screen.getByLabelText('Clipboard, 30 seconds')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByText('Copy'));
+    });
+    expect(mockCopySecret).toHaveBeenCalledWith('a secret', {
+      clearAfter: '30',
+      universalClipboard: true,
+    });
   });
 });

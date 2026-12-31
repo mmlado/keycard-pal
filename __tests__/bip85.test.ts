@@ -115,8 +115,7 @@ describe('bip85 spec vectors', () => {
   });
 });
 
-// From bipsea, an independent implementation, at an index other than the
-// spec's 0 and the BIP39 language's 0.
+// From bipsea, an independent implementation, not at index 0: the BIP39 language is a 0 too.
 describe('bip85 at index 7', () => {
   it.each([
     [
@@ -209,5 +208,11 @@ describe('bip85 rows', () => {
     expect(
       BIP85_FORMATS.filter(format => bip85Format(format).layout === 'words'),
     ).toEqual(['words12', 'words18', 'words24']);
+  });
+
+  it('lets only hex entropy and the password be copied', () => {
+    expect(
+      BIP85_FORMATS.filter(format => bip85Format(format).copyable),
+    ).toEqual(['hex32', 'hex64', 'password']);
   });
 });

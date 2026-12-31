@@ -93,7 +93,7 @@
   <main>
   <div class="wrap">
   <h1>Keycard Pal Privacy Policy</h1>
-  <p class="updated">Last updated: 2026-11-05</p>
+  <p class="updated">Last updated: 2026-12-31</p>
 
   <h2 id="summary-heading">Summary</h2>
   <p>Keycard Pal collects no personal data. It has no accounts, no analytics, no telemetry,
@@ -109,8 +109,14 @@
   Ethereum and Bitcoin transactions on the card and communicates with wallet software
   through QR codes. The key on the Keycard never leaves it. A recovery phrase or SLIP-39
   shares you generate, import or verify, and a secret you derive with BIP-85, are held in the
-  app's memory only: the app saves none of them and sends none of them off the phone. Generating
-  or importing loads only the key derived from them onto the card.</p>
+  app's memory only: the app saves none of them and sends none of them off the phone. The one
+  exception is a secret you copy. Copying is off until you turn it on in Settings. Hex entropy
+  and passwords derived with BIP-85 then have a Copy button that puts them on the phone's
+  clipboard, where other apps can read them. They are cleared after two minutes or the time you
+  choose in Settings, unless you choose Never. On Android the app can clear them only while it is
+  open, and a keyboard with a clipboard history can keep its own copy. On an iPhone or iPad, your
+  other Apple devices get the copy only if you turn on Universal Clipboard in Settings. Generating
+  or importing loads only the key derived from the recovery phrase or shares onto the card.</p>
 
   <h2>Data collection</h2>
   <p>None. The app sends the developer no data: no identifiers, no usage statistics,

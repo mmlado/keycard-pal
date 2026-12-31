@@ -90,6 +90,7 @@ export type RootStackParamList = {
     title?: string;
   };
   Settings: undefined;
+  ClipboardSettings: undefined;
   BundledTokens: undefined;
   CustomTokens: undefined;
   // Add takes what the review already knows; edit names a saved token.

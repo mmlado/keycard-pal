@@ -210,6 +210,10 @@ _Avoid_: Card scan, card check, card status
 The BIP32 master fingerprint of the key pair a Keycard holds: four bytes, written as eight hexadecimal characters. It names a key without revealing it, and it is not the card's key UID.
 _Avoid_: Key ID, key UID, master key ID
 
+**BIP85 secret**:
+What a Keycard derives from its key with BIP85 for use outside the card: a recovery phrase, a WIF or XPRV key, hex entropy or a password. The same key, kind and index always give the same secret.
+_Avoid_: BIP85 result, derived secret, child key, child seed
+
 **Card manager key**:
 The secret a card's card manager asks for before it installs, replaces or removes an applet. One per card, apart from the PIN, the PUK and anything the applet holds.
 _Avoid_: ISD key, GP key, SCP key

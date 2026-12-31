@@ -1,6 +1,7 @@
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import React from 'react';
 
+import { CLIPBOARD_SETTINGS_TITLE } from '@/constants/clipboard';
 import theme from '../theme';
 import type { RootStackParamList } from './types';
 import { onlineRoutes } from './onlineRoutes.online';
@@ -8,6 +9,7 @@ import { onlineRoutes } from './onlineRoutes.online';
 // Top-level screens
 import AboutScreen from '../screens/AboutScreen';
 import BundledTokensScreen from '../screens/BundledTokensScreen';
+import ClipboardSettingsScreen from '../screens/ClipboardSettingsScreen';
 import DashboardScreen from '../screens/DashboardScreen';
 import ExportKeyScreen from '../screens/ExportKeyScreen';
 import FactoryResetScreen from '../screens/FactoryResetScreen';
@@ -261,6 +263,11 @@ export const routes: Route[] = [
     name: 'Settings',
     component: SettingsScreen,
     options: { ...defaultHeaderOptions, title: 'Settings' },
+  },
+  {
+    name: 'ClipboardSettings',
+    component: ClipboardSettingsScreen,
+    options: { ...defaultHeaderOptions, title: CLIPBOARD_SETTINGS_TITLE },
   },
   {
     name: 'BundledTokens',

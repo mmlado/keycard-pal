@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A Universal Router call without a deadline shows its commands like one with a deadline
 - A Universal Router V4 swap shows each of its actions with its tokens, amounts, pools, hooks and recipient
 - A Socket Gateway call shows the controller or route it runs, the function it calls with its arguments, and the fee and fee token
+- A WIF or XPRV key, hex entropy or password derived with BIP85 shows its QR code once revealed
+- Copy for hex entropy and passwords derived with BIP85, off until allowed under Clipboard in Settings, which also sets when a copy is cleared
 
 ### Changed
 

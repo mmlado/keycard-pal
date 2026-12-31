@@ -31,7 +31,10 @@ const KEYS = {
   generationsInUse: 'preference_generations_in_use',
   generationRemindersDismissed: 'preference_generation_reminders_dismissed',
   pinPadScramble: 'preference_pinpad_scramble',
+  secretClearAfter: 'preference_secret_clear_after',
+  secretCopyEnabled: 'preference_secret_copy_enabled',
   tokenImagesEnabled: 'preference_token_images_enabled',
+  universalClipboardEnabled: 'preference_universal_clipboard_enabled',
   welcomeSeen: 'preference_welcome_seen',
   xpubNoticeDismissed: 'preference_xpub_notice_dismissed',
 };
@@ -75,7 +78,10 @@ describe('loadPreferences', () => {
       [KEYS.generationsInUse]: '4.0',
       [KEYS.generationRemindersDismissed]: '3.1',
       [KEYS.pinPadScramble]: '1',
+      [KEYS.secretClearAfter]: '30',
+      [KEYS.secretCopyEnabled]: '1',
       [KEYS.tokenImagesEnabled]: '1',
+      [KEYS.universalClipboardEnabled]: '1',
       [KEYS.welcomeSeen]: '1',
       [KEYS.xpubNoticeDismissed]: '1',
     });
@@ -85,7 +91,10 @@ describe('loadPreferences', () => {
       generationsInUse: ['4.0'],
       generationRemindersDismissed: ['3.1'],
       pinPadScramble: true,
+      secretClearAfter: '30',
+      secretCopyEnabled: true,
       tokenImagesEnabled: true,
+      universalClipboardEnabled: true,
       welcomeSeen: true,
       xpubNoticeDismissed: true,
     });
@@ -113,6 +122,23 @@ describe('loadPreferences', () => {
     stored({ [KEYS.developerCardOptions]: value });
     expect((await loadPreferences()).developerCardOptions).toBe(expected);
   });
+
+  it.each(['30', '60', '120', '300', 'never'])(
+    'reads the time a copied secret stays, %p',
+    async value => {
+      stored({ [KEYS.secretClearAfter]: value });
+      expect((await loadPreferences()).secretClearAfter).toBe(value);
+    },
+  );
+
+  // Never "Never": a value nobody chose must not keep a secret on the clipboard.
+  it.each(['0', '3600', '', 'Never'])(
+    'reads the unknown time %p as two minutes',
+    async value => {
+      stored({ [KEYS.secretClearAfter]: value });
+      expect((await loadPreferences()).secretClearAfter).toBe('120');
+    },
+  );
 
   // An unrecognised selection leaves nothing out.
   it.each(['5.0', '3.0', 'any', 'undefined', ''])(
@@ -174,7 +200,9 @@ describe('testPreferences', () => {
 describe('savePreference', () => {
   it.each([
     ['pinPadScramble', KEYS.pinPadScramble],
+    ['secretCopyEnabled', KEYS.secretCopyEnabled],
     ['tokenImagesEnabled', KEYS.tokenImagesEnabled],
+    ['universalClipboardEnabled', KEYS.universalClipboardEnabled],
     ['welcomeSeen', KEYS.welcomeSeen],
     ['xpubNoticeDismissed', KEYS.xpubNoticeDismissed],
   ] as const)('stores %s as "1" / "0"', async (name, key) => {
@@ -199,6 +227,11 @@ describe('savePreference', () => {
       KEYS.developerCardOptions,
       'hidden',
     );
+  });
+
+  it('stores the time a copied secret stays verbatim', async () => {
+    await savePreference('secretClearAfter', 'never');
+    expect(mockSetItem).toHaveBeenCalledWith(KEYS.secretClearAfter, 'never');
   });
 
   it('stores a list of generations comma-separated', async () => {
