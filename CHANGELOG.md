@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A clear-signing descriptor whose signature nests its types very deep no longer freezes the review
 - A call with no arguments followed by a few stray bytes is decoded like one without them
 - A Universal Router command is named by the router version it is sent to; at an address not in Uniswap's Universal Router deployment files, only the commands every version shares are named
+- An address in a review that waited for an imported or downloaded clear-signing registry is shrunk to one line like any other, instead of wrapping by a character
 
 ## [1.19.0] - 2026-12-11
 
