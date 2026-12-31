@@ -1,4 +1,9 @@
-import { encodeFunctionData, parseAbiItem, type AbiFunction } from 'viem';
+import {
+  encodeFunctionData,
+  encodePacked,
+  parseAbiItem,
+  type AbiFunction,
+} from 'viem';
 
 import {
   callAsWritten,
@@ -10,7 +15,17 @@ import {
 } from '../src/utils/callDescription';
 import * as eip7730Lookup from '../src/utils/eip7730/lookup';
 import * as paths from '../src/utils/eip7730/paths';
+import { usesUnsupported } from '../src/utils/eip7730/schema';
+import {
+  buildIndexFromDescriptors,
+  indexedFormat,
+  type Eip7730DisplayFormat,
+} from '../src/utils/eip7730/zip';
 import * as txParser from '../src/utils/txParser';
+
+import exampleRouter from './fixtures/eip7730/v2.2.0/example-universal-router.json';
+import socketCalls from './fixtures/socket/calls.json';
+import uniswapTxs from './fixtures/uniswap/transactions.json';
 
 const USDT = '0xdac17f958d2ee523a2206206994597c13d831ec7';
 const UNKNOWN = '0x000000000000000000000000000000000000dEaD';
@@ -417,6 +432,215 @@ describe('describeCall on data with a value no encoder writes', () => {
       ...asWritten,
       decoded: { kind: 'unknown-call' },
     });
+  });
+});
+
+describe('describeCall on an entry that needs an element 2.1.0 does not define', () => {
+  const router = uniswapTxs.routerV2V4Hooks;
+  // The registry's 2.2.0 example: its command inputs take a `switch`.
+  const routerEntry = indexedFormat(
+    buildIndexFromDescriptors([exampleRouter]),
+    'contracts',
+    1,
+    router.to,
+    router.input.slice(0, 10),
+  ) as Eip7730DisplayFormat;
+
+  const SAFE = '0x5afe5afe5afe5afe5afe5afe5afe5afe5afe5afe';
+  const MULTI_SEND_CALL_ONLY = '0x40a2accbd92bca938b02010e17a5b8929b49130d';
+  const multiSend = encode('multiSend(bytes transactions)', [
+    encodePacked(
+      ['uint8', 'address', 'uint256', 'uint256', 'bytes'],
+      [
+        0,
+        USDT,
+        0n,
+        BigInt((transfer.length - 2) / 2),
+        transfer as `0x${string}`,
+      ],
+    ),
+  ]);
+  const EXEC_TRANSACTION =
+    'execTransaction(address to, uint256 value, bytes data, uint8 operation, uint256 safeTxGas, uint256 baseGas, uint256 gasPrice, address gasToken, address refundReceiver, bytes signatures)';
+  const execTransaction = encode(EXEC_TRANSACTION, [
+    USDT,
+    0n,
+    transfer,
+    0,
+    0n,
+    0n,
+    0n,
+    '0x0000000000000000000000000000000000000000',
+    '0x0000000000000000000000000000000000000000',
+    `0x${'11'.repeat(65)}`,
+  ]);
+  const swapProxy = uniswapTxs.swapProxyV3Route;
+  const socket = socketCalls['eth-issue-example'];
+
+  const OWN_REVIEWS: [string, string, Partial<CallRequest>, string][] = [
+    [
+      'SwapProxy',
+      'execute(address router, address token, uint256 amount, bytes commands, bytes[] inputs, uint256 deadline)',
+      { contract: swapProxy.to, data: swapProxy.input },
+      'swap-proxy-execute',
+    ],
+    [
+      'SocketGateway',
+      'executeController((uint32 controllerId, bytes data) socketControllerRequest)',
+      { contract: socket.to, data: socket.input, value: socket.value },
+      'socket-gateway',
+    ],
+    [
+      'Safe MultiSend',
+      'multiSend(bytes transactions)',
+      { contract: MULTI_SEND_CALL_ONLY, data: multiSend },
+      'multi-send',
+    ],
+    [
+      'Safe execTransaction',
+      EXEC_TRANSACTION,
+      { contract: SAFE, data: execTransaction },
+      'safe-exec-transaction',
+    ],
+  ];
+
+  const markedField = (signature: string): Eip7730DisplayFormat => ({
+    intent: 'Do',
+    signature,
+    fields: [{ path: 'x', label: 'X', format: 'raw', unsupported: true }],
+  });
+  const markedEntry = (signature: string): Eip7730DisplayFormat => ({
+    intent: 'Do',
+    signature,
+    fields: [{ path: 'x', label: 'X', format: 'raw' }],
+    unsupported: true,
+  });
+  const unmarked = (signature: string): Eip7730DisplayFormat => ({
+    intent: 'Do',
+    signature,
+    fields: [{ path: 'x', label: 'X', format: 'raw' }],
+  });
+
+  const ownReview = (kind: string) => ({
+    view: 'decoded',
+    descriptor: null,
+    rejected: false,
+    misencoded: false,
+    decoded: { kind },
+  });
+
+  it("shows the app's own Universal Router review over the registry's 2.2.0 example", () => {
+    expect(routerEntry.fields.some(field => field.unsupported)).toBe(true);
+    jest.spyOn(eip7730Lookup, 'lookupCalldata').mockReturnValue(routerEntry);
+    expect(
+      describe0({ contract: router.to, data: router.input }),
+    ).toMatchObject(ownReview('universal-router-execute'));
+  });
+
+  it('shows a Universal Router entry that needs nothing the app lacks', () => {
+    jest
+      .spyOn(eip7730Lookup, 'lookupCalldata')
+      .mockReturnValue({ ...routerEntry, fields: [routerEntry.fields[0]] });
+    expect(
+      describe0({ contract: router.to, data: router.input }),
+    ).toMatchObject({ view: 'descriptor', rejected: false });
+  });
+
+  it.each(OWN_REVIEWS)(
+    "shows the app's own %s review over an entry with a marked field or a marked entry",
+    (_, signature, request, kind) => {
+      const lookup = jest.spyOn(eip7730Lookup, 'lookupCalldata');
+      for (const entry of [markedField(signature), markedEntry(signature)]) {
+        lookup.mockReturnValue(entry);
+        expect(describe0(request)).toMatchObject(ownReview(kind));
+      }
+      lookup.mockReturnValue(unmarked(signature));
+      expect(describe0(request)).toMatchObject({
+        view: 'descriptor',
+        decoded: { kind },
+      });
+    },
+  );
+
+  it('keeps a marked entry that writes no token amount on an ERC-20 selector, and one on a call the app has no review of', () => {
+    const lookup = jest.spyOn(eip7730Lookup, 'lookupCalldata');
+    lookup.mockReturnValue(markedField('transfer(address to, uint256 amount)'));
+    expect(describe0({})).toMatchObject({
+      view: 'descriptor',
+      decoded: { kind: 'erc20-transfer' },
+      contractRow: 'to',
+    });
+    lookup.mockReturnValue(markedEntry('foo(uint256 a)'));
+    expect(
+      describe0({ contract: UNKNOWN, data: `0x2fbebd38${'0'.repeat(64)}` }),
+    ).toMatchObject({ view: 'descriptor', decoded: { kind: 'unknown-call' } });
+  });
+
+  it("shows the app's own ERC-20 section over a marked entry that writes a token amount", () => {
+    const approve = 'approve(address spender, uint256 amount)';
+    const entryOf = (
+      amount: Record<string, unknown>,
+      entry: Record<string, unknown> = {},
+    ) =>
+      indexedFormat(
+        buildIndexFromDescriptors([
+          {
+            context: {
+              contract: { deployments: [{ chainId: 1, address: USDT }] },
+            },
+            display: {
+              formats: {
+                [approve]: {
+                  intent: 'Approve',
+                  fields: [
+                    { path: 'spender', label: 'Spender', format: 'raw' },
+                    {
+                      path: 'amount',
+                      label: 'Amount',
+                      format: 'tokenAmount',
+                      ...amount,
+                    },
+                  ],
+                  ...entry,
+                },
+              },
+            },
+          },
+        ]),
+        'contracts',
+        1,
+        USDT,
+        '0x095ea7b3',
+      ) as Eip7730DisplayFormat;
+    const lookup = jest.spyOn(eip7730Lookup, 'lookupCalldata');
+    const data = encode(approve, [RECIPIENT, 2n ** 256n - 1n]);
+    for (const entry of [
+      entryOf({ params: { tokenPath: '@.to', scale: 2 } }),
+      entryOf({ params: { tokenPath: '@.to' } }, { callTypes: ['CALL'] }),
+    ]) {
+      expect(usesUnsupported(entry)).toBe(true);
+      lookup.mockReturnValue(entry);
+      expect(describe0({ data })).toMatchObject({
+        ...ownReview('erc20-approve'),
+        contractRow: 'token-contract',
+      });
+    }
+    lookup.mockReturnValue(entryOf({ params: { tokenPath: '@.to' } }));
+    expect(describe0({ data })).toMatchObject({ view: 'descriptor' });
+  });
+
+  it('waits for a marked entry in a saved slice, then shows the own review', async () => {
+    jest
+      .spyOn(eip7730Lookup, 'lookupCalldata')
+      .mockReturnValue(Promise.resolve(routerEntry));
+    await expect(
+      describeCall({
+        chainId: 1,
+        contract: router.to,
+        data: router.input,
+        depth: 1,
+      }),
+    ).resolves.toMatchObject(ownReview('universal-router-execute'));
   });
 });
 

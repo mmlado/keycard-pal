@@ -211,6 +211,35 @@ describe('Eip712JsonPanel EIP-7730 integration', () => {
     expect(screen.queryByText('SpecialEip712Section')).toBeNull();
   });
 
+  it.each([
+    ['the entry', { fields: [], unsupported: true }],
+    [
+      'a field',
+      {
+        fields: [
+          {
+            path: 'spender',
+            label: 'Spender',
+            format: 'raw',
+            unsupported: true,
+          },
+        ],
+      },
+    ],
+  ])(
+    "keeps the app's own Permit reviewer over a reviewed descriptor that needs an element 2.1.0 does not define in %s",
+    (_, marked) => {
+      mockLookupEip712.mockReturnValue({
+        intent: 'Approve spender',
+        reviewedBy: [CYFRIN],
+        ...marked,
+      });
+      renderPermit();
+      expect(screen.getByText('SpecialEip712Section')).toBeTruthy();
+      expect(screen.queryByText('Approve spender')).toBeNull();
+    },
+  );
+
   it("keeps the app's own Permit reviewer over a descriptor nobody reviewed", () => {
     mockLookupEip712.mockReturnValue({ intent: 'Approve spender', fields: [] });
     renderPermit();

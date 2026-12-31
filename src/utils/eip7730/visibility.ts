@@ -39,13 +39,6 @@ export function isFieldShown(
   return value === null || !rule.ifNotIn.some(v => sameValue(value, v));
 }
 
-export function shownFields(
-  format: Eip7730DisplayFormat,
-  source: ValueSource,
-): Eip7730Field[] {
-  return format.fields.filter(field => isFieldShown(field, source));
-}
-
 /** A value missing from its `mustMatch` list means the entry does not describe this request. */
 export function passesMustMatch(
   format: Eip7730DisplayFormat,

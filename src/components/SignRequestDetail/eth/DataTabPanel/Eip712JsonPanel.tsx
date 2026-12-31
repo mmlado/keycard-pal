@@ -17,6 +17,7 @@ import { useRegistryAnswer } from '@/hooks/useRegistryAnswer';
 
 import { parseEip712RawTypedData, type Eip712Summary } from '@/utils/eip712';
 import { displayMessage } from '@/utils/eip7730/display';
+import { usesUnsupported } from '@/utils/eip7730/schema';
 import { reviewerNames } from '@/utils/eip7730/source';
 import type { EthPayload } from '@/utils/ethPayload';
 import { describeMessage } from '@/utils/messageDescription';
@@ -57,10 +58,12 @@ export default function Eip712JsonPanel({
   const { answer: description, loading } = useRegistryAnswer(ask);
 
   const matched = description?.descriptor ?? null;
-  // The app's Permit and SafeTx reviews are reviewed code; an unreviewed descriptor is not.
+  // The app's Permit and SafeTx reviews are reviewed code; a descriptor shown in part or unreviewed is not.
   const descriptor =
     matched &&
-    (!specialEip712 || reviewerNames(matched.format.reviewedBy).length > 0)
+    (!specialEip712 ||
+      (reviewerNames(matched.format.reviewedBy).length > 0 &&
+        !usesUnsupported(matched.format)))
       ? matched
       : null;
   // Only the Details tab shows it, and a long message formats every row.
