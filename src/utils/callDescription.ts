@@ -6,6 +6,7 @@ import {
   buildArgsPathResolver,
   decodeArgsBySignature,
 } from '@/utils/eip7730/paths';
+import { usesUnsupported } from '@/utils/eip7730/schema';
 import { fitsRequest } from '@/utils/eip7730/visibility';
 import type { Eip7730DisplayFormat } from '@/utils/eip7730/zip';
 import { isWholeBytes } from '@/utils/hex';
@@ -61,11 +62,20 @@ const NO_MATCH: Match = {
   misencoded: false,
 };
 
-const TOKEN_CALLS: readonly DecodedCall['kind'][] = [
-  'erc20-transfer',
-  'erc20-transferFrom',
-  'erc20-approve',
-];
+// Every kind is listed, so a new decoder cannot leave out whether its section outranks a partly shown entry.
+const OWN_SECTION: Record<DecodedCall['kind'], 'review' | 'erc20' | null> = {
+  'erc20-transfer': 'erc20',
+  'erc20-transferFrom': 'erc20',
+  'erc20-approve': 'erc20',
+  'universal-router-execute': 'review',
+  'swap-proxy-execute': 'review',
+  'multi-send': 'review',
+  'safe-exec-transaction': 'review',
+  'socket-gateway': 'review',
+  'contract-call': null,
+  'unknown-call': null,
+  'misencoded-call': null,
+};
 
 function matchEntry(
   request: CallRequest,
@@ -102,15 +112,28 @@ function matchEntry(
 }
 
 // ERC-721's transferFrom and approve share ERC-20's selectors; only an entry tells them apart.
+const writesTokenAmount = (format: Eip7730DisplayFormat) =>
+  format.fields.some(
+    field =>
+      field.format === 'tokenAmount' || field.writtenFormat === 'tokenAmount',
+  );
+
 function isTokenCall(
   decoded: DecodedCall | null,
   descriptor: MatchedDescriptor | null,
 ): boolean {
-  if (!decoded || !TOKEN_CALLS.includes(decoded.kind)) return false;
-  return (
-    !descriptor ||
-    descriptor.format.fields.some(field => field.format === 'tokenAmount')
-  );
+  if (!decoded || OWN_SECTION[decoded.kind] !== 'erc20') return false;
+  return !descriptor || writesTokenAmount(descriptor.format);
+}
+
+// The app's own section reads the whole call; an entry shown in part does not.
+function yieldsToOwnSection(
+  format: Eip7730DisplayFormat | null,
+  decoded: DecodedCall | null,
+): boolean {
+  if (!format || !decoded || !usesUnsupported(format)) return false;
+  const own = OWN_SECTION[decoded.kind];
+  return own === 'review' || (own === 'erc20' && writesTokenAmount(format));
 }
 
 function describe(
@@ -119,7 +142,10 @@ function describe(
   decoded: DecodedCall | null,
   selector: string | null,
 ): CallDescription {
-  const match = matchEntry(request, format);
+  const match = matchEntry(
+    request,
+    yieldsToOwnSection(format, decoded) ? null : format,
+  );
   // The entry's refusal stands, so the app's own decoding never shows what the entry refused.
   const misencoded =
     match.misencoded ||

@@ -3,7 +3,6 @@ import {
   isFieldShown,
   passesMustMatch,
   sameValue,
-  shownFields,
 } from '../src/utils/eip7730/visibility';
 import type {
   Eip7730DisplayFormat,
@@ -82,20 +81,6 @@ describe('isFieldShown', () => {
   it('always hides a mustMatch field', () => {
     const f = field('op', { mustMatch: ['0'] });
     expect(isFieldShown(f, source({ op: '0' }))).toBe(false);
-  });
-
-  it('shownFields keeps the order of the fields it keeps', () => {
-    const fmt = format(
-      field('a'),
-      field('b', { ifNotIn: ['0'] }),
-      field('c', { mustMatch: ['1'] }),
-      field('d'),
-    );
-    expect(
-      shownFields(fmt, source({ a: '1', b: '0', c: '1', d: '2' })).map(
-        f => f.path,
-      ),
-    ).toEqual(['a', 'd']);
   });
 });
 

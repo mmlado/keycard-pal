@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A Socket Gateway call shows the controller or route it runs, the function it calls with its arguments, and the fee and fee token
 - A WIF or XPRV key, hex entropy or password derived with BIP85 shows its QR code once revealed
 - Copy for hex entropy and passwords derived with BIP85, off until allowed under Clipboard in Settings, which also sets when a copy is cleared
+- A clear-signing descriptor that uses features of a newer ERC-7730 version shows a warning and those fields as written, and does not replace the app's own Universal Router, SwapProxy, Safe, Socket Gateway, Permit or SafeTx review
 
 ### Changed
 
@@ -24,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated semver and es-toolkit, flagged by Dependabot
 - A Universal Router command shows its tokens, amounts in token units and recipients instead of its parameters by name and type
 - An inner call without data shows "None" in its Data row
+- A clear-signing field over an empty array shows no row instead of a dash, and a group heading with nothing under it is left out
 
 ### Fixed
 
@@ -41,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A clear-signing descriptor whose signature nests its types very deep no longer freezes the review
 - A call with no arguments followed by a few stray bytes is decoded like one without them
 - A Universal Router command is named by the router version it is sent to; at an address not in Uniswap's Universal Router deployment files, only the commands every version shares are named
+- An address in a review that waited for an imported or downloaded clear-signing registry is shrunk to one line like any other, instead of wrapping by a character
 
 ## [1.19.0] - 2026-12-11
 

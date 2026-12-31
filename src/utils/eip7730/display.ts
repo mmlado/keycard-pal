@@ -1,6 +1,10 @@
 import { MISENCODED_CALL_WARNING } from '@/constants/abiLayout';
 import { MISCASED_ADDRESS_WARNING } from '@/constants/eip712';
-import { DESCRIPTOR_CHECK_FAILED_WARNING } from '@/constants/eip7730';
+import {
+  DESCRIPTOR_CHECK_FAILED_WARNING,
+  UNSUPPORTED_DESCRIPTOR_WARNING,
+  UNSUPPORTED_FIELD_WARNING,
+} from '@/constants/eip7730';
 import { TOO_MANY_CALLS_WARNING } from '@/constants/innerCalls';
 
 import {
@@ -22,9 +26,11 @@ import { checksumEthAddress } from '@/utils/ethereumAddress';
 import { lookupToken, type TokenMetadata } from '@/utils/tokenMetadata';
 
 import {
+  allArraysEmpty,
   arrayIndices,
   bindField,
   firstArraySelector,
+  holdsArray,
   type ArraySelector,
 } from './arrays';
 import {
@@ -36,7 +42,7 @@ import {
   type TokenPlace,
 } from './format';
 import { descriptorReview } from './source';
-import { isFieldShown, shownFields } from './visibility';
+import { isFieldShown } from './visibility';
 import {
   interpolationParts,
   type Eip7730DisplayFormat,
@@ -219,7 +225,9 @@ function signedAmount(text: string | undefined): string | undefined {
 
 function innerCalls(field: Eip7730Field, s: Scope): DisplayNode[] {
   const calls = field.value !== undefined ? [field.value] : s.each(field.path);
-  if (calls.length === 0) return [textRow(field.label, '—')];
+  if (calls.length === 0) {
+    return allArraysEmpty(field.path, s.ctx) ? [] : [textRow(field.label, '—')];
+  }
   const { params } = field;
   const callees = pick(params, 'calleePath', 'callee', s.each);
   const amounts = pick(params, 'amountPath', 'amount', s.each);
@@ -303,7 +311,11 @@ function fieldRows(field: Eip7730Field, s: Scope): DisplayNode[] {
       label: field.label,
       value: shown.text,
       ...(shown.caption && { caption: shown.caption }),
-      warnings: [...(shown.warnings ?? []), ...miscased],
+      warnings: [
+        ...(shown.warnings ?? []),
+        ...miscased,
+        ...(field.unsupported ? [UNSUPPORTED_FIELD_WARNING] : []),
+      ],
     },
   ];
   if (shown.encryptedValue !== undefined) {
@@ -334,9 +346,12 @@ function shownRows(fields: Eip7730Field[], s: Scope): DisplayNode[] {
 
 function arrayNodes(entries: Entry[], s: Scope): DisplayNode[] {
   const fields = entries.map(e => e.field);
-  const indices = arrayIndices(entries[0].selector, s.ctx);
-  // A slice of bytes is one value; an empty array shows its rows empty.
-  if (!indices || indices.length === 0) return shownRows(fields, s);
+  const first = entries[0].selector;
+  const indices = arrayIndices(first, s.ctx);
+  // A slice of bytes is one value; a path that reaches no array shows its rows empty.
+  if (!indices?.length) {
+    return holdsArray(first, s.ctx) ? [] : shownRows(fields, s);
+  }
   const bound = (n: number) =>
     entries.map(({ field, selector }) => bindField(field, selector, n, s.ctx));
   if (indices.length === 1 && !entries.some(e => e.field.separator)) {
@@ -361,6 +376,11 @@ function fieldNodes(
   const nodes: DisplayNode[] = [];
   let labelled: number | undefined;
   for (const item of itemsOf(fields)) {
+    const rows =
+      'field' in item
+        ? shownRows([item.field], s)
+        : arrayNodes(item.entries, s);
+    if (rows.length === 0) continue;
     const first = 'field' in item ? item.field : item.entries[0].field;
     const group = groupLabels ? first.group : undefined;
     if (group?.label !== undefined) {
@@ -369,19 +389,20 @@ function fieldNodes(
       }
       labelled = group.id;
     }
-    nodes.push(
-      ...('field' in item
-        ? shownRows([item.field], s)
-        : arrayNodes(item.entries, s)),
-    );
+    nodes.push(...rows);
   }
   return nodes;
 }
 
-export function displayDescriptor(
+type EntryParts = Omit<DescriptorDisplay, 'nodes'> & {
+  warnings: DisplayNode[];
+  rows: DisplayNode[];
+};
+
+function describeEntry(
   descriptor: MatchedDescriptor,
   place: CallPlace & { shownContract?: string },
-): DescriptorDisplay {
+): EntryParts {
   const { format, resolvePath, resolveEach, miscasedAt } = descriptor;
   const ctx = {
     chainId: place.chainId,
@@ -395,7 +416,10 @@ export function displayDescriptor(
     interpolated: sentence !== null,
     source: place.depth === 0,
     review: descriptorReview(format.reviewedBy),
-    nodes: fieldNodes(
+    warnings: format.unsupported
+      ? [{ kind: 'warning', text: UNSUPPORTED_DESCRIPTOR_WARNING }]
+      : [],
+    rows: fieldNodes(
       format.fields,
       {
         format,
@@ -410,6 +434,14 @@ export function displayDescriptor(
   };
 }
 
+export function displayDescriptor(
+  descriptor: MatchedDescriptor,
+  place: CallPlace & { shownContract?: string },
+): DescriptorDisplay {
+  const { warnings, rows, ...display } = describeEntry(descriptor, place);
+  return { ...display, nodes: [...warnings, ...rows] };
+}
+
 /** The Domain section above names the verifying contract, so no row repeats it. */
 export function displayMessage(
   descriptor: MatchedDescriptor,
@@ -418,18 +450,17 @@ export function displayMessage(
     verifyingContract: string | undefined;
   },
 ): DescriptorDisplay {
-  const display = displayDescriptor(descriptor, {
+  const { warnings, rows, ...display } = describeEntry(descriptor, {
     chainId: domain.chainId,
     contract: domain.verifyingContract,
     depth: 0,
     shownContract: domain.verifyingContract,
   });
-  return shownFields(descriptor.format, descriptor).length > 0
-    ? {
-        ...display,
-        nodes: [{ kind: 'section', title: MESSAGE_SECTION }, ...display.nodes],
-      }
-    : display;
+  const message: DisplayNode[] =
+    rows.length > 0
+      ? [{ kind: 'section', title: MESSAGE_SECTION }, ...rows]
+      : [];
+  return { ...display, nodes: [...warnings, ...message] };
 }
 
 export function displayCallSection(

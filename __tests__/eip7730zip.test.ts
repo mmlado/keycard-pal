@@ -704,7 +704,7 @@ describe('field expansion', () => {
               token: '$.metadata.constants.usdc',
               nativeCurrencyAddress: ['$.metadata.constants.eth', '0xother'],
               threshold: '$.metadata.constants.max',
-              base: '$.metadata.constants.unknown',
+              message: '$.metadata.constants.unknown',
             },
           },
           {
@@ -730,7 +730,7 @@ describe('field expansion', () => {
           token: '0xusdc',
           nativeCurrencyAddress: ['0xeth', '0xother'],
           threshold: '0xff',
-          base: '$.metadata.constants.unknown',
+          message: '$.metadata.constants.unknown',
         },
       },
       { path: '', label: 'Ticker', format: 'raw', value: 'kUSDC' },
@@ -805,7 +805,7 @@ describe('field expansion', () => {
     ]);
   });
 
-  it('fails a mustMatch list it cannot read closed and ignores unknown rules', () => {
+  it('fails a mustMatch list it cannot read closed and shows a field under an unknown rule', () => {
     const fields = fieldsOf({
       'registry/a.json': {
         ...contract(),
@@ -815,7 +815,16 @@ describe('field expansion', () => {
         ]),
       },
     });
-    expect(fields?.map(f => f.visible)).toEqual([{ mustMatch: [] }, undefined]);
+    expect(fields).toEqual([
+      { path: 'a', label: 'A', format: 'raw', visible: { mustMatch: [] } },
+      {
+        path: 'b',
+        label: 'B',
+        format: 'raw',
+        unsupported: true,
+        writtenFormat: 'raw',
+      },
+    ]);
   });
 });
 
@@ -981,9 +990,531 @@ describe('encryption, separators and groups', () => {
   });
 });
 
+describe('elements 2.1.0 does not define', () => {
+  function formatOf(...descriptors: Record<string, unknown>[]) {
+    const index = buildIndexFromDescriptors(descriptors);
+    return nested(index).contracts[KEY]?.[TRANSFER_SELECTOR];
+  }
+
+  const amount = (extra: Record<string, unknown>) =>
+    formatOf({
+      ...contract({ metadata: { enums: { side: { 0: 'Buy' } } } }),
+      ...transferFormat([
+        { path: 'amount', label: 'Amount', format: 'amount', ...extra },
+      ]),
+    });
+
+  const AS_WRITTEN = {
+    path: 'amount',
+    label: 'Amount',
+    format: 'raw',
+    unsupported: true,
+  };
+
+  it.each([
+    [
+      'a format',
+      { format: 'customEncoding', params: { type: 'sequence' } },
+      {},
+    ],
+    ['a field key', { switch: { cases: {} } }, { writtenFormat: 'amount' }],
+    [
+      'a field key without a format',
+      { format: undefined, interaction: {} },
+      {},
+    ],
+    [
+      'an enum param',
+      {
+        format: 'enum',
+        params: { $ref: '$.metadata.enums.side', mask: '0x80' },
+      },
+      { writtenFormat: 'enum' },
+    ],
+    [
+      'a date encoding',
+      { format: 'date', params: { encoding: 'blocktime' } },
+      { writtenFormat: 'date' },
+    ],
+    [
+      'an address type',
+      { format: 'addressName', params: { types: ['safe'] } },
+      { writtenFormat: 'addressName' },
+    ],
+    [
+      'a map reference key',
+      {
+        format: 'tokenAmount',
+        params: {
+          token: { map: '$.metadata.maps.t', keyPath: 'to', mask: '0xff' },
+        },
+      },
+      { writtenFormat: 'tokenAmount' },
+    ],
+    [
+      'a calldata param',
+      {
+        format: 'calldata',
+        params: { calleePath: 'to', operation: 'DELEGATECALL' },
+      },
+      { writtenFormat: 'calldata' },
+    ],
+    [
+      'a param of another format',
+      { params: { encoding: 'timestamp' } },
+      { writtenFormat: 'amount' },
+    ],
+    [
+      'a param on a format that takes none',
+      { format: 'raw', params: { threshold: '1' } },
+      { writtenFormat: 'raw' },
+    ],
+    [
+      'a visibility value',
+      { visible: 'sometimes' },
+      { writtenFormat: 'amount' },
+    ],
+    [
+      'a visibility rule',
+      { visible: { ifIn: ['0'] } },
+      { writtenFormat: 'amount' },
+    ],
+    [
+      'an encryption key',
+      { encryption: { scheme: 'x', key: 'k' } },
+      { writtenFormat: 'amount', encryption: { scheme: 'x' } },
+    ],
+  ])('shows a field with %s as written, marked', (_, extra, kept) => {
+    const format = amount(extra);
+    expect(format?.fields).toEqual([{ ...AS_WRITTEN, ...kept }]);
+    expect(format?.unsupported).toBeUndefined();
+  });
+
+  it('checks every 2.1.0 element without marking anything', () => {
+    const format = formatOf({
+      $comment: 'A key starting with $ has no meaning.',
+      ...contract({
+        metadata: {
+          owner: 'Owner',
+          info: {
+            url: 'https://example.org',
+            legalName: 'Owner Ltd',
+            future: 1,
+          },
+          constants: { enc: 'timestamp', kinds: ['wallet', 'token'] },
+          enums: { side: { 0: 'Buy' } },
+          future: { anything: true },
+        },
+      }),
+      display: {
+        definitions: {
+          when: {
+            label: 'When',
+            format: 'date',
+            params: { encoding: 'blockheight' },
+          },
+        },
+        formats: {
+          [TRANSFER]: {
+            $id: 'transfer',
+            intent: 'Send',
+            interpolatedIntent: 'Send {amount}',
+            fields: [
+              {
+                $comment: 'ignored',
+                path: 'amount',
+                label: 'Amount',
+                format: 'amount',
+                params: { threshold: '0xff', message: 'All', $comment: 'x' },
+              },
+              {
+                path: 'to',
+                label: 'To',
+                format: 'addressName',
+                params: {
+                  types: '$.metadata.constants.kinds',
+                  sources: ['ens'],
+                },
+                visible: { ifNotIn: ['0x0'] },
+              },
+              { path: 'a', $ref: '$.display.definitions.when' },
+              {
+                path: 'b',
+                label: 'B',
+                format: 'date',
+                params: { encoding: '$.metadata.constants.enc' },
+              },
+              {
+                path: 'c',
+                label: 'C',
+                format: 'enum',
+                params: { $ref: '$.metadata.enums.side' },
+              },
+              {
+                path: 'd',
+                label: 'D',
+                format: 'tokenAmount',
+                params: { token: { map: '$.metadata.maps.t', keyPath: 'to' } },
+                encryption: {
+                  scheme: 'x',
+                  plaintextType: 'uint256',
+                  fallbackLabel: 'Hidden',
+                },
+              },
+              {
+                $id: 'group',
+                label: 'Group',
+                iteration: 'bundled',
+                fields: [
+                  {
+                    path: 'e.[]',
+                    label: 'E',
+                    format: 'raw',
+                    visible: 'optional',
+                  },
+                ],
+              },
+              {
+                path: 'f',
+                label: 'F',
+                format: 'raw',
+                visible: 'never',
+                future: 1,
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(format?.unsupported).toBeUndefined();
+    expect(format?.fields.filter(f => f.unsupported)).toEqual([]);
+    expect(format?.interpolatedIntent).toBe('Send {amount}');
+  });
+
+  it('marks a field its definition fills with an element 2.1.0 does not define', () => {
+    const format = formatOf({
+      ...contract(),
+      display: {
+        definitions: {
+          amt: { label: 'Amount', format: 'amount', params: { round: 2 } },
+        },
+        formats: {
+          [TRANSFER]: {
+            intent: 'Send',
+            fields: [{ path: 'amount', $ref: '$.display.definitions.amt' }],
+          },
+        },
+      },
+    });
+    expect(format?.fields).toEqual([
+      { ...AS_WRITTEN, writtenFormat: 'amount' },
+    ]);
+  });
+
+  it('keeps the value of a constant field it shows as written', () => {
+    const format = formatOf({
+      ...contract(),
+      ...transferFormat([
+        { label: 'Fee', value: 5, format: 'amount', params: { round: 2 } },
+      ]),
+    });
+    expect(format?.fields).toEqual([
+      {
+        path: '',
+        label: 'Fee',
+        value: '5',
+        format: 'raw',
+        unsupported: true,
+        writtenFormat: 'amount',
+      },
+    ]);
+  });
+
+  it('gives a constant field that names a path no label of its own, kept as written or not', () => {
+    const fee = (params: Record<string, unknown>) =>
+      formatOf({
+        ...contract(),
+        ...transferFormat([
+          { path: 'amount', value: 5, format: 'amount', params },
+        ]),
+      })?.fields;
+    expect(fee({ round: 2 })).toEqual([
+      {
+        path: '',
+        label: '',
+        value: '5',
+        format: 'raw',
+        unsupported: true,
+        writtenFormat: 'amount',
+      },
+    ]);
+    expect(fee({})).toEqual([
+      { path: '', label: '', value: '5', format: 'amount', params: {} },
+    ]);
+  });
+
+  const entryFields = [{ path: 'to', label: 'To', format: 'raw' }];
+
+  it.each([
+    [
+      'an entry key',
+      {
+        ...contract(),
+        display: {
+          formats: {
+            [TRANSFER]: {
+              intent: 'Send',
+              callTypes: ['CALL'],
+              fields: entryFields,
+            },
+          },
+        },
+      },
+    ],
+    [
+      'a group key',
+      {
+        ...contract(),
+        ...transferFormat([{ future: 1, fields: entryFields }]),
+      },
+    ],
+    [
+      'a group iteration',
+      {
+        ...contract(),
+        ...transferFormat([{ iteration: 'parallel', fields: entryFields }]),
+      },
+    ],
+    [
+      'a descriptor key',
+      { ...contract(), ...transferFormat(entryFields), future: {} },
+    ],
+    [
+      'a context key',
+      {
+        context: {
+          contract: { deployments: [{ chainId: 1, address: ADDR }] },
+          future: 1,
+        },
+        ...transferFormat(entryFields),
+      },
+    ],
+    [
+      'a contract key',
+      {
+        context: {
+          contract: {
+            deployments: [{ chainId: 1, address: ADDR }],
+            proxy: ADDR,
+          },
+        },
+        ...transferFormat(entryFields),
+      },
+    ],
+    [
+      'a display key',
+      { ...contract(), ...transferFormat(entryFields, { future: {} }) },
+    ],
+    [
+      'a reference to a metadata key',
+      {
+        ...contract(),
+        ...transferFormat([
+          ...entryFields,
+          {
+            path: 'a',
+            label: 'A',
+            format: 'tokenAmount',
+            params: { tokenPath: '$.metadata.tokens.a' },
+          },
+        ]),
+      },
+    ],
+    [
+      'a reference to a display key',
+      {
+        ...contract(),
+        ...transferFormat([
+          ...entryFields,
+          { path: 'a', $ref: '$.display.fields.a' },
+        ]),
+      },
+    ],
+  ])('marks the entry for %s', (_, descriptor) => {
+    const format = formatOf(descriptor);
+    expect(format?.unsupported).toBe(true);
+    expect(format?.fields).toContainEqual(entryFields[0]);
+  });
+
+  it('marks the entry for a hidden field it checks, and keeps checking it', () => {
+    const format = formatOf({
+      ...contract(),
+      ...transferFormat([
+        ...entryFields,
+        { path: 'op', format: 'customEncoding', visible: { mustMatch: [0] } },
+      ]),
+    });
+    expect(format?.unsupported).toBe(true);
+    expect(format?.fields).toEqual([
+      ...entryFields,
+      {
+        path: 'op',
+        label: 'op',
+        format: 'raw',
+        visible: { mustMatch: ['0'] },
+        unsupported: true,
+      },
+    ]);
+  });
+
+  it('marks the entry for a field with nothing to show', () => {
+    const format = formatOf({
+      ...contract(),
+      ...transferFormat([
+        ...entryFields,
+        { label: 'Swap', interaction: { signature: 'swap()', args: [] } },
+      ]),
+    });
+    expect(format?.unsupported).toBe(true);
+    expect(format?.fields).toEqual(entryFields);
+  });
+
+  it('marks the entry for a field whose constant does not resolve', () => {
+    const format = formatOf({
+      ...contract(),
+      ...transferFormat([
+        ...entryFields,
+        {
+          path: 'amount',
+          label: 'Fee',
+          value: '$.metadata.constants.fee',
+          format: 'customEncoding',
+        },
+      ]),
+    });
+    expect(format?.unsupported).toBe(true);
+    expect(format?.fields).toEqual(entryFields);
+  });
+
+  it('marks an EIP-712 entry for a key of its binding', () => {
+    const index = buildIndexFromDescriptors([
+      {
+        context: {
+          eip712: {
+            deployments: [{ chainId: 1, address: ADDR }],
+            domain: { name: 'Permit2', salt: '0x01' },
+            future: 1,
+          },
+        },
+        display: {
+          formats: {
+            'Permit(address spender)': {
+              intent: 'Permit',
+              fields: entryFields,
+            },
+          },
+        },
+      },
+    ]);
+    const format = nested(index).eip712[KEY]?.['Permit(address spender)'];
+    expect(format?.unsupported).toBe(true);
+    expect(format?.domain).toEqual({ name: 'Permit2', salt: '0x01' });
+  });
+
+  it('drops the sentence of an entry that needs an element it does not define', () => {
+    const format = formatOf({
+      ...contract(),
+      display: {
+        formats: {
+          [TRANSFER]: {
+            intent: 'Send',
+            interpolatedIntent: 'Send {to}',
+            fields: [
+              ...entryFields,
+              { path: 'amount', label: 'A', format: 'customEncoding' },
+            ],
+          },
+        },
+      },
+    });
+    expect(format?.intent).toBe('Send');
+    expect(format?.interpolatedIntent).toBeUndefined();
+  });
+
+  it('prefers the descriptor it implements in full when two claim one call', () => {
+    const named = (intent: string, fields: unknown[]) => ({
+      ...contract(),
+      display: { formats: { [TRANSFER]: { intent, fields } } },
+    });
+    const full = named('Full', entryFields);
+    const partial = named('Partial', [
+      { path: 'to', label: 'To', format: 'future' },
+    ]);
+    expect(formatOf(full, partial)?.intent).toBe('Full');
+    expect(formatOf(partial, full)?.intent).toBe('Full');
+    expect(formatOf(partial, named('Later', [{ switch: {} }]))?.intent).toBe(
+      'Later',
+    );
+    expect(formatOf(full, named('Later', entryFields))?.intent).toBe('Later');
+  });
+
+  it("reads ERC-7730 2.2.0's Universal Router example: two fields shown as written", () => {
+    const index = buildIndexFromDescriptors([
+      JSON.parse(
+        readFileSync(
+          join(
+            __dirname,
+            'fixtures/eip7730/v2.2.0/example-universal-router.json',
+          ),
+          'utf8',
+        ),
+      ),
+    ]);
+    const format =
+      nested(index).contracts['1:0x66a9893cc07d91d95644aedd05d03f95e1dba8af']?.[
+        '0x3593564c'
+      ];
+    expect(format?.unsupported).toBeUndefined();
+    expect(
+      format?.fields.map(f => [f.label, f.format, f.unsupported ?? false]),
+    ).toEqual([
+      ['Valid until', 'date', false],
+      ['Allow revert', 'raw', true],
+      ['Command input', 'raw', true],
+    ]);
+  });
+
+  it("reads ERC-7730 2.2.0's Safe MultiSend example: an entry with a call type", () => {
+    const index = buildIndexFromDescriptors([
+      JSON.parse(
+        readFileSync(
+          join(
+            __dirname,
+            'fixtures/eip7730/v2.2.0/example-safe-multisend.json',
+          ),
+          'utf8',
+        ),
+      ),
+    ]);
+    const format =
+      nested(index).contracts['1:0x40a2accbd92bca938b02010e17a5b8929b49130d']?.[
+        '0x8d80ff0a'
+      ];
+    expect(format?.unsupported).toBe(true);
+    expect(format?.fields).toEqual([
+      {
+        path: 'transactions',
+        label: 'Batched calls',
+        format: 'raw',
+        unsupported: true,
+      },
+    ]);
+  });
+});
+
 describe('index shape', () => {
-  it('is version 11', () => {
-    expect(EIP7730_INDEX_VERSION).toBe(11);
+  it('is version 12', () => {
+    expect(EIP7730_INDEX_VERSION).toBe(12);
   });
 
   it('stores each key once per contract, its chains under it', () => {

@@ -18,7 +18,11 @@ import {
 import { UNLIMITED_APPROVAL_WARNING } from '../src/constants/approval';
 import { CUSTOM_TOKEN_CAPTION } from '../src/constants/customTokens';
 import { MISCASED_ADDRESS_WARNING } from '../src/constants/eip712';
-import { DESCRIPTOR_CHECK_FAILED_WARNING } from '../src/constants/eip7730';
+import {
+  DESCRIPTOR_CHECK_FAILED_WARNING,
+  UNSUPPORTED_DESCRIPTOR_WARNING,
+  UNSUPPORTED_FIELD_WARNING,
+} from '../src/constants/eip7730';
 import { TOO_MANY_CALLS_WARNING } from '../src/constants/innerCalls';
 import {
   DELEGATE_CALL_WARNING,
@@ -91,9 +95,11 @@ import {
   buildEip712Resolvers,
 } from '../src/utils/eip7730/paths';
 import { NOT_REVIEWED_TEXT } from '../src/utils/eip7730/source';
-import type {
-  Eip7730DisplayFormat,
-  Eip7730Field,
+import {
+  buildIndexFromDescriptors,
+  indexedFormat,
+  type Eip7730DisplayFormat,
+  type Eip7730Field,
 } from '../src/utils/eip7730/zip';
 import { checksumEthAddress } from '../src/utils/ethereumAddress';
 import { classifyEthPayload, signingDigest } from '../src/utils/ethPayload';
@@ -333,11 +339,51 @@ describe('displayDescriptor: arrays', () => {
     ]);
   });
 
-  it('shows a dash for each field over an empty array', () => {
+  it('shows no rows over an empty array, and a dash where the path reaches no array', () => {
     expect(show(permitBatch, { spender: RECIPIENT, details: [] })).toEqual([
+      `Spender: ${RECIPIENT}`,
+    ]);
+    expect(show(permitBatch, { spender: RECIPIENT })).toEqual([
       `Spender: ${RECIPIENT}`,
       'Amount allowance: —',
       'Approval expires: —',
+    ]);
+  });
+
+  it('shows no rows for a slice that selects no element', () => {
+    const legs: Eip7730Field[] = [
+      { path: 'legs.[2:]', label: 'Leg', format: 'raw' },
+    ];
+    expect(show(legs, { legs: ['x'] })).toEqual([]);
+    expect(show(legs, { legs: [] })).toEqual([]);
+    expect(show(legs, { legs: {} })).toEqual(['Leg: —']);
+    expect(show(legs, {})).toEqual(['Leg: —']);
+  });
+
+  it('reads a string that reads as an empty array as text', () => {
+    expect(
+      show([{ path: 'note.[0:1]', label: 'First', format: 'raw' }], {
+        note: '[]',
+      }),
+    ).toEqual(['First: [']);
+  });
+
+  it('leaves out a group label with nothing under it', () => {
+    const group = { id: 1, label: 'Account action' };
+    const fields: Eip7730Field[] = [
+      { path: 'calls.[].to', label: 'To', format: 'raw', group },
+      {
+        path: 'fee',
+        label: 'Fee',
+        format: 'raw',
+        visible: { ifNotIn: ['0'] },
+        group,
+      },
+    ];
+    expect(show(fields, { calls: [], fee: 0n })).toEqual([]);
+    expect(show(fields, { calls: [], fee: 5n })).toEqual([
+      '# Account action',
+      'Fee: 5',
     ]);
   });
 
@@ -871,6 +917,157 @@ describe('displayDescriptor: heading and lines', () => {
   });
 });
 
+describe('displayDescriptor: elements the app does not support', () => {
+  const place = { chainId: 1, contract: undefined, depth: 0 };
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('warns on a field shown as written', () => {
+    expect(
+      show(
+        [
+          { path: 'a', label: 'A', format: 'raw', unsupported: true },
+          { path: 'b', label: 'B', format: 'raw' },
+        ],
+        { a: 5n, b: 6n },
+      ),
+    ).toEqual(['A: 5', `  ! ${UNSUPPORTED_FIELD_WARNING}`, 'B: 6']);
+  });
+
+  it('hides an encrypted field shown as written behind its label', () => {
+    expect(
+      show(
+        [
+          {
+            path: 'a',
+            label: 'Amount',
+            format: 'raw',
+            encryption: { fallbackLabel: 'Hidden' },
+            unsupported: true,
+          },
+        ],
+        { a: 5n },
+      ),
+    ).toEqual([
+      'Amount: Hidden',
+      `  ! ${UNSUPPORTED_FIELD_WARNING}`,
+      'Encrypted value: 5',
+    ]);
+  });
+
+  it("warns of an unlimited approval through the app's ERC-20 section when the entry writes a token amount", () => {
+    jest.spyOn(eip7730Lookup, 'lookupCalldata').mockReturnValue({
+      intent: 'Approve',
+      signature: 'approve(address spender, uint256 amount)',
+      fields: [
+        {
+          path: 'amount',
+          label: 'Amount',
+          format: 'raw',
+          unsupported: true,
+          writtenFormat: 'tokenAmount',
+        },
+      ],
+    });
+    const approve = encode('approve(address spender, uint256 amount)', [
+      RECIPIENT,
+      2n ** 256n - 1n,
+    ]);
+    expect(outline(callSection(USDT, approve))).toEqual([
+      '# ERC-20 Approve',
+      'token USDT',
+      `Token contract: ${USDT}`,
+      `Spender: ${RECIPIENT}`,
+      'Allowance: Unlimited USDT',
+      `  ! ${UNLIMITED_APPROVAL_WARNING}`,
+    ]);
+  });
+
+  it("draws ERC-7730 2.2.0's Safe MultiSend entry with both warnings", () => {
+    const index = buildIndexFromDescriptors([
+      JSON.parse(
+        readFileSync(
+          join(
+            __dirname,
+            'fixtures/eip7730/v2.2.0/example-safe-multisend.json',
+          ),
+          'utf8',
+        ),
+      ),
+    ]);
+    const format = indexedFormat(
+      index,
+      'contracts',
+      1,
+      '0x40a2accbd92bca938b02010e17a5b8929b49130d',
+      '0x8d80ff0a',
+    ) as Eip7730DisplayFormat;
+    const display = displayDescriptor(
+      descriptorFor(format, { transactions: '0x00' }),
+      place,
+    );
+    expect(display.heading).toBe('Execute batch');
+    expect(outline(display.nodes)).toEqual([
+      `! ${UNSUPPORTED_DESCRIPTOR_WARNING}`,
+      'Batched calls: 0x00',
+      `  ! ${UNSUPPORTED_FIELD_WARNING}`,
+    ]);
+  });
+
+  it('warns above the fields of an entry that needs what no field shows', () => {
+    const format: Eip7730DisplayFormat = {
+      intent: 'Swap',
+      fields: [{ path: 'a', label: 'A', format: 'raw' }],
+      unsupported: true,
+    };
+    const display = displayDescriptor(descriptorFor(format, { a: 5n }), place);
+    expect(display.heading).toBe('Swap');
+    expect(outline(display.nodes)).toEqual([
+      `! ${UNSUPPORTED_DESCRIPTOR_WARNING}`,
+      'A: 5',
+    ]);
+    expect(
+      outline(
+        displayDescriptor(descriptorFor({ ...format, fields: [] }, {}), place)
+          .nodes,
+      ),
+    ).toEqual([`! ${UNSUPPORTED_DESCRIPTOR_WARNING}`]);
+  });
+
+  it("warns inside an inner call's entry", () => {
+    jest.spyOn(eip7730Lookup, 'lookupCalldata').mockReturnValue({
+      intent: 'Send',
+      signature: 'transfer(address to, uint256 amount)',
+      fields: [{ path: 'amount', label: 'Amount', format: 'raw' }],
+      unsupported: true,
+    });
+    const nodes = displayDescriptor(
+      descriptorFor(
+        {
+          fields: [
+            {
+              path: 'data',
+              label: 'Call',
+              format: 'calldata',
+              params: { callee: SOME_CONTRACT },
+            },
+          ],
+        },
+        { data: transfer },
+      ),
+      place,
+    ).nodes;
+    expect(outline(nodes)).toEqual([
+      '# Call',
+      '-',
+      `  Contract: ${checksumEthAddress(SOME_CONTRACT)}`,
+      '  = Send',
+      `  ! ${UNSUPPORTED_DESCRIPTOR_WARNING}`,
+      '  Amount: 1500000',
+    ]);
+  });
+});
+
 describe('displayDescriptor: inner calls', () => {
   const callsField: Eip7730Field = {
     path: 'calls.[].data',
@@ -1092,8 +1289,12 @@ describe('displayDescriptor: inner calls', () => {
     ]);
   });
 
-  it('shows a dash for a field that holds no calls, and reads a fixed call', () => {
-    expect(calls(callsField, { calls: [] })).toEqual(['Calls: —']);
+  it('shows nothing for an empty array of calls, a dash where the path reaches none, and reads a fixed call', () => {
+    expect(calls(callsField, { calls: [] })).toEqual([]);
+    expect(calls(callsField, {})).toEqual(['Calls: —']);
+    expect(
+      calls({ ...callsField, path: 'data', params: { callee: USDT } }, {}),
+    ).toEqual(['Calls: —']);
     const fixed: Eip7730Field = {
       path: '',
       label: 'Action',
@@ -1102,6 +1303,25 @@ describe('displayDescriptor: inner calls', () => {
       value: transfer,
     };
     expect(calls(fixed, {})).toContain('  = Send');
+  });
+
+  it('shows a dash where the calls lack the member the path names, and nothing where every list it goes through is empty', () => {
+    expect(calls(callsField, { calls: [{ to: USDT, value: 0n }] })).toEqual([
+      'Calls: —',
+    ]);
+    const nested: Eip7730Field = {
+      path: 'batches.[].calls.[].data',
+      label: 'Calls',
+      format: 'calldata',
+      params: { callee: USDT },
+    };
+    expect(calls(nested, { batches: [] })).toEqual([]);
+    expect(calls(nested, { batches: [{ calls: [] }, { calls: [] }] })).toEqual(
+      [],
+    );
+    expect(calls(nested, { batches: [{ calls: [] }, {}] })).toEqual([
+      'Calls: —',
+    ]);
   });
 
   it("drops an inner call's entry when its mustMatch check fails, and says so", () => {
@@ -2471,6 +2691,43 @@ describe('displayMessage', () => {
       visible: { ifNotIn: ['7'] },
     };
     expect(displayMessage(descriptor([hidden]), domain).nodes).toEqual([]);
+  });
+
+  it('heads no Message section over an empty array', () => {
+    const empty: MatchedDescriptor = {
+      format: {
+        intent: 'Fill',
+        fields: [{ path: 'takers.[]', label: 'Taker', format: 'raw' }],
+      },
+      ...buildEip712Resolvers({
+        primaryType: 'Order',
+        types: ORDER_TYPES,
+        message: { ...message, takers: [] },
+      }),
+    };
+    expect(displayMessage(empty, domain).nodes).toEqual([]);
+  });
+
+  it('warns above the Message section for an entry the app cannot fully show', () => {
+    const marked = (fields: Eip7730Field[]): MatchedDescriptor => ({
+      ...descriptor(fields),
+      format: { intent: 'Fill', fields, unsupported: true },
+    });
+    expect(
+      outline(
+        displayMessage(
+          marked([{ path: 'amount', label: 'Amount', format: 'raw' }]),
+          domain,
+        ).nodes,
+      ),
+    ).toEqual([
+      `! ${UNSUPPORTED_DESCRIPTOR_WARNING}`,
+      `# ${MESSAGE_SECTION}`,
+      'Amount: 7',
+    ]);
+    expect(outline(displayMessage(marked([]), domain).nodes)).toEqual([
+      `! ${UNSUPPORTED_DESCRIPTOR_WARNING}`,
+    ]);
   });
 
   it('does not repeat the verifying contract as an unknown token contract', () => {

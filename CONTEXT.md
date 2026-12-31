@@ -114,7 +114,7 @@ _Avoid_: Descriptor review (an auditor reviews a descriptor), field list, clear-
 - Each contract call in a review, the transaction and every call inside it, has one **Call description**.
 - A **Call description** that names a descriptor index entry is shown as a **Descriptor display**, and every call inside it has its own **Call description**.
 - Each EIP-712 message in a review has one **Message description**.
-- A **descriptor index** entry takes priority over `ContractCallSection` rendering when a match is found, and over `SpecialEip712Section` only when it comes from a **reviewed descriptor**.
+- A **descriptor index** entry takes priority over the app's own decoding of a call, and over the app's own review of an EIP-712 message only when it comes from a **reviewed descriptor**. An entry that needs what a newer ERC-7730 version adds never takes priority over a review of the app's own.
 - When no **EIP-7730 descriptor** matches, the app falls back to existing ABI-based decoding and special renderers unchanged.
 - EIP-712 messages with no `verifyingContract` in the domain are excluded from **descriptor index** lookup and fall back to existing rendering.
 - **Descriptor source** auto-download is opt-in per ADR-0003 — the default descriptor source is bundled.
