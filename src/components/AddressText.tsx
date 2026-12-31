@@ -49,9 +49,10 @@ export default function AddressText({
   const flattened = StyleSheet.flatten(style);
   const activeColor = flattened?.color ?? theme.colors.onSurface;
   const baseSize = flattened?.fontSize ?? DEFAULT_FONT_SIZE;
-  // Not reset in an effect: a reset that lands after the layout event undoes
-  // the fit, and Fabric does not report the same lines again.
   const [fitted, setFitted] = useState<{ address: string; scale: number }>();
+  // Dropped during render, not in an effect: a reset landing after the layout
+  // event undoes the fit, and Fabric does not report the same lines again.
+  if (fitted && fitted.address !== address) setFitted(undefined);
   const scale = fitted?.address === address ? fitted.scale : 1;
 
   // A split address is easy to misread; one a little smaller on one line is not.

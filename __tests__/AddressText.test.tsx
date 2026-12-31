@@ -103,6 +103,19 @@ describe('AddressText', () => {
       expect(fontSize(other)).toBe(14);
     });
 
+    it('measures an address again when it comes back', () => {
+      render(<AddressText address={address} style={{ fontSize: 14 }} />);
+      fireEvent(outer(), 'textLayout', layout([410, 10]));
+      screen.rerender(<AddressText address={other} style={{ fontSize: 14 }} />);
+      fireEvent(outer(other), 'textLayout', layout([420]));
+      screen.rerender(
+        <AddressText address={address} style={{ fontSize: 14 }} />,
+      );
+      expect(fontSize()).toBe(14);
+      fireEvent(outer(), 'textLayout', layout([380, 40]));
+      expect(fontSize()).toBeCloseTo(14 * (380 / 420) * 0.99);
+    });
+
     it('keeps wrapping when one line would need it much smaller', () => {
       render(<AddressText address={address} style={{ fontSize: 14 }} />);
       fireEvent(outer(), 'textLayout', layout([200, 200, 20]));
