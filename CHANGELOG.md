@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A Universal Router call without a deadline shows its commands like one with a deadline
 - A Universal Router V4 swap shows each of its actions with its tokens, amounts, pools, hooks and recipient
 - A Socket Gateway call shows the controller or route it runs, the function it calls with its arguments, and the fee and fee token
+- A clear-signing descriptor that uses features of a newer ERC-7730 version shows a warning and those fields as written, and does not replace the app's own Universal Router, SwapProxy, Safe, Socket Gateway, Permit or SafeTx review
 
 ### Changed
 
@@ -22,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated semver and es-toolkit, flagged by Dependabot
 - A Universal Router command shows its tokens, amounts in token units and recipients instead of its parameters by name and type
 - An inner call without data shows "None" in its Data row
+- A clear-signing field over an empty array shows no row instead of a dash, and a group heading with nothing under it is left out
 
 ### Fixed
 

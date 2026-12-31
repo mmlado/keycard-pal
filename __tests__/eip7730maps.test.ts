@@ -98,7 +98,7 @@ describe('building an index with maps', () => {
     const format = onlyFormat(
       transferDescriptor({}, [
         amountField({ map: '$.metadata.constants.token', keyPath: 'to' }),
-        { ...amountField({ map: 5, extra: 'x' }), label: 'Other' },
+        { ...amountField({ map: 5 }), label: 'Other' },
       ]),
     );
     expect(format.fields.map(f => f.params?.token)).toEqual([

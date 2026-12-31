@@ -153,6 +153,25 @@ describe('building an index from untrusted descriptors', () => {
     }
   });
 
+  it('survives random damage to descriptors that use elements 2.1.0 does not define', () => {
+    const examples = [
+      'example-universal-router.json',
+      'example-safe-multisend.json',
+    ].map(name =>
+      JSON.parse(readFileSync(join(FIXTURES, 'v2.2.0', name), 'utf8')),
+    );
+    expect(
+      renderAll(buildIndexFromDescriptors(examples), random(0)),
+    ).toBeGreaterThan(0);
+    for (let seed = 1; seed <= 100; seed += 1) {
+      const rand = random(seed);
+      const damaged = examples.map(example => mutate(example, rand));
+      expect(() =>
+        renderAll(buildIndexFromDescriptors(damaged), rand),
+      ).not.toThrow();
+    }
+  });
+
   it('keeps the other descriptors when one cannot be read', () => {
     const broken = {};
     Object.defineProperty(broken, 'context', {

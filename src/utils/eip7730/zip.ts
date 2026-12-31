@@ -8,6 +8,15 @@ import {
   type AcceptedAttestation,
   type AttestationOptions,
 } from './attestation';
+import {
+  hasUnknownDescriptorKey,
+  hasUnknownEntryKey,
+  hasUnknownFieldElement,
+  hasUnknownFieldReference,
+  hasUnknownGroupElement,
+  isFormat,
+  usesUnsupported,
+} from './schema';
 
 export type Eip7730FieldFormat =
   | 'raw'
@@ -51,6 +60,10 @@ export type Eip7730Field = {
   encryption?: Eip7730Encryption;
   separator?: string;
   group?: Eip7730Group;
+  /** Shown as written: it needs an element ERC-7730 2.1.0 does not define. */
+  unsupported?: true;
+  /** The format the descriptor names for a field shown as written. */
+  writtenFormat?: Eip7730FieldFormat;
 };
 
 export type Eip7730MapRef = { map: string; keyPath: string };
@@ -79,6 +92,8 @@ export type Eip7730DisplayFormat = {
   };
   /** Trusted attesters whose ERC-8176 attestation covers the descriptor this format came from. */
   reviewedBy?: string[];
+  /** It needs an element ERC-7730 2.1.0 does not define that no field shown as written carries. */
+  unsupported?: true;
 };
 
 /** Address, then selector or encodeType, then chain ID, to a position in `formats`. */
@@ -102,7 +117,7 @@ export type Eip7730IndexSlice = Pick<
   'formats' | 'contracts' | 'eip712'
 >;
 
-export const EIP7730_INDEX_VERSION = 11;
+export const EIP7730_INDEX_VERSION = 12;
 
 const SCHEMA_MAJOR = 2;
 const SELECTOR_RE = /^0x[0-9a-f]{8}$/i;
@@ -240,12 +255,17 @@ function encryptionRule(raw: unknown): Eip7730Encryption | undefined {
   return rule;
 }
 
-type GroupState = { next: number };
+type ExpandState = {
+  next: number;
+  alwaysVisible: Set<string>;
+  /** An element 2.1.0 does not define that no field shown as written carries. */
+  unsupported: boolean;
+};
 
 function groupOf(
   raw: Json,
   outer: Eip7730Group | undefined,
-  state: GroupState,
+  state: ExpandState,
 ): Eip7730Group | undefined {
   const label = typeof raw.label === 'string' ? raw.label : undefined;
   const iteration =
@@ -300,13 +320,65 @@ function withGroupPaths(
   );
 }
 
+function fieldOf(
+  field: Json,
+  path: string | undefined,
+  prefix: string | undefined,
+  group: Eip7730Group | undefined,
+  sources: FieldSources,
+  kept: boolean,
+): Eip7730Field | null {
+  const rule = visibilityRule(field.visible, sources.constants);
+  // Shown as written, nothing the app might misread is kept; a mustMatch check reads the value as written.
+  const visible = kept
+    ? rule?.mustMatch && { mustMatch: rule.mustMatch }
+    : rule;
+  const written = isFormat(field.format) ? field.format : undefined;
+  // A hidden field still has to be checked, and it needs no format to be.
+  if (!kept && !written && !visible?.mustMatch) return null;
+  const value = substituteConstant(field.value, sources.constants);
+  const constant =
+    typeof value === 'string' || typeof value === 'number'
+      ? String(value)
+      : undefined;
+  // An unresolved constant would show its own reference as the value.
+  if (constant?.startsWith('$.')) return null;
+  const label = typeof field.label === 'string' ? field.label : undefined;
+  const head =
+    constant !== undefined
+      ? { path: '', label: label ?? '' }
+      : path
+      ? { path, label: label ?? path }
+      : null;
+  if (!head) return null;
+  const encryption = encryptionRule(field.encryption);
+  return {
+    ...head,
+    format: kept ? 'raw' : written ?? 'raw',
+    ...(!kept && {
+      params: withGroupPaths(
+        extractParams(field.params, sources.constants),
+        prefix,
+      ),
+    }),
+    ...(constant !== undefined && { value: constant }),
+    ...(visible && { visible }),
+    ...(encryption && { encryption }),
+    ...(typeof field.separator === 'string' && {
+      separator: field.separator,
+    }),
+    ...(group && { group }),
+    ...(kept && { unsupported: true as const }),
+    ...(kept && written && { writtenFormat: written }),
+  };
+}
+
 function expandFields(
   rawFields: unknown,
   sources: FieldSources,
+  state: ExpandState,
   prefix?: string,
-  alwaysVisible: Set<string> = new Set(),
   group?: Eip7730Group,
-  groups: GroupState = { next: 0 },
 ): Eip7730Field[] {
   if (!Array.isArray(rawFields)) return [];
   const out: Eip7730Field[] = [];
@@ -318,52 +390,33 @@ function expandFields(
         ? joinFieldPath(prefix, field.path)
         : undefined;
     if (Array.isArray(field.fields)) {
+      if (hasUnknownGroupElement(field)) state.unsupported = true;
       out.push(
         ...expandFields(
           field.fields,
           sources,
+          state,
           path ?? prefix,
-          alwaysVisible,
-          groupOf(field, group, groups),
-          groups,
+          groupOf(field, group, state),
         ),
       );
       continue;
     }
     if (field.visible === 'never') continue;
-    const visible = visibilityRule(field.visible, sources.constants);
-    // A hidden field still has to be checked, and it needs no format to be.
-    if (typeof field.format !== 'string' && !visible?.mustMatch) continue;
-    const format = (
-      typeof field.format === 'string' ? field.format : 'raw'
-    ) as Eip7730FieldFormat;
-    const params = withGroupPaths(
-      extractParams(field.params, sources.constants),
-      prefix,
+    if (hasUnknownFieldReference(field)) state.unsupported = true;
+    const kept = hasUnknownFieldElement(field, value =>
+      substituteConstant(value, sources.constants),
     );
-    const value = substituteConstant(field.value, sources.constants);
-    const encryption = encryptionRule(field.encryption);
-    const extra = {
-      ...(visible && { visible }),
-      ...(encryption && { encryption }),
-      ...(typeof field.separator === 'string' && {
-        separator: field.separator,
-      }),
-      ...(group && { group }),
-    };
-    if (typeof value === 'string' || typeof value === 'number') {
-      const text = String(value);
-      // An unresolved constant would show its own reference as the value.
-      if (text.startsWith('$.')) continue;
-      const label = typeof field.label === 'string' ? field.label : '';
-      out.push({ path: '', label, format, params, value: text, ...extra });
-      continue;
-    }
-    if (!path) continue;
-    const label = typeof field.label === 'string' ? field.label : path;
-    out.push({ path, label, format, params, ...extra });
-    if (field.visible === undefined || field.visible === 'always') {
-      alwaysVisible.add(normalizeFieldPath(path));
+    const shown = fieldOf(field, path, prefix, group, sources, kept);
+    // A field the review cannot show leaves the warning to the entry.
+    if (kept && (!shown || shown.visible)) state.unsupported = true;
+    if (!shown) continue;
+    out.push(shown);
+    if (
+      shown.path &&
+      (field.visible === undefined || field.visible === 'always')
+    ) {
+      state.alwaysVisible.add(normalizeFieldPath(shown.path));
     }
   }
   return out;
@@ -503,23 +556,26 @@ function extractDisplayFormat(
   rawFormat: unknown,
   metadata: Eip7730DisplayFormat['metadata'] | undefined,
   sources: FieldSources,
+  descriptorUnsupported: boolean,
 ): Eip7730DisplayFormat | null {
   if (!isPlainObject(rawFormat)) return null;
-  const alwaysVisible = new Set<string>();
-  const fields = expandFields(
-    rawFormat.fields,
-    sources,
-    undefined,
-    alwaysVisible,
-  );
+  const state: ExpandState = {
+    next: 0,
+    alwaysVisible: new Set(),
+    unsupported: descriptorUnsupported || hasUnknownEntryKey(rawFormat),
+  };
+  const fields = expandFields(rawFormat.fields, sources, state);
   const intent = intentText(rawFormat.intent);
   if (fields.length === 0 && intent === undefined) return null;
   const out: Eip7730DisplayFormat = { fields };
   if (intent !== undefined) out.intent = intent;
+  if (state.unsupported) out.unsupported = true;
   const template = rawFormat.interpolatedIntent;
+  // What the app cannot read could change what the sentence means.
   if (
     typeof template === 'string' &&
-    validInterpolation(template, fields, alwaysVisible)
+    !usesUnsupported(out) &&
+    validInterpolation(template, fields, state.alwaysVisible)
   ) {
     out.interpolatedIntent = template;
   }
@@ -555,6 +611,10 @@ function extractDomain(raw: unknown): Record<string, string> | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+// An auditor vouched for a reviewed file, so it wins even when the app shows it only in part.
+const entryRank = (format: Eip7730DisplayFormat) =>
+  (format.reviewedBy ? 2 : 0) + (usesUnsupported(format) ? 0 : 1);
+
 function insertEntry(
   bucket: FormatsByDeployment,
   deployment: Deployment,
@@ -564,8 +624,8 @@ function insertEntry(
   if (!isSafeKey(key)) return;
   const byKey = (bucket[deployment.address] ??= {});
   const byChain = (byKey[key] ??= {});
-  // A file nobody reviewed must not take over a reviewed descriptor's deployment.
-  if (byChain[deployment.chainId]?.reviewedBy && !value.reviewedBy) return;
+  const held = byChain[deployment.chainId];
+  if (held && entryRank(held) > entryRank(value)) return;
   byChain[deployment.chainId] = value;
 }
 
@@ -583,6 +643,7 @@ function processDescriptor(
   if (!formats) return;
 
   const metadata = extractMetadata(raw.metadata);
+  const unsupported = hasUnknownDescriptorKey(raw);
   const sources: FieldSources = {
     definitions: isPlainObject(display.definitions) ? display.definitions : {},
     constants:
@@ -607,7 +668,12 @@ function processDescriptor(
       // The spec makes two keys with one type-only signature an invalid descriptor.
       if (seen.has(selector)) return;
       seen.add(selector);
-      const format = extractDisplayFormat(rawFormat, metadata, sources);
+      const format = extractDisplayFormat(
+        rawFormat,
+        metadata,
+        sources,
+        unsupported,
+      );
       if (!format) continue;
       if (!SELECTOR_RE.test(rawKey)) format.signature = rawKey;
       if (reviewedBy) format.reviewedBy = reviewedBy;
@@ -629,7 +695,12 @@ function processDescriptor(
     const domain = extractDomain(eip712Ctx.domain);
     for (const [encodedType, rawFormat] of Object.entries(formats)) {
       if (!ENCODE_TYPE_RE.test(encodedType)) continue;
-      const format = extractDisplayFormat(rawFormat, metadata, sources);
+      const format = extractDisplayFormat(
+        rawFormat,
+        metadata,
+        sources,
+        unsupported,
+      );
       if (!format) continue;
       if (domain) format.domain = domain;
       if (reviewedBy) format.reviewedBy = reviewedBy;
@@ -732,8 +803,7 @@ function resolveRelative(dir: string, ref: string): string {
   return parts.join('/');
 }
 
-// Fields without a path survive, and params merge one level deep, as the spec's own
-// example needs; the registry's resolver drops the first and replaces the second.
+// Unlike the registry's resolver, keeps fields without a path and merges params one level deep, as the spec's example needs.
 function mergeFields(included: unknown[], including: unknown[]): unknown[] {
   const overrides = new Map<unknown, Json>();
   for (const f of including) {

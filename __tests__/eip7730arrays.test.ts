@@ -1,7 +1,9 @@
 import {
+  allArraysEmpty,
   arrayIndices,
   bindField,
   firstArraySelector,
+  holdsArray,
 } from '../src/utils/eip7730/arrays';
 import { buildArgsEachResolver } from '../src/utils/eip7730/paths';
 import type { Eip7730Field } from '../src/utils/eip7730/zip';
@@ -10,6 +12,7 @@ const each = buildArgsEachResolver({
   details: [{ amount: 1n }, { amount: 2n }, { amount: 3n }],
   empty: [],
   packed: 5n,
+  note: '[]',
 });
 
 describe('firstArraySelector', () => {
@@ -62,6 +65,52 @@ describe('arrayIndices', () => {
       arrayIndices(firstArraySelector('packed.[-20:]')!, { resolveEach: each }),
     ).toBeNull();
     expect(arrayIndices(firstArraySelector('details.[]')!, {})).toBeNull();
+  });
+});
+
+describe('holdsArray', () => {
+  const holds = (path: string) =>
+    holdsArray(firstArraySelector(path)!, { resolveEach: each });
+
+  it('finds an array, with elements or without', () => {
+    expect(holds('details.[]')).toBe(true);
+    expect(holds('details.[5:]')).toBe(true);
+    expect(holds('empty.[]')).toBe(true);
+    expect(holds('empty.[1:]')).toBe(true);
+  });
+
+  it('finds none where the path reaches no array or there is no each-resolver', () => {
+    expect(holds('missing.[]')).toBe(false);
+    expect(holds('packed.[-20:]')).toBe(false);
+    expect(holds('note.[]')).toBe(false);
+    expect(holdsArray(firstArraySelector('empty.[]')!, {})).toBe(false);
+  });
+});
+
+describe('allArraysEmpty', () => {
+  const lists = buildArgsEachResolver({
+    none: [],
+    empty: [{ items: [] }, { items: [] }],
+    mixed: [{ items: [] }, {}],
+    filled: [{ items: [1n] }],
+    members: [{ other: 1n }],
+  });
+  const empty = (path: string) => allArraysEmpty(path, { resolveEach: lists });
+
+  it('holds where every array the path goes through is empty where it selects', () => {
+    expect(empty('none.[]')).toBe(true);
+    expect(empty('none.[].x')).toBe(true);
+    expect(empty('empty.[].items.[]')).toBe(true);
+    expect(empty('filled.[1:]')).toBe(true);
+  });
+
+  it('fails where an array or a member is missing, or an element is selected', () => {
+    expect(empty('mixed.[].items.[]')).toBe(false);
+    expect(empty('members.[].x')).toBe(false);
+    expect(empty('missing.[]')).toBe(false);
+    expect(empty('filled.[].items.[]')).toBe(false);
+    expect(empty('none')).toBe(false);
+    expect(allArraysEmpty('none.[]', {})).toBe(false);
   });
 });
 

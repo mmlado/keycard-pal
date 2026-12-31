@@ -28,7 +28,8 @@ import {
   decodeArgsBySignature,
   resolveEip712FieldValue,
 } from '../src/utils/eip7730/paths';
-import { shownFields } from '../src/utils/eip7730/visibility';
+import { usesUnsupported } from '../src/utils/eip7730/schema';
+import { isFieldShown } from '../src/utils/eip7730/visibility';
 import {
   isMapRef,
   type Eip7730DisplayFormat,
@@ -345,6 +346,86 @@ function sample(param: AbiParameter, bytesLength = 400): unknown {
   return 1n;
 }
 
+describe('empty arrays', () => {
+  const MIDNIGHT_BUNDLES_V2 = '0x0bf30b530f816a619c3f28a3b9f44c441122555d';
+  const ARRAY_LABELS = [
+    'Collateral token',
+    'LLTV',
+    'Collateral index',
+    'Collateral amount (base units of the token at the index)',
+    'Cancel group',
+    'Max consumed',
+  ];
+
+  function shownRows(nodes: DisplayNode[]): string[] {
+    return nodes.flatMap(node =>
+      node.kind === 'text' || node.kind === 'address'
+        ? [`${node.label}: ${node.value}`]
+        : node.kind === 'item'
+        ? shownRows(node.nodes)
+        : node.kind === 'group'
+        ? shownRows(node.rows)
+        : [],
+    );
+  }
+
+  it('Morpho CancelAndMake shows no rows for its empty arrays', () => {
+    const format = lookupCalldata(8453, MIDNIGHT_BUNDLES_V2, '0xb4691380')!;
+    const item = parseAbiItem(`function ${format.signature}`) as AbiFunction;
+    const review = (empty: boolean) => {
+      const args = item.inputs.map(p =>
+        !empty
+          ? sample(p)
+          : p.name === 'collateralSupplies' || p.name === 'groupsToCancel'
+          ? []
+          : p.name === 'market'
+          ? { ...(sample(p) as object), collateralParams: [] }
+          : sample(p),
+      );
+      const data = encodeFunctionData({ abi: [item], args });
+      const described = describeCall({
+        chainId: 8453,
+        contract: MIDNIGHT_BUNDLES_V2,
+        data,
+        value: '0',
+        depth: 0,
+      });
+      if (described instanceof Promise)
+        throw new Error('bundled lookup returned a promise');
+      expect(described.view).toBe('descriptor');
+      return shownRows(
+        displayDescriptor(described.descriptor!, {
+          chainId: 8453,
+          contract: MIDNIGHT_BUNDLES_V2,
+          depth: 0,
+        }).nodes,
+      );
+    };
+    const count = (shown: string[], label: string) =>
+      shown.filter(row => row.startsWith(`${label}: `)).length;
+    const full = review(false);
+    expect(ARRAY_LABELS.map(label => count(full, label))).toEqual([
+      2, 2, 2, 2, 2, 2,
+    ]);
+    expect(count(full, 'Oracle')).toBe(3);
+    const empty = review(true);
+    expect(ARRAY_LABELS.map(label => count(empty, label))).toEqual([
+      0, 0, 0, 0, 0, 0,
+    ]);
+    expect(count(empty, 'Oracle')).toBe(1);
+    expect(empty.filter(row => row.endsWith(': —'))).toEqual([]);
+  });
+});
+
+describe('elements 2.1.0 does not define', () => {
+  it('no bundled entry needs one', () => {
+    const marked = (bundled as unknown as Eip7730Index).formats.filter(
+      usesUnsupported,
+    );
+    expect(marked.map(format => format.signature ?? format.intent)).toEqual([]);
+  });
+});
+
 describe('visibility rules', () => {
   const DAI = '0x6b175474e89094c44da98b954eedeac495271d0f';
   const encodedType =
@@ -353,11 +434,15 @@ describe('visibility rules', () => {
 
   it('hides a DAI permit expiry of zero and shows any other', () => {
     const descriptor = lookupEip712(1, DAI, encodedType, domain)!;
-    const labels = (expiry: string) =>
-      shownFields(descriptor, {
-        resolvePath: path =>
+    const labels = (expiry: string) => {
+      const source = {
+        resolvePath: (path: string) =>
           resolveEip712FieldValue(path, { spender: RECIPIENT, expiry }, {}),
-      }).map(field => field.label);
+      };
+      return descriptor.fields
+        .filter(field => isFieldShown(field, source))
+        .map(field => field.label);
+    };
     expect(labels('0')).not.toContain('Valid until');
     expect(labels('1800000000')).toContain('Valid until');
   });
