@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import {
   ALLOW_COPY_HINT,
+  ALLOW_COPY_LABEL,
   APP_CLEARS_HINT,
   CLEAR_AFTER_HEADING,
   IOS_CLEARS_HINT,
@@ -40,6 +41,9 @@ function renderScreen(preferences: Partial<Preferences> = {}) {
   return render(<ClipboardSettingsScreen />);
 }
 
+const allowCopying = () =>
+  screen.getByRole('switch', { name: ALLOW_COPY_LABEL });
+
 const radios = () =>
   screen
     .getAllByRole('radio')
@@ -53,7 +57,7 @@ describe('ClipboardSettingsScreen', () => {
 
   it('starts with copying off and nothing else to set', () => {
     renderScreen();
-    expect(screen.getByRole('switch').props.value).toBe(false);
+    expect(allowCopying().props.value).toBe(false);
     expect(screen.getByText(ALLOW_COPY_HINT)).toBeTruthy();
     expect(screen.queryByText(CLEAR_AFTER_HEADING)).toBeNull();
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
@@ -62,7 +66,7 @@ describe('ClipboardSettingsScreen', () => {
 
   it('allows copying', () => {
     renderScreen();
-    fireEvent(screen.getByRole('switch'), 'valueChange', true);
+    fireEvent(allowCopying(), 'valueChange', true);
     expect(mockSetPreference).toHaveBeenCalledWith('secretCopyEnabled', true);
   });
 
@@ -98,7 +102,9 @@ describe('ClipboardSettingsScreen', () => {
   it('offers Universal Clipboard, off', () => {
     renderScreen({ secretCopyEnabled: true });
     expect(screen.getByText(UNIVERSAL_CLIPBOARD_HINT)).toBeTruthy();
-    const [, universal] = screen.getAllByRole('switch');
+    const universal = screen.getByRole('switch', {
+      name: UNIVERSAL_CLIPBOARD_LABEL,
+    });
     expect(universal.props.value).toBe(false);
     fireEvent(universal, 'valueChange', true);
     expect(mockSetPreference).toHaveBeenCalledWith(
