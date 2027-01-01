@@ -31,4 +31,4 @@ export const IOS_CLEARS_HINT =
 export const UNIVERSAL_CLIPBOARD_LABEL = 'Universal Clipboard';
 export const UNIVERSAL_CLIPBOARD_HINT =
   'Lets you paste a copied secret on your other Apple devices. Apps there ' +
-  'can read it too.';
+  'can read it too, and it is not cleared there.';
