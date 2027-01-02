@@ -135,7 +135,8 @@
     "ios": {
       "modulesProvider": {
         "BuildConfig": "BuildConfigModule",
-        "ScanDisplay": "ScanDisplayModule"
+        "ScanDisplay": "ScanDisplayModule",
+        "SecretClipboard": "SecretClipboardModule"
       },
       "components": {
         "CameraView": {

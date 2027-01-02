@@ -35,7 +35,10 @@ const STORED: Preferences = {
   generationsInUse: ['3.1', '4.0'],
   generationRemindersDismissed: [],
   pinPadScramble: true,
+  secretClearAfter: '120',
+  secretCopyEnabled: false,
   tokenImagesEnabled: false,
+  universalClipboardEnabled: false,
   welcomeSeen: true,
   xpubNoticeDismissed: false,
 };

@@ -13,7 +13,7 @@ import { setCustomTokens } from '../src/utils/customTokens';
 
 import { testPreferences as mockTestPreferences } from './preferences.testUtils';
 
-// Mocks: every other section is a stub.
+// Mocks: most other sections are stubs.
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -96,7 +96,6 @@ jest.mock(
   '../src/components/settings/ens/EnsSettingsSection.online',
   () => () => null,
 );
-jest.mock('../src/components/settings/PinPadSettingsSection', () => () => null);
 jest.mock(
   '../src/components/settings/tenderly/TenderlySettingsSection.online',
   () => () => null,
@@ -185,6 +184,20 @@ describe('SettingsScreen', () => {
     expect(rendered.indexOf(BUY_KEYCARD_LABEL)).toBeLessThan(
       rendered.indexOf('Layout'),
     );
+  });
+
+  it('keeps the Clipboard row right below the PIN pad toggle', () => {
+    renderScreen();
+    const labels = screen.getAllByText(/./).map(row => row.props.children);
+    const pinPad = labels.indexOf('Scramble PIN pad');
+    expect(pinPad).toBeGreaterThan(-1);
+    expect(labels[pinPad + 1]).toBe('Clipboard');
+  });
+
+  it('opens the clipboard settings from their row', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Clipboard, Off'));
+    expect(navigation.navigate).toHaveBeenCalledWith('ClipboardSettings');
   });
 
   it('opens the custom tokens from their row, which counts them', () => {

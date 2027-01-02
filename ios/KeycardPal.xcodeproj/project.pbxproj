@@ -17,6 +17,7 @@
 		99D8BF80EADAD18B333197A2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 		AA11BB22CC33DD44AA11BB22 /* BuildConfigModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD4400112233 /* BuildConfigModule.mm */; };
 		AA11BB22CC33DD55AA11BB22 /* ScanDisplayModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD5500112233 /* ScanDisplayModule.mm */; };
+		AA11BB22CC33DD66AA11BB22 /* SecretClipboardModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD6600112233 /* SecretClipboardModule.mm */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -36,6 +37,8 @@
 		AA11BB22CC33DD4400AABBCC /* BuildConfigModule.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = BuildConfigModule.h; path = KeycardPal/BuildConfigModule.h; sourceTree = "<group>"; };
 		AA11BB22CC33DD5500112233 /* ScanDisplayModule.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; name = ScanDisplayModule.mm; path = KeycardPal/ScanDisplayModule.mm; sourceTree = "<group>"; };
 		AA11BB22CC33DD5500AABBCC /* ScanDisplayModule.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = ScanDisplayModule.h; path = KeycardPal/ScanDisplayModule.h; sourceTree = "<group>"; };
+		AA11BB22CC33DD6600112233 /* SecretClipboardModule.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; name = SecretClipboardModule.mm; path = KeycardPal/SecretClipboardModule.mm; sourceTree = "<group>"; };
+		AA11BB22CC33DD6600AABBCC /* SecretClipboardModule.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SecretClipboardModule.h; path = KeycardPal/SecretClipboardModule.h; sourceTree = "<group>"; };
 		E79372919EB24B959343D071 /* Inter_18pt-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter_18pt-Medium.ttf"; path = "../src/assets/fonts/Inter/static/Inter_18pt-Medium.ttf"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
@@ -64,8 +67,10 @@
 				57CA86AF77A0EDD777EB2F36 /* CameraView.mm */,
 				AA11BB22CC33DD4400AABBCC /* BuildConfigModule.h */,
 				AA11BB22CC33DD5500AABBCC /* ScanDisplayModule.h */,
+				AA11BB22CC33DD6600AABBCC /* SecretClipboardModule.h */,
 				AA11BB22CC33DD4400112233 /* BuildConfigModule.mm */,
 				AA11BB22CC33DD5500112233 /* ScanDisplayModule.mm */,
+				AA11BB22CC33DD6600112233 /* SecretClipboardModule.mm */,
 			);
 			name = KeycardPal;
 			sourceTree = "<group>";
@@ -281,6 +286,7 @@
 				8358A8EFDD3FDCD172AD2848 /* CameraView.mm in Sources */,
 				AA11BB22CC33DD44AA11BB22 /* BuildConfigModule.mm in Sources */,
 				AA11BB22CC33DD55AA11BB22 /* ScanDisplayModule.mm in Sources */,
+				AA11BB22CC33DD66AA11BB22 /* SecretClipboardModule.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -27,10 +27,6 @@ const PASSWORD_LENGTH = 21;
 
 const base58check = createBase58check(sha256);
 
-/**
- * One BIP85 application: the menu row, the bytes the card returns for it,
- * its path and how those bytes are written down.
- */
 export type Bip85FormatRow = {
   section: string;
   label: string;
@@ -38,6 +34,8 @@ export type Bip85FormatRow = {
   title: string;
   icon: IconComponent;
   layout: 'words' | 'text';
+  /** Never for a wallet's key or phrase. */
+  copyable: boolean;
   /** The length EXPORT BIP85 is asked for. */
   bytes: number;
   /** The path between the BIP85 root and the index. */
@@ -80,6 +78,7 @@ const FORMATS: Record<Bip85Format, Bip85FormatRow> = {
     title: '12-word BIP39 phrase',
     icon: Icons.phraseShort,
     layout: 'words',
+    copyable: false,
     bytes: 16,
     application: "39'/0'/12'",
     encode: words,
@@ -90,6 +89,7 @@ const FORMATS: Record<Bip85Format, Bip85FormatRow> = {
     title: '18-word BIP39 phrase',
     icon: Icons.phraseLong,
     layout: 'words',
+    copyable: false,
     bytes: 24,
     application: "39'/0'/18'",
     encode: words,
@@ -100,6 +100,7 @@ const FORMATS: Record<Bip85Format, Bip85FormatRow> = {
     title: '24-word BIP39 phrase',
     icon: Icons.phraseLong,
     layout: 'words',
+    copyable: false,
     bytes: 32,
     application: "39'/0'/24'",
     encode: words,
@@ -110,6 +111,7 @@ const FORMATS: Record<Bip85Format, Bip85FormatRow> = {
     title: 'Bitcoin WIF private key',
     icon: Icons.key,
     layout: 'text',
+    copyable: false,
     bytes: 32,
     application: "2'",
     encode: wif,
@@ -120,6 +122,7 @@ const FORMATS: Record<Bip85Format, Bip85FormatRow> = {
     title: 'BIP32 extended private key',
     icon: Icons.key,
     layout: 'text',
+    copyable: false,
     bytes: 64,
     application: "32'",
     encode: xprv,
@@ -130,6 +133,7 @@ const FORMATS: Record<Bip85Format, Bip85FormatRow> = {
     title: '32-byte hex entropy',
     icon: Icons.hex,
     layout: 'text',
+    copyable: true,
     bytes: 32,
     application: "128169'/32'",
     encode: toHex,
@@ -140,6 +144,7 @@ const FORMATS: Record<Bip85Format, Bip85FormatRow> = {
     title: '64-byte hex entropy',
     icon: Icons.hex,
     layout: 'text',
+    copyable: true,
     bytes: 64,
     application: "128169'/64'",
     encode: toHex,
@@ -150,6 +155,7 @@ const FORMATS: Record<Bip85Format, Bip85FormatRow> = {
     title: 'Base64 password',
     icon: Icons.password,
     layout: 'text',
+    copyable: true,
     bytes: 64,
     application: `707764'/${PASSWORD_LENGTH}'`,
     encode: password,

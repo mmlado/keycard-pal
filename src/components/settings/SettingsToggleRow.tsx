@@ -20,6 +20,7 @@ export default function SettingsToggleRow({
         {label}
       </Text>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}
         trackColor={{

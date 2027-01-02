@@ -1,7 +1,11 @@
+import { readFileSync } from 'fs';
+import { relative } from 'path';
 import { AppState } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
 
 import { useScanDisplay } from '../src/hooks/useScanDisplay';
+
+import { SRC, sourceFiles } from './platformGraph.testUtils';
 
 const mockRaise = jest.fn();
 const mockRestore = jest.fn();
@@ -41,6 +45,16 @@ describe('useScanDisplay', () => {
       appStateChanged = fn as () => void;
       return { remove } as any;
     });
+  });
+
+  // A secret is not made easier to read from a distance.
+  it('is used by the QR result screen alone', () => {
+    const users = sourceFiles()
+      .filter(file =>
+        /from '.*\/useScanDisplay'/.test(readFileSync(file, 'utf8')),
+      )
+      .map(file => relative(SRC, file));
+    expect(users).toEqual(['screens/QRResultScreen.tsx']);
   });
 
   it('raises the display on mount and restores it on unmount', () => {

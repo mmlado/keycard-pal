@@ -6,7 +6,9 @@ import theme from '@/theme';
 
 import BlurredSecret from '@/components/BlurredSecret';
 import BottomActionArea from '@/components/BottomActionArea';
+import CopySecretButton from '@/components/CopySecretButton';
 import PrimaryButton from '@/components/PrimaryButton';
+import QrCodeImage from '@/components/QrCodeImage';
 
 import { bip85Format, bip85Path, type Bip85Format } from '@/utils/bip85';
 import { hasSeedQr } from '@/utils/seedQr';
@@ -26,6 +28,11 @@ export const BIP85_RESULT_EXPLAINER =
 export const BIP85_INVALID_KEY =
   'This index gives an invalid key. Use the next index.';
 
+const QR_MARGIN_TOP = 24;
+const CONTENT_PADDING_BOTTOM = 16;
+/** A smaller code is hard to scan, so the result scrolls instead. */
+const QR_MIN_SIZE = 240;
+
 export default function Bip85Review({
   format,
   index,
@@ -33,8 +40,10 @@ export default function Bip85Review({
   onDone,
   onShowSeedQr,
 }: Props) {
-  const { title, layout, encode } = bip85Format(format);
+  const { title, layout, copyable, encode } = bip85Format(format);
   const [revealed, setRevealed] = useState(false);
+  const [visibleHeight, setVisibleHeight] = useState(Infinity);
+  const [path, setPath] = useState({ width: QR_MIN_SIZE, bottom: 0 });
   const secret = useMemo(() => encode(entropy), [encode, entropy]);
 
   const handleButton = useCallback(() => {
@@ -48,11 +57,26 @@ export default function Bip85Review({
   const words = layout === 'words' && secret ? secret.split(' ') : [];
   const half = words.length / 2;
 
+  // A code taller than the visible part could not be scanned.
+  const qrRoom = Math.max(
+    0,
+    visibleHeight - QR_MARGIN_TOP - CONTENT_PADDING_BOTTOM,
+  );
+  const qrSize = Math.min(
+    path.width,
+    qrRoom,
+    Math.max(qrRoom - path.bottom, QR_MIN_SIZE),
+  );
+
   return (
     <View style={styles.container}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
+        onLayout={({ nativeEvent }) =>
+          setVisibleHeight(nativeEvent.layout.height)
+        }
+        testID="bip85-result"
       >
         <Text style={styles.description}>
           {secret === null ? BIP85_INVALID_KEY : BIP85_RESULT_EXPLAINER}
@@ -95,10 +119,30 @@ export default function Bip85Review({
             )}
           </BlurredSecret>
         )}
-        <Text style={styles.path}>{bip85Path(format, index)}</Text>
+        <Text
+          style={styles.path}
+          onLayout={({ nativeEvent: { layout: box } }) =>
+            setPath({ width: box.width, bottom: box.y + box.height })
+          }
+        >
+          {bip85Path(format, index)}
+        </Text>
+        {revealed && layout === 'text' && secret !== null && (
+          <View style={styles.qrCode}>
+            <QrCodeImage
+              value={secret}
+              size={qrSize}
+              testID="bip85-qr-code"
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel="QR code"
+            />
+          </View>
+        )}
       </ScrollView>
 
       <BottomActionArea style={styles.buttonArea}>
+        {copyable && secret !== null && <CopySecretButton secret={secret} />}
         {revealed && hasSeedQr(words) && (
           <Button mode="outlined" onPress={() => onShowSeedQr(words)}>
             Show SeedQR
@@ -124,7 +168,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 24,
     paddingTop: 24,
-    paddingBottom: 16,
+    paddingBottom: CONTENT_PADDING_BOTTOM,
   },
   description: {
     color: theme.colors.onSurfaceVariant,
@@ -177,6 +221,10 @@ const styles = StyleSheet.create({
     color: theme.colors.onSurfaceVariant,
     fontFamily: theme.monospace,
     fontSize: 12,
+  },
+  qrCode: {
+    marginTop: QR_MARGIN_TOP,
+    alignItems: 'center',
   },
   buttonArea: {
     paddingHorizontal: 24,
