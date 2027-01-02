@@ -13,6 +13,7 @@ import { OnlineProviders } from '@/providers/onlineProviders.online';
 import { PreferencesProvider } from '@/providers/preferences/Provider';
 import theme from '@/theme';
 
+import { useClearCopiedSecret } from '@/hooks/useClearCopiedSecret';
 import { useDeveloperCardOptionsAutoOn } from '@/hooks/useDeveloperCardOptionsAutoOn';
 import { usePreferences } from '@/hooks/usePreferences';
 import { useUrLinks } from '@/hooks/useUrLinks';
@@ -50,6 +51,7 @@ export default function App() {
 function Navigator() {
   const { preferences } = usePreferences();
   useDeveloperCardOptionsAutoOn();
+  useClearCopiedSecret();
   const openInitialUrLink = useUrLinks();
   // Read once: Get started flipping the flag must not change the route.
   const [initialRouteName] = useState<'Welcome' | 'Dashboard'>(() =>

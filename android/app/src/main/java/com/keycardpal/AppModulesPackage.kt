@@ -7,11 +7,13 @@ import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
 import com.keycardpal.specs.NativeBuildConfigSpec
 import com.keycardpal.specs.NativeScanDisplaySpec
+import com.keycardpal.specs.NativeSecretClipboardSpec
 
 class AppModulesPackage : BaseReactPackage() {
     override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? = when (name) {
         NativeBuildConfigSpec.NAME -> BuildConfigModule(reactContext)
         NativeScanDisplaySpec.NAME -> ScanDisplayModule(reactContext)
+        NativeSecretClipboardSpec.NAME -> SecretClipboardModule(reactContext)
         else -> null
     }
 
@@ -19,6 +21,7 @@ class AppModulesPackage : BaseReactPackage() {
         mapOf(
             NativeBuildConfigSpec.NAME to turboModuleInfo(NativeBuildConfigSpec.NAME, BuildConfigModule::class.java),
             NativeScanDisplaySpec.NAME to turboModuleInfo(NativeScanDisplaySpec.NAME, ScanDisplayModule::class.java),
+            NativeSecretClipboardSpec.NAME to turboModuleInfo(NativeSecretClipboardSpec.NAME, SecretClipboardModule::class.java),
         )
     }
 

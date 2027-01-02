@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A Universal Router call without a deadline shows its commands like one with a deadline
 - A Universal Router V4 swap shows each of its actions with its tokens, amounts, pools, hooks and recipient
 - A Socket Gateway call shows the controller or route it runs, the function it calls with its arguments, and the fee and fee token
+- A WIF or XPRV key, hex entropy or password derived with BIP85 shows its QR code once revealed
+- Copy for hex entropy and passwords derived with BIP85, off until allowed under Clipboard in Settings, which also sets when a copy is cleared
 - A clear-signing descriptor that uses features of a newer ERC-7730 version shows a warning and those fields as written, and does not replace the app's own Universal Router, SwapProxy, Safe, Socket Gateway, Permit or SafeTx review
 
 ### Changed
@@ -43,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A Universal Router command is named by the router version it is sent to; at an address not in Uniswap's Universal Router deployment files, only the commands every version shares are named
 - An address in a review that waited for an imported or downloaded clear-signing registry is shrunk to one line like any other, instead of wrapping by a character
 - An address shrunk to one line is fitted again when the window width or the text size changes, instead of wrapping or staying smaller than it needs to be
+- A screen reader names each switch in Settings by its label
 
 ## [1.19.0] - 2026-12-11
 

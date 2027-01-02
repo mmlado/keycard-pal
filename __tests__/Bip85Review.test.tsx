@@ -14,6 +14,24 @@ import Bip85Review, {
 } from '../src/components/Bip85Review';
 import type { Bip85Format } from '../src/utils/bip85';
 
+import { testPreferences as mockTestPreferences } from './preferences.testUtils';
+import { decodeDrawnCode } from './qrImage.testUtils';
+
+let mockCopyEnabled: boolean;
+jest.mock('../src/hooks/usePreferences', () => ({
+  usePreferences: () => ({
+    preferences: mockTestPreferences({ secretCopyEnabled: mockCopyEnabled }),
+    setPreference: jest.fn(),
+  }),
+}));
+
+const mockCopySecret = jest.fn(async (_text: string) => {});
+jest.mock('../src/utils/secretClipboard', () => ({
+  copySecret: (text: string) => mockCopySecret(text),
+}));
+
+jest.mock('react-native-qrcode-svg', () => 'QRCode');
+
 jest.mock('../src/components/BottomActionArea', () => {
   const { View } = require('react-native');
   return ({ children }: any) => (
@@ -67,6 +85,8 @@ describe('Bip85Review', () => {
   beforeEach(() => {
     onDone.mockClear();
     onShowSeedQr.mockClear();
+    mockCopySecret.mockClear();
+    mockCopyEnabled = false;
   });
 
   it('keeps its button above the bottom inset in the bottom action area', () => {
@@ -156,6 +176,164 @@ describe('Bip85Review', () => {
         'ab'.repeat(32),
       );
     });
+  });
+
+  // Entropy that is a valid key in every format.
+  const ENTROPY: [Bip85Format, Uint8Array][] = [
+    ['words12', new Uint8Array(16).fill(1)],
+    ['words18', new Uint8Array(24).fill(1)],
+    ['words24', new Uint8Array(32).fill(1)],
+    ['wif', new Uint8Array(32).fill(1)],
+    ['xprv', new Uint8Array(64).fill(1)],
+    ['hex32', new Uint8Array(32).fill(1)],
+    ['hex64', new Uint8Array(64).fill(1)],
+    ['password', new Uint8Array(64).fill(1)],
+  ];
+  const entropyOf = (format: Bip85Format) =>
+    ENTROPY.find(([name]) => name === format)![1];
+
+  describe('QR code', () => {
+    // Behind a blur it would be hidden, not gone.
+    const code = () =>
+      screen.queryByTestId('bip85-qr-code', { includeHiddenElements: true });
+    const PATH = "m/83696968'/128169'/32'/0'";
+
+    function layOut(width: number, visibleHeight: number, pathBottom: number) {
+      fireEvent(screen.getByTestId('bip85-result'), 'layout', {
+        nativeEvent: { layout: { width: width + 48, height: visibleHeight } },
+      });
+      fireEvent(screen.getByText(PATH), 'layout', {
+        nativeEvent: {
+          layout: { x: 24, y: pathBottom - 16, width, height: 16 },
+        },
+      });
+    }
+
+    it.each(['wif', 'xprv', 'hex32', 'hex64', 'password'] as const)(
+      'draws %s exactly as shown, once revealed',
+      async format => {
+        renderReview(format, entropyOf(format));
+        expect(code()).toBeNull();
+
+        await reveal();
+        const drawn = decodeDrawnCode(code()!.props as any);
+        expect(drawn.text).toBe(
+          screen.getByTestId('bip85-secret').props.children,
+        );
+        expect(drawn.quietModules).toBeGreaterThanOrEqual(4);
+      },
+    );
+
+    it.each(['words12', 'words18', 'words24'] as const)(
+      'draws none for %s',
+      async format => {
+        renderReview(format, entropyOf(format));
+        await reveal();
+        expect(code()).toBeNull();
+      },
+    );
+
+    it('is drawn under the text', async () => {
+      renderReview('hex32', entropyOf('hex32'));
+      await reveal();
+      expect(
+        screen
+          .getAllByTestId(/^bip85-(secret|qr-code)$/)
+          .map(({ props }) => props.testID),
+      ).toEqual(['bip85-secret', 'bip85-qr-code']);
+    });
+
+    it('draws none for an invalid key', () => {
+      renderReview('xprv', new Uint8Array(64));
+      expect(code()).toBeNull();
+    });
+
+    it('is named to a screen reader without the secret', async () => {
+      renderReview('password', entropyOf('password'));
+      await reveal();
+      expect(screen.getByRole('image').props.accessibilityLabel).toBe(
+        'QR code',
+      );
+    });
+
+    it.each([
+      ['the width, with room to spare', 363, 663, 235, 363],
+      ['the height left under the path', 363, 663, 307, 316],
+      [
+        'its smallest size on a small screen, which scrolls',
+        312,
+        430,
+        235,
+        240,
+      ],
+      ['what a phone on its side shows at once', 800, 225, 235, 185],
+      ['nothing in a window too low for any code', 363, 30, 235, 0],
+    ])('takes %s', async (_, width, visibleHeight, pathBottom, size) => {
+      renderReview('hex32', entropyOf('hex32'));
+      layOut(width, visibleHeight, pathBottom);
+      await reveal();
+      expect(code()!.props.size).toBe(size);
+    });
+  });
+
+  describe('Copy', () => {
+    it.each(ENTROPY)(
+      'is not there for %s while copying is off',
+      async (format, entropy) => {
+        renderReview(format, entropy);
+        expect(screen.queryByText('Copy')).toBeNull();
+        await reveal();
+        expect(screen.queryByText('Copy')).toBeNull();
+      },
+    );
+
+    it.each(['hex32', 'hex64', 'password'] as const)(
+      'copies %s as shown, before and after Reveal',
+      async format => {
+        mockCopyEnabled = true;
+        renderReview(format, entropyOf(format));
+        const press = () =>
+          act(async () => {
+            fireEvent.press(
+              within(screen.getByTestId('bottom-action-area')).getByText(
+                /^Cop(y|ied)$/,
+              ),
+            );
+          });
+
+        await press();
+        await reveal();
+        await press();
+
+        const shown = screen.getByTestId('bip85-secret').props.children;
+        expect(mockCopySecret.mock.calls).toEqual([[shown], [shown]]);
+      },
+    );
+
+    it('sits above the main button', async () => {
+      mockCopyEnabled = true;
+      renderReview('password', entropyOf('password'));
+      const labels = () =>
+        within(screen.getByTestId('bottom-action-area'))
+          .getAllByText(/^(Copy|Reveal|Done)$/)
+          .map(({ props }) => props.children);
+
+      expect(labels()).toEqual(['Copy', 'Reveal']);
+      await reveal();
+      expect(labels()).toEqual(['Copy', 'Done']);
+    });
+
+    // A wallet's key or phrase never reaches the clipboard, whatever the setting.
+    it.each(['words12', 'words18', 'words24', 'wif', 'xprv'] as const)(
+      'is never there for %s',
+      async format => {
+        mockCopyEnabled = true;
+        renderReview(format, entropyOf(format));
+        expect(screen.queryByText('Copy')).toBeNull();
+        await reveal();
+        expect(screen.queryByText('Copy')).toBeNull();
+      },
+    );
   });
 
   it('shows the path, outside the blur', () => {
