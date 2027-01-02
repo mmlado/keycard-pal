@@ -4,6 +4,7 @@ import {
   Text,
   type TextLayoutEvent,
   type TextStyle,
+  useWindowDimensions,
 } from 'react-native';
 
 import theme from '@/theme';
@@ -20,12 +21,39 @@ const MIN_FIT_SCALE = 0.8;
 /** Headroom for rounding in the second layout pass. */
 const FIT_MARGIN = 0.99;
 
+type Props = {
+  address: string;
+  selectable?: boolean;
+  style?: TextStyle | TextStyle[];
+};
+
+type Fit = { scale: number; fullSizeRoom: number };
+
 export function isDisplayAddress(value: string): boolean {
   return (
     ETH_ADDRESS_RE.test(value) ||
     BTC_BECH32_RE.test(value) ||
     BTC_BASE58_RE.test(value)
   );
+}
+
+// A split address is easy to misread; one a little smaller on one line is not.
+function nextFit(
+  fit: Fit | undefined,
+  lines: TextLayoutEvent['nativeEvent']['lines'],
+): Fit | undefined {
+  const needed = lines.reduce((sum, line) => sum + line.width, 0);
+  const room = Math.max(...lines.map(line => line.width));
+  const scale = (fit?.scale ?? 1) * (room / needed) * FIT_MARGIN;
+  const shrinks = lines.length > 1 && scale >= MIN_FIT_SCALE;
+  if (!fit || fit.scale === 1) {
+    if (room === fit?.fullSizeRoom) return fit;
+    return shrinks ? { scale, fullSizeRoom: room } : undefined;
+  }
+  if (shrinks) return { ...fit, scale };
+  if (lines.length < 2) return fit;
+  // It was drawn wider than its room: it would wrap there again, and loop.
+  return needed > fit.fullSizeRoom ? { ...fit, scale: 1 } : undefined;
 }
 
 function chunkAddress(address: string): { prefix: string; groups: string[] } {
@@ -36,38 +64,29 @@ function chunkAddress(address: string): { prefix: string; groups: string[] } {
   return { prefix, groups };
 }
 
-export default function AddressText({
-  address,
-  selectable = false,
-  style,
-}: {
-  address: string;
-  selectable?: boolean;
-  style?: TextStyle | TextStyle[];
-}) {
+export default function AddressText(props: Props) {
+  const { width, fontScale } = useWindowDimensions();
+  // Fabric reports only changed lines, so a new window measures a new text.
+  return (
+    <FittedAddress key={`${props.address} ${width} ${fontScale}`} {...props} />
+  );
+}
+
+function FittedAddress({ address, selectable = false, style }: Props) {
   const { prefix, groups } = chunkAddress(address);
   const flattened = StyleSheet.flatten(style);
   const activeColor = flattened?.color ?? theme.colors.onSurface;
   const baseSize = flattened?.fontSize ?? DEFAULT_FONT_SIZE;
-  const [fitted, setFitted] = useState<{ address: string; scale: number }>();
-  // Dropped during render, not in an effect: a reset landing after the layout
-  // event undoes the fit, and Fabric does not report the same lines again.
-  if (fitted && fitted.address !== address) setFitted(undefined);
-  const scale = fitted?.address === address ? fitted.scale : 1;
+  const [fit, setFit] = useState<Fit>();
+  const scale = fit?.scale ?? 1;
 
-  // A split address is easy to misread; one a little smaller on one line is not.
   const handleTextLayout = useCallback(
     (event: TextLayoutEvent) => {
-      const { lines } = event.nativeEvent;
-      if (scale !== 1 || lines.length < 2 || !ETH_ADDRESS_RE.test(address)) {
-        return;
-      }
-      const needed = lines.reduce((sum, line) => sum + line.width, 0);
-      const room = Math.max(...lines.map(line => line.width));
-      const fit = (room / needed) * FIT_MARGIN;
-      if (fit >= MIN_FIT_SCALE) setFitted({ address, scale: fit });
+      if (!ETH_ADDRESS_RE.test(address)) return;
+      // Set even when unchanged: of reports flushed together, the last wins.
+      setFit(nextFit(fit, event.nativeEvent.lines));
     },
-    [address, scale],
+    [address, fit],
   );
 
   return (
